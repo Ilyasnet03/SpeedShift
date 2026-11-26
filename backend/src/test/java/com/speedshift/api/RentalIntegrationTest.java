@@ -8,9 +8,9 @@ import com.speedshift.api.service.EmailService;
 import com.speedshift.api.service.JwtService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
@@ -39,8 +39,8 @@ class RentalIntegrationTest {
     @Autowired private MockMvc mvc;
     @Autowired private UserRepository users;
     @Autowired private JwtService jwt;
-    @Autowired private ObjectMapper json;
-    @MockBean private EmailService emailService;
+    private final ObjectMapper json = new ObjectMapper();
+    @MockitoBean private EmailService emailService;
 
     @Test
     void registrationOnlyAssignsAgencyRoleWhenRequested() throws Exception {

@@ -5,7 +5,7 @@ SpeedShift est une marketplace premium pour motos, voitures, jet-skis, quads et 
 ## Stack
 
 - Frontend: React, TypeScript, Vite, Tailwind CSS, React Router, TanStack Query, Zustand, Framer Motion, Lucide
-- Backend: Java 17, Spring Boot 3, Spring Security, JPA/Hibernate, Flyway, PostgreSQL
+- Backend: Java 17, Spring Boot 4, Spring Security, JPA/Hibernate, Flyway, PostgreSQL
 - Infrastructure: Docker + docker-compose, Redis
 
 ## Démarrage rapide
@@ -23,6 +23,8 @@ SpeedShift est une marketplace premium pour motos, voitures, jet-skis, quads et 
 ## Développement local
 
 ### Frontend
+
+Utilisez Node.js 24.11 ou une version compatible (Vite exige Node.js 20.19+ ou 22.12+).
 
 ```bash
 cd frontend
