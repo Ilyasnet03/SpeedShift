@@ -36,6 +36,7 @@ public class AuthenticationService {
     private final AuthenticationManager authenticationManager;
     private final JwtService jwtService;
     private final EmailService emailService;
+    private final NotificationService notificationService;
     private final String adminEmail;
 
     public AuthenticationService(
@@ -44,6 +45,7 @@ public class AuthenticationService {
         AuthenticationManager authenticationManager,
         JwtService jwtService,
         EmailService emailService,
+        NotificationService notificationService,
         @Value("${ADMIN_EMAIL:}") String adminEmail
     ) {
         this.userRepository = userRepository;
@@ -51,6 +53,7 @@ public class AuthenticationService {
         this.authenticationManager = authenticationManager;
         this.jwtService = jwtService;
         this.emailService = emailService;
+        this.notificationService = notificationService;
         this.adminEmail = adminEmail;
     }
 
@@ -213,13 +216,18 @@ public class AuthenticationService {
     private AuthResponse issueTokens(User user) {
         String accessToken = jwtService.generateToken(user);
         String refreshToken = jwtService.generateRefreshToken(user);
+        boolean isPremium = user.getPremiumUntil() != null && user.getPremiumUntil().isAfter(java.time.Instant.now());
+        long unreadCount = notificationService.getUnreadCount(user.getId());
         return new AuthResponse(
             accessToken,
             refreshToken,
             user.getEmail(),
             user.getFirstName(),
             user.getLastName(),
-            user.getRole().name()
+            user.getRole().name(),
+            isPremium,
+            user.getPremiumUntil(),
+            unreadCount
         );
     }
 }

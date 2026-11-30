@@ -11,8 +11,10 @@ import com.speedshift.api.dto.AdminDtos.CertificationUpdate;
 import com.speedshift.api.dto.AdminDtos.SiteVisitSummary;
 import com.speedshift.api.dto.AdminDtos.ActivityStats;
 import com.speedshift.api.dto.AdminDtos.AdminOverview;
+import com.speedshift.api.dto.VisitorAnalyticsDtos;
 import com.speedshift.api.service.AdminOverviewService;
 import com.speedshift.api.service.AdminAgencyService;
+import com.speedshift.api.service.VisitorAnalyticsService;
 import com.speedshift.api.dto.AdminDtos.AgencySummary;
 import com.speedshift.api.dto.AdminDtos.RentalVehicleLimitUpdate;
 import com.speedshift.api.repository.SiteVisitRepository;
@@ -29,6 +31,7 @@ import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.bind.annotation.*;
 
@@ -50,9 +53,12 @@ public class AdminController {
     private final VisitorActivityRepository activityRepository;
 
     private final AdminOverviewService overviewService;
+    
     private final AdminAgencyService agencyService;
+    
+    private final VisitorAnalyticsService visitorAnalyticsService;
 
-    public AdminController(AdminService adminService, ListingViewRepository listingViewRepository, SiteVisitRepository siteVisitRepository, AuditService auditService, VisitorActivityRepository activityRepository, AdminOverviewService overviewService, AdminAgencyService agencyService) {
+    public AdminController(AdminService adminService, ListingViewRepository listingViewRepository, SiteVisitRepository siteVisitRepository, AuditService auditService, VisitorActivityRepository activityRepository, AdminOverviewService overviewService, AdminAgencyService agencyService, VisitorAnalyticsService visitorAnalyticsService) {
         this.agencyService = agencyService;
         this.overviewService = overviewService;
         this.adminService = adminService;
@@ -60,6 +66,7 @@ public class AdminController {
         this.siteVisitRepository = siteVisitRepository;
         this.auditService = auditService;
         this.activityRepository = activityRepository;
+        this.visitorAnalyticsService = visitorAnalyticsService;
     }
 
     @GetMapping("/overview")
@@ -77,6 +84,19 @@ public class AdminController {
     @GetMapping("/visits")
     public List<SiteVisitSummary> getSiteVisits() {
         return siteVisitRepository.findRecent(PageRequest.of(0, 500));
+    }
+
+    @GetMapping("/visitors/count")
+    public ResponseEntity<VisitorAnalyticsDtos.VisitorCountResponse> getTotalVisitorsCount() {
+        long count = visitorAnalyticsService.getTotalUniqueVisitors();
+        return ResponseEntity.ok(new VisitorAnalyticsDtos.VisitorCountResponse(count));
+    }
+
+    @GetMapping("/visitors/stats")
+    public ResponseEntity<VisitorAnalyticsDtos.VisitorStatsResponse> getVisitorStats(
+        @RequestParam(defaultValue = "30") int days
+    ) {
+        return ResponseEntity.ok(visitorAnalyticsService.getVisitorStats(days));
     }
 
     @GetMapping("/views")

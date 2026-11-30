@@ -4,6 +4,7 @@ import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import java.time.Instant;
 
 public class AuthDtos {
 
@@ -27,7 +28,10 @@ public class AuthDtos {
         String email,
         String firstName,
         String lastName,
-        String role
+        String role,
+        boolean isPremium,
+        Instant premiumUntil,
+        long unreadNotifications
     ) {}
 
     public record PendingVerificationResponse(String email, boolean verificationRequired) {}

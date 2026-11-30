@@ -109,6 +109,14 @@ public class ListingController {
         return ResponseEntity.ok(listingService.renewListing(id, actor));
     }
 
+    @PostMapping("/listings/renew-all")
+    public ResponseEntity<RenewAllResponse> renewAllExpiredListings(@AuthenticationPrincipal User seller) {
+        int renewed = listingService.renewAllExpiredListings(seller);
+        return ResponseEntity.ok(new RenewAllResponse(renewed));
+    }
+
+    public record RenewAllResponse(int renewedCount) {}
+
     @GetMapping("/admin/listings/pending")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<List<ListingResponse>> pendingListings() {

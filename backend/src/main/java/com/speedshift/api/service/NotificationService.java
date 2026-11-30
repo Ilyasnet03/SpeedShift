@@ -1,0 +1,154 @@
+package com.speedshift.api.service;
+
+import com.speedshift.api.dto.NotificationDtos;
+import com.speedshift.api.entity.Listing;
+import com.speedshift.api.entity.Notification;
+import com.speedshift.api.entity.Notification.NotificationType;
+import com.speedshift.api.entity.User;
+import com.speedshift.api.repository.NotificationRepository;
+import jakarta.transaction.Transactional;
+import org.springframework.stereotype.Service;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+@Service
+public class NotificationService {
+
+    private final NotificationRepository notificationRepository;
+
+    public NotificationService(NotificationRepository notificationRepository) {
+        this.notificationRepository = notificationRepository;
+    }
+
+    @Transactional
+    public Notification notifyListingExpired(Listing listing, User seller) {
+        return createNotification(
+            seller.getId(),
+            NotificationType.LISTING_EXPIRED,
+            "Annonce Expirée",
+            "Votre annonce \"" + listing.getTitle() + "\" a expiré. Vous pouvez la renouveler.",
+            listing.getId(),
+            null,
+            "/my-listings"
+        );
+    }
+
+    @Transactional
+    public Notification notifyListingRenewed(Listing listing, User seller) {
+        return createNotification(
+            seller.getId(),
+            NotificationType.LISTING_RENEWED,
+            "Annonce Renouvelée",
+            "Votre annonce \"" + listing.getTitle() + "\" a été renouvelée pour 90 jours.",
+            listing.getId(),
+            null,
+            "/listing/" + listing.getId()
+        );
+    }
+
+    @Transactional
+    public Notification notifySubscriptionExpired(User user) {
+        return createNotification(
+            user.getId(),
+            NotificationType.SUBSCRIPTION_EXPIRED,
+            "Abonnement Expiré",
+            "Votre abonnement Premium a expiré. Réabonnez-vous pour continuer à bénéficier de la visibilité premium.",
+            null,
+            null,
+            "/subscription"
+        );
+    }
+
+    @Transactional
+    public Notification notifySubscriptionPromotion(User user) {
+        return createNotification(
+            user.getId(),
+            NotificationType.SUBSCRIPTION_PROMOTION,
+            "Offre Spéciale Premium",
+            "Profitez de notre offre d'abonnement Premium à 99 DH/mois pour afficher vos annonces en premier et atteindre plus de clients.",
+            null,
+            null,
+            "/subscription"
+        );
+    }
+
+    @Transactional
+    public Notification notifySystemAnnouncement(List<Long> userIds, String title, String message) {
+        userIds.forEach(userId -> createNotification(
+            userId,
+            NotificationType.SYSTEM_ANNOUNCEMENT,
+            title,
+            message,
+            null,
+            null,
+            null
+        ));
+        return null;
+    }
+
+    @Transactional
+    public Notification createNotification(Long userId, NotificationType type, String title, String message,
+                                           Long relatedListingId, Long relatedUserId, String link) {
+        Notification notification = Notification.builder()
+            .userId(userId)
+            .type(type)
+            .title(title)
+            .message(message)
+            .relatedListingId(relatedListingId)
+            .relatedUserId(relatedUserId)
+            .link(link)
+            .read(false)
+            .createdAt(LocalDateTime.now())
+            .build();
+        return notificationRepository.save(notification);
+    }
+
+    public List<NotificationDtos.NotificationResponse> getNotifications(Long userId, int limit) {
+        return notificationRepository.findRecentByUserId(userId, limit).stream()
+            .map(this::toResponse)
+            .toList();
+    }
+
+    public List<NotificationDtos.NotificationResponse> getUnreadNotifications(Long userId) {
+        return notificationRepository.findUnreadByUserId(userId).stream()
+            .map(this::toResponse)
+            .toList();
+    }
+
+    public long getUnreadCount(Long userId) {
+        return notificationRepository.countUnreadByUserId(userId);
+    }
+
+    @Transactional
+    public void markAsRead(Long notificationId) {
+        notificationRepository.findById(notificationId).ifPresent(notification -> {
+            notification.setRead(true);
+            notification.setReadAt(LocalDateTime.now());
+            notificationRepository.save(notification);
+        });
+    }
+
+    @Transactional
+    public void markAllAsRead(Long userId) {
+        notificationRepository.findUnreadByUserId(userId).forEach(notification -> {
+            notification.setRead(true);
+            notification.setReadAt(LocalDateTime.now());
+            notificationRepository.save(notification);
+        });
+    }
+
+    private NotificationDtos.NotificationResponse toResponse(Notification notification) {
+        return new NotificationDtos.NotificationResponse(
+            notification.getId(),
+            notification.getType().name(),
+            notification.getTitle(),
+            notification.getMessage(),
+            notification.getRelatedListingId(),
+            notification.getLink(),
+            notification.isRead(),
+            notification.getCreatedAt(),
+            notification.getReadAt()
+        );
+    }
+}

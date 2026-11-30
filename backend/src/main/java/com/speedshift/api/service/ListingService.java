@@ -30,7 +30,7 @@ import java.util.stream.Collectors;
 @Service
 public class ListingService {
 
-    public static final long LISTING_LIFETIME_DAYS = 30;
+    public static final long LISTING_LIFETIME_DAYS = 90;
 
     private final ListingRepository listingRepository;
     private final UserRepository userRepository;
@@ -196,6 +196,7 @@ public class ListingService {
         }
         listing.setExpiresAt(LocalDateTime.now().plusDays(LISTING_LIFETIME_DAYS));
         listing.setExpiryReminderSent(false);
+        listing.setRenewalCount(listing.getRenewalCount() + 1);
         listing.setUpdatedAt(LocalDateTime.now());
         return toResponse(listingRepository.save(listing));
     }
@@ -395,5 +396,25 @@ public class ListingService {
 
     private void putIfPresent(Map<String, String> map, String key, String value) {
         if (value != null && !value.isBlank()) map.put(key, value);
+    }
+
+    @Transactional
+    public int renewAllExpiredListings(User seller) {
+        List<Listing> expiredListings = listingRepository.findBySellerIdOrderByCreatedAtDesc(seller.getId()).stream()
+            .filter(listing -> isPublic(listing.getStatus()) && 
+                    listing.getExpiresAt() != null && 
+                    listing.getExpiresAt().isBefore(LocalDateTime.now()))
+            .toList();
+
+        LocalDateTime now = LocalDateTime.now();
+        for (Listing listing : expiredListings) {
+            listing.setExpiresAt(now.plusDays(LISTING_LIFETIME_DAYS));
+            listing.setExpiryReminderSent(false);
+            listing.setRenewalCount(listing.getRenewalCount() + 1);
+            listing.setUpdatedAt(now);
+        }
+
+        listingRepository.saveAll(expiredListings);
+        return expiredListings.size();
     }
 }

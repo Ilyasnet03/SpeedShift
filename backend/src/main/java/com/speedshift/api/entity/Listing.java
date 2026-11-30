@@ -61,6 +61,9 @@ public class Listing {
     private LocalDateTime expiresAt;
     private Boolean expiryReminderSent;
     private Boolean showPhone;
+    
+    @Column(nullable = false)
+    private Integer renewalCount = 0;
 
     @Column(length = 2000)
     private String description;
