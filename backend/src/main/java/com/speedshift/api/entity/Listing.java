@@ -62,6 +62,7 @@ public class Listing {
     private Boolean expiryReminderSent;
     private Boolean showPhone;
     
+    @Builder.Default
     @Column(nullable = false)
     private Integer renewalCount = 0;
 
