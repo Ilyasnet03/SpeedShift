@@ -403,13 +403,8 @@ public class ListingService {
 
     @Transactional
     public int renewAllExpiredListings(User seller) {
-        List<Listing> expiredListings = listingRepository.findBySellerIdOrderByCreatedAtDesc(seller.getId()).stream()
-            .filter(listing -> isPublic(listing.getStatus()) && 
-                    listing.getExpiresAt() != null && 
-                    listing.getExpiresAt().isBefore(LocalDateTime.now()))
-            .toList();
-
         LocalDateTime now = LocalDateTime.now();
+        List<Listing> expiredListings = expiredListings(seller, now);
         for (Listing listing : expiredListings) {
             listing.setExpiresAt(now.plusDays(LISTING_LIFETIME_DAYS));
             listing.setExpiryReminderSent(false);
@@ -420,6 +415,19 @@ public class ListingService {
 
         listingRepository.saveAll(expiredListings);
         return expiredListings.size();
+    }
+
+    @Transactional
+    public int countExpiredListings(User seller) {
+        return expiredListings(seller, LocalDateTime.now()).size();
+    }
+
+    private List<Listing> expiredListings(User seller, LocalDateTime now) {
+        return listingRepository.findBySellerIdOrderByCreatedAtDesc(seller.getId()).stream()
+            .filter(listing -> isPublic(listing.getStatus()) &&
+                listing.getExpiresAt() != null &&
+                !listing.getExpiresAt().isAfter(now))
+            .toList();
     }
 
     private void notifyRenewal(Listing listing) {

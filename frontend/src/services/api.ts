@@ -61,7 +61,8 @@ export const getNotificationCount = () => request<{ unreadCount: number }>('/not
 export const markNotificationRead = (id: number) => request<void>(`/notifications/${id}/read`, { method: 'PATCH' });
 export const markAllNotificationsRead = () => request<void>('/notifications/read-all', { method: 'PATCH' });
 export const getSubscriptionInfo = () => request<SubscriptionInfo>('/subscriptions/info');
-export const getVisitorStats = () => request<VisitorStats>('/admin/visitors/stats?days=30');
+export const getVisitorStats = () => request<VisitorStats>('/admin/visitors/stats?days=90');
+export const getExpiredListingsCount = () => request<{ expiredCount: number }>('/listings/renew-all');
 export const renewAllListings = () => request<{ renewedCount: number }>('/listings/renew-all', { method: 'POST' });
 
 export async function loginUser(email: string, password: string) {
@@ -336,18 +337,41 @@ function getVisitorId() {
 
 const HEARTBEAT_SECONDS = 15;
 
-// Compte le temps passé onglet visible, par tranches de 15 s.
 export function startHeartbeat() {
-  const timer = window.setInterval(() => {
-    if (document.hidden) return;
+  let visibleSince: number | null = document.hidden ? null : Date.now();
+  const flush = () => {
+    if (visibleSince === null) return;
+    const now = Date.now();
+    const seconds = Math.min(Math.floor((now - visibleSince) / 1000), 60);
+    if (seconds < 1) return;
+    visibleSince = now;
     const token = useAuthStore.getState().user?.token;
     void fetch(`${API_BASE}/public/heartbeat`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-      body: JSON.stringify({ visitorId: getVisitorId(), seconds: HEARTBEAT_SECONDS })
-    }).catch(() => undefined);
-  }, HEARTBEAT_SECONDS * 1000);
-  return () => window.clearInterval(timer);
+      body: JSON.stringify({ visitorId: getVisitorId(), seconds }),
+      keepalive: true
+    }).then((response) => {
+      if (!response.ok) console.error(`Échec de l'enregistrement du temps actif : HTTP ${response.status}`);
+    }).catch((error: unknown) => console.error("Échec de l'enregistrement du temps actif", error));
+  };
+  const visibilityChanged = () => {
+    if (document.hidden) {
+      flush();
+      visibleSince = null;
+    } else {
+      visibleSince = Date.now();
+    }
+  };
+  const timer = window.setInterval(flush, HEARTBEAT_SECONDS * 1000);
+  document.addEventListener('visibilitychange', visibilityChanged);
+  window.addEventListener('pagehide', flush);
+  return () => {
+    flush();
+    window.clearInterval(timer);
+    document.removeEventListener('visibilitychange', visibilityChanged);
+    window.removeEventListener('pagehide', flush);
+  };
 }
 
 export type AdminUserActivity = {

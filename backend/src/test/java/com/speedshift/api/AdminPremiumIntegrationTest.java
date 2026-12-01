@@ -2,10 +2,17 @@ package com.speedshift.api;
 
 import com.speedshift.api.entity.User;
 import com.speedshift.api.entity.Notification;
+import com.speedshift.api.entity.SiteVisit;
+import com.speedshift.api.entity.VisitorActivity;
+import com.speedshift.api.entity.Listing;
+import com.speedshift.api.repository.ListingRepository;
 import com.speedshift.api.repository.NotificationRepository;
+import com.speedshift.api.repository.SiteVisitRepository;
 import com.speedshift.api.repository.UserRepository;
+import com.speedshift.api.repository.VisitorActivityRepository;
 import com.speedshift.api.service.JwtService;
 import com.speedshift.api.service.NotificationService;
+import com.speedshift.api.service.SiteVisitCleanupJob;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -15,10 +22,14 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.sql.DriverManager;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -41,6 +52,84 @@ class AdminPremiumIntegrationTest {
     @Autowired private JwtService jwt;
     @Autowired private NotificationService notifications;
     @Autowired private NotificationRepository notificationRepository;
+    @Autowired private SiteVisitRepository visits;
+    @Autowired private VisitorActivityRepository activity;
+    @Autowired private SiteVisitCleanupJob cleanup;
+    @Autowired private JdbcTemplate jdbc;
+    @Autowired private ListingRepository listings;
+
+    @Test
+    @Transactional
+    void bulkRenewalCountsAndRenewsOnlyTheOwnersEligibleExpiredListings() throws Exception {
+        User owner = createUser("bulk-owner@example.test", User.Role.CLIENT);
+        User other = createUser("bulk-other@example.test", User.Role.CLIENT);
+        LocalDateTime now = LocalDateTime.now();
+        Listing first = listings.save(testListing(owner.getId(), "published", now.minusDays(1)));
+        Listing second = listings.save(testListing(owner.getId(), "reserved", now.minusDays(2)));
+        Listing active = listings.save(testListing(owner.getId(), "published", now.plusDays(2)));
+        Listing pending = listings.save(testListing(owner.getId(), "pending", now.minusDays(1)));
+        Listing someoneElse = listings.save(testListing(other.getId(), "published", now.minusDays(1)));
+        String token = "Bearer " + jwt.generateToken(owner);
+        mvc.perform(get("/api/listings/renew-all")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/listings/renew-all").header("Authorization", token))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.expiredCount").value(2));
+        mvc.perform(post("/api/listings/renew-all").header("Authorization", token))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.renewedCount").value(2));
+        mvc.perform(get("/api/listings/renew-all").header("Authorization", token))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.expiredCount").value(0));
+        assertEquals(1, listings.findById(first.getId()).orElseThrow().getRenewalCount());
+        assertEquals(1, listings.findById(second.getId()).orElseThrow().getRenewalCount());
+        assertEquals(0, listings.findById(active.getId()).orElseThrow().getRenewalCount());
+        assertEquals(0, listings.findById(pending.getId()).orElseThrow().getRenewalCount());
+        assertEquals(0, listings.findById(someoneElse.getId()).orElseThrow().getRenewalCount());
+    }
+
+    private Listing testListing(Long sellerId, String status, LocalDateTime expiresAt) {
+        return Listing.builder().title("Test").category("Moto").price(BigDecimal.TEN)
+            .sellerId(sellerId).status(status).expiresAt(expiresAt)
+            .createdAt(LocalDateTime.now()).updatedAt(LocalDateTime.now()).build();
+    }
+
+    @Test
+    @Transactional
+    void visitorMetricsUseAllRetainedVisitorsIncludingShortVisits() throws Exception {
+        User admin = createUser("visitor-admin@example.test", User.Role.ADMIN);
+        visits.saveAndFlush(new SiteVisit("visitor-old", null, "/catalog", null));
+        Long oldest = jdbc.queryForObject("select id from site_visits where visitor_id = ?", Long.class, "visitor-old");
+        jdbc.update("update site_visits set visited_at = ? where id = ?",
+            LocalDate.now().minusDays(90).atStartOfDay(), oldest);
+        visits.saveAndFlush(new SiteVisit("visitor-retained", null, "/catalog", null));
+        Long retained = jdbc.queryForObject("select id from site_visits where visitor_id = ?", Long.class, "visitor-retained");
+        jdbc.update("update site_visits set visited_at = ? where id = ?",
+            LocalDate.now().minusDays(89).atStartOfDay(), retained);
+        cleanup.purge();
+        assertEquals(false, visits.existsById(oldest));
+        assertEquals(true, visits.existsById(retained));
+
+        for (int i = 0; i < 501; i++) {
+            visits.save(new SiteVisit("visitor-active", null, "/catalog", null));
+        }
+        VisitorActivity measured = new VisitorActivity("visitor-active", null, LocalDate.now());
+        measured.addSeconds(30, null);
+        activity.save(measured);
+        VisitorActivity orphan = new VisitorActivity("deleted-visitor", null, LocalDate.now());
+        orphan.addSeconds(600, null);
+        activity.save(orphan);
+
+        String token = "Bearer " + jwt.generateToken(admin);
+        String from = LocalDate.now().minusDays(89).toString();
+        String to = LocalDate.now().toString();
+        mvc.perform(get("/api/admin/activity").param("from", from).param("to", to).header("Authorization", token))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.visitors").value(2))
+            .andExpect(jsonPath("$.averageSecondsPerVisitor").value(15));
+        mvc.perform(get("/api/admin/visitors/stats").param("days", "90").header("Authorization", token))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.periodUniqueVisitors").value(2))
+            .andExpect(jsonPath("$.dailyData.length()").value(90));
+        mvc.perform(get("/api/admin/activity").param("from", to).param("to", from).header("Authorization", token))
+            .andExpect(status().isBadRequest());
+    }
 
     @Test
     void subscriptionRequiresManualAdminActivation() throws Exception {

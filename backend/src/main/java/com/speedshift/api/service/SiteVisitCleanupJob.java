@@ -6,7 +6,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-import java.time.LocalDateTime;
+import java.time.LocalDate;
 
 @Component
 public class SiteVisitCleanupJob {
@@ -19,10 +19,11 @@ public class SiteVisitCleanupJob {
         this.siteVisitRepository = siteVisitRepository;
     }
 
-    // Le journal brut des visites est vidé : on ne garde que les 2 derniers jours.
+    public static final int RETENTION_DAYS = 90;
+
     @Scheduled(cron = "0 30 3 * * *")
     public void purge() {
-        int deleted = siteVisitRepository.deleteOlderThan(LocalDateTime.now().minusDays(2));
+        int deleted = siteVisitRepository.deleteOlderThan(LocalDate.now().minusDays(RETENTION_DAYS - 1L).atStartOfDay());
         log.info("Purge des visites : {} lignes supprimées", deleted);
     }
 }

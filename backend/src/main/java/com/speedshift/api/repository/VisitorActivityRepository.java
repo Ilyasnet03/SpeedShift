@@ -8,6 +8,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -18,6 +19,15 @@ public interface VisitorActivityRepository extends JpaRepository<VisitorActivity
 
     @Query("select coalesce(sum(a.seconds), 0) from VisitorActivity a where a.day between :from and :to")
     long totalSeconds(@Param("from") LocalDate from, @Param("to") LocalDate to);
+
+    @Query("""
+        select coalesce(sum(a.seconds), 0) from VisitorActivity a
+        where a.day between :from and :to
+          and exists (select v.id from SiteVisit v where v.visitorId = a.visitorId
+              and v.visitedAt >= :visitStart and v.visitedAt < :visitEnd)
+        """)
+    long totalSecondsForVisitors(@Param("from") LocalDate from, @Param("to") LocalDate to,
+        @Param("visitStart") LocalDateTime visitStart, @Param("visitEnd") LocalDateTime visitEnd);
 
     @Query("select count(distinct a.visitorId) from VisitorActivity a where a.day between :from and :to")
     long countVisitors(@Param("from") LocalDate from, @Param("to") LocalDate to);

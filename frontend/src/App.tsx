@@ -54,6 +54,7 @@ import {
   getMyListingStats,
   recordListingEvent,
   renewListing,
+  getExpiredListingsCount,
   renewAllListings,
   getVisitorStats,
   loginUser,
@@ -1494,6 +1495,7 @@ function SellPage() {
 function MyListingsPage() {
   const queryClient = useQueryClient();
   const listingsQuery = useQuery({ queryKey: ['my-listings'], queryFn: getMyListings });
+  const expiredListingsQuery = useQuery({ queryKey: ['my-expired-listings'], queryFn: getExpiredListingsCount, refetchInterval: 60_000 });
   const t = useT();
   const statsQuery = useQuery({ queryKey: ['my-listing-stats'], queryFn: getMyListingStats });
   const statsById = new Map((statsQuery.data ?? []).map((item) => [item.listingId, item]));
@@ -1502,6 +1504,7 @@ function MyListingsPage() {
     onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['my-listings'] }),
+        queryClient.invalidateQueries({ queryKey: ['my-expired-listings'] }),
         queryClient.invalidateQueries({ queryKey: ['listings'] }),
         queryClient.invalidateQueries({ queryKey: ['home'] })
       ]);
@@ -1512,21 +1515,19 @@ function MyListingsPage() {
     onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['my-listings'] }),
+        queryClient.invalidateQueries({ queryKey: ['my-expired-listings'] }),
         queryClient.invalidateQueries({ queryKey: ['listings'] }),
         queryClient.invalidateQueries({ queryKey: ['home'] })
       ]);
     }
   });
-  const expiredCount = (listingsQuery.data ?? []).filter((listing) =>
-    ['published', 'reserved', 'sold'].includes(String(listing.status).toLowerCase()) &&
-    listing.expiresAt && new Date(listing.expiresAt).getTime() < Date.now()
-  ).length;
   const daysLeft = (value?: string | null) => (value ? Math.ceil((new Date(value).getTime() - Date.now()) / 86400000) : null);
   const deleteMutation = useMutation({
     mutationFn: deleteMyListing,
     onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['my-listings'] }),
+        queryClient.invalidateQueries({ queryKey: ['my-expired-listings'] }),
         queryClient.invalidateQueries({ queryKey: ['admin', 'stats'] }),
         queryClient.invalidateQueries({ queryKey: ['admin', 'listings'] }),
         queryClient.invalidateQueries({ queryKey: ['home'] }),
@@ -1540,6 +1541,7 @@ function MyListingsPage() {
     onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['my-listings'] }),
+        queryClient.invalidateQueries({ queryKey: ['my-expired-listings'] }),
         queryClient.invalidateQueries({ queryKey: ['home'] }),
         queryClient.invalidateQueries({ queryKey: ['listings'] }),
         queryClient.invalidateQueries({ queryKey: ['listing'] })
@@ -1557,7 +1559,16 @@ function MyListingsPage() {
       {deleteMutation.isError && <p role="alert" className="text-sm text-red-400">Suppression impossible : {deleteMutation.error.message}</p>}
       {(renewMutation.isError || renewAllMutation.isError) && <p role="alert" className="text-sm text-red-400">{t('Renouvellement impossible. Réessayez.')}</p>}
       {renewAllMutation.isSuccess && <p role="status" className="text-sm text-emerald-400">{renewAllMutation.data.renewedCount} {t('annonce(s) renouvelée(s).')}</p>}
-      {expiredCount > 0 && <button type="button" disabled={renewMutation.isPending || renewAllMutation.isPending} onClick={() => renewAllMutation.mutate()} className="rounded-full bg-ember px-5 py-3 text-sm text-white disabled:opacity-50">{t('Renouveler toutes les annonces expirées')} ({expiredCount})</button>}
+      {listingsQuery.data && (
+        <div className="flex flex-wrap items-center gap-3 rounded-[24px] border border-white/10 bg-[#121416] p-4">
+          <button type="button" disabled={!expiredListingsQuery.data?.expiredCount || renewMutation.isPending || renewAllMutation.isPending} onClick={() => renewAllMutation.mutate()} className="rounded-full bg-ember px-5 py-3 text-sm text-white disabled:opacity-50">
+            {renewAllMutation.isPending ? t('Renouvellement en cours…') : t('Renouveler toutes les annonces expirées')}{expiredListingsQuery.data && ` (${expiredListingsQuery.data.expiredCount})`}
+          </button>
+          <p className="text-sm text-stone">{t('Vos annonces publiées, réservées ou vendues expirées uniquement.')}</p>
+          {expiredListingsQuery.isLoading && <LoadingIndicator />}
+          {expiredListingsQuery.isError && <p role="alert" className="text-sm text-red-400">{t('Impossible de charger le nombre d’annonces expirées.')} <button type="button" onClick={() => void expiredListingsQuery.refetch()} className="underline">{t('Réessayer')}</button></p>}
+        </div>
+      )}
       {statsQuery.isLoading && <LoadingIndicator />}
       {statsQuery.isError && <p role="alert" className="text-sm text-red-400">Impossible de charger les statistiques. <button type="button" onClick={() => void statsQuery.refetch()} className="underline">{t('Réessayer')}</button></p>}
       {listingsQuery.isLoading ? <LoadingPanel /> : listingsQuery.isError ? <ErrorPanel error={listingsQuery.error} onRetry={() => listingsQuery.refetch()} /> : !listingsQuery.data ? <ErrorPanel /> : (
@@ -2006,7 +2017,10 @@ function AreaChart({ labels, values, showTotal = true }: { labels: string[]; val
         <polyline points={line} fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
         {points.map(([x, y], index) => <circle key={labels[index]} cx={x} cy={y} r="3" fill="currentColor" vectorEffect="non-scaling-stroke"><title>{`${labels[index]} : ${values[index]}`}</title></circle>)}
       </svg>
-      <div className="mt-2 flex justify-between text-[10px] text-stone/60">{labels.map((label, index) => <span key={label} className={index % 2 ? 'hidden sm:inline' : ''}>{label.slice(8)}</span>)}</div>
+      <div className="mt-2 flex justify-between gap-2 text-[10px] text-stone/60">
+        {labels.filter((_, index) => index === 0 || index === labels.length - 1 || (labels.length > 4 && index === Math.floor((labels.length - 1) / 2)))
+          .map((label) => <span key={label}>{label.slice(8, 10)}/{label.slice(5, 7)}</span>)}
+      </div>
       <div className="mt-1 text-xs text-stone/70">Pic : {Math.max(0, ...values)}{showTotal ? ` · Total : ${values.reduce((a, b) => a + b, 0)}` : ''}</div>
     </div>
   );
@@ -2023,7 +2037,6 @@ function DashboardOverview({ stats, overview, users, listings, views, visits, ac
   onOpen: (section: 'users' | 'listings' | 'views' | 'visits' | 'reports') => void;
 }) {
   const dayKey = (value: string | null) => (value ? new Date(value).toISOString().slice(0, 10) : '');
-  const today = new Date().toISOString().slice(0, 10);
   const days = Array.from({ length: 14 }, (_, index) => {
     const date = new Date();
     date.setDate(date.getDate() - (13 - index));
@@ -2031,9 +2044,8 @@ function DashboardOverview({ stats, overview, users, listings, views, visits, ac
   });
   const visitsByDay = days.map((day) => visits.filter((visit) => dayKey(visit.visitedAt) === day));
   const maxDay = Math.max(1, ...visitsByDay.map((items) => items.length));
-  const uniqueVisitors = new Set(visits.map((visit) => visit.visitorId)).size;
+  const sampleUniqueVisitors = new Set(visits.map((visit) => visit.visitorId)).size;
   const anonymousVisitors = new Set(visits.filter((visit) => visit.userId == null).map((visit) => visit.visitorId)).size;
-  const visitsToday = visits.filter((visit) => dayKey(visit.visitedAt) === today);
   const admins = users.filter((user) => user.role === 'ADMIN').length;
 
   const countBy = <T,>(items: T[], key: (item: T) => string) => {
@@ -2057,10 +2069,10 @@ function DashboardOverview({ stats, overview, users, listings, views, visits, ac
     ['Signalements ouverts', overview?.openReports ?? 0, `${overview?.totalReports ?? 0} au total`],
     ['Conversations', overview?.conversations ?? 0, `${overview?.messages ?? 0} messages échangés`],
     ['Prix moyen', formatPrice(stats.averagePublishedPrice), 'Annonces publiées'],
-    ['Visiteurs uniques', uniqueVisitors, `${anonymousVisitors} anonymes · ${visitsToday.length} visites aujourd'hui`],
+    ['Visiteurs uniques', activity?.visitors ?? 0, 'Navigateurs distincts sur la période'],
     ['Visites enregistrées', visits.length, 'Dernières 500 pages vues'],
     ['Consultations d\'annonces', views.length, 'Par utilisateurs connectés'],
-    ['Temps moyen / visiteur', formatDuration(activity?.averageSecondsPerVisitor ?? 0), `${activity?.visitors ?? 0} visiteurs sur la période`]
+    ['Temps moyen / visiteur', formatDuration(activity?.averageSecondsPerVisitor ?? 0), 'Temps visible estimé sur la période']
   ];
   const card = 'rounded-[24px] border border-white/10 bg-[#121416] p-5';
   const bar = (label: string, value: number, max: number) => (
@@ -2092,12 +2104,14 @@ function DashboardOverview({ stats, overview, users, listings, views, visits, ac
 
       <div className="grid gap-6 lg:grid-cols-3">
         <article className={`${card} lg:col-span-2`}>
-          <h2 className="font-display text-2xl uppercase text-white">Visites — 14 derniers jours</h2>
+          <h2 className="font-display text-2xl uppercase text-white">Visites récentes — 14 derniers jours</h2>
+          <p className="text-xs text-stone/70">Échantillon des 500 dernières pages vues, limité à la période sélectionnée.</p>
           <div className="mt-5"><AreaChart labels={days} values={visitsByDay.map((items) => items.length)} /></div>
         </article>
         <article className={card}>
-          <h2 className="font-display text-2xl uppercase text-white">Visiteurs</h2>
-          <div className="mt-5"><DonutChart centerLabel="visiteurs" data={[['Connectés', Math.max(uniqueVisitors - anonymousVisitors, 0)], ['Anonymes', anonymousVisitors]]} /></div>
+          <h2 className="font-display text-2xl uppercase text-white">Visiteurs récents</h2>
+          <p className="text-xs text-stone/70">Échantillon des 500 dernières pages vues.</p>
+          <div className="mt-5"><DonutChart centerLabel="visiteurs" data={[['Connectés uniquement', Math.max(sampleUniqueVisitors - anonymousVisitors, 0)], ['Au moins une visite anonyme', anonymousVisitors]]} /></div>
         </article>
       </div>
 
@@ -2133,7 +2147,7 @@ function DashboardOverview({ stats, overview, users, listings, views, visits, ac
           <ul className="mt-4 space-y-3">{byCity.length ? byCity.map(([k, n]) => bar(k, n, byCity[0][1])) : <li className="text-sm text-stone">Aucune donnée.</li>}</ul>
         </article>
         <article className={card}>
-          <h2 className="font-display text-2xl uppercase text-white">Pages les plus vues</h2>
+          <h2 className="font-display text-2xl uppercase text-white">Pages les plus vues (500 dernières visites)</h2>
           <ul className="mt-4 space-y-3">{topPages.length ? topPages.map(([path, n]) => bar(path, n, topPages[0][1])) : <li className="text-sm text-stone">Aucune donnée.</li>}</ul>
         </article>
       </div>
@@ -2283,6 +2297,14 @@ function AdminPage() {
   const [customTo, setCustomTo] = useState('');
   const range = periodRange(period, customFrom, customTo);
   const activityQuery = useQuery({ queryKey: ['admin', 'activity', range.from, range.to], queryFn: () => getAdminActivity(range.from, range.to), enabled: section === 'stats' && range.from <= range.to });
+  const oldestVisitDay = new Date();
+  oldestVisitDay.setDate(oldestVisitDay.getDate() - 89);
+  const visitorRange = { from: localDay(oldestVisitDay), to: localDay(new Date()) };
+  const visitorActivityQuery = useQuery({
+    queryKey: ['admin', 'activity', visitorRange.from, visitorRange.to],
+    queryFn: () => getAdminActivity(visitorRange.from, visitorRange.to),
+    enabled: section === 'visits'
+  });
   const inRange = (value: string | null) => Boolean(value) && localDay(new Date(value as string)) >= range.from && localDay(new Date(value as string)) <= range.to;
   const periodViews = (viewsQuery.data ?? []).filter((view) => inRange(view.viewedAt));
   const periodVisits = (visitsQuery.data ?? []).filter((visit) => inRange(visit.visitedAt));
@@ -2426,6 +2448,8 @@ function AdminPage() {
 
       {section === 'stats' && (
         [statsQuery, overviewQuery, usersQuery, listingsQuery, viewsQuery, visitsQuery, ...(range.from <= range.to ? [activityQuery] : [])].some((query) => query.isLoading) ? <LoadingPanel /> : [statsQuery, overviewQuery, usersQuery, listingsQuery, viewsQuery, visitsQuery, ...(range.from <= range.to ? [activityQuery] : [])].some((query) => query.isError) || !statsQuery.data ? <ErrorPanel onRetry={() => void Promise.all([statsQuery, overviewQuery, usersQuery, listingsQuery, viewsQuery, visitsQuery, ...(range.from <= range.to ? [activityQuery] : [])].filter((query) => query.isError).map((query) => query.refetch()))} /> : (
+          <>
+          <p className="text-xs text-stone/70">Audience et temps actif limités aux 90 derniers jours conservés. Un visiteur unique correspond à un navigateur, pas nécessairement à une personne.</p>
           <DashboardOverview
             stats={statsQuery.data}
             overview={overviewQuery.data}
@@ -2436,6 +2460,7 @@ function AdminPage() {
             activity={activityQuery.data}
             onOpen={setSection}
           />
+          </>
         )
       )}
 
@@ -2445,26 +2470,27 @@ function AdminPage() {
             <h2 className="font-display text-3xl uppercase text-white">Visiteurs du site</h2>
             <p className="text-sm text-stone/70">Toutes les visites, connectées ou anonymes (500 dernières).</p>
           </div>
-          {visitorStatsQuery.isLoading ? <LoadingPanel /> : visitorStatsQuery.isError || !visitorStatsQuery.data ? <ErrorPanel error={visitorStatsQuery.error} onRetry={() => visitorStatsQuery.refetch()} /> : (
+          {visitorStatsQuery.isLoading || visitorActivityQuery.isLoading ? <LoadingPanel /> : visitorStatsQuery.isError || visitorActivityQuery.isError || !visitorStatsQuery.data || !visitorActivityQuery.data ? <ErrorPanel error={visitorStatsQuery.error ?? visitorActivityQuery.error} onRetry={() => void Promise.all([visitorStatsQuery.refetch(), visitorActivityQuery.refetch()])} /> : (
             <div className="space-y-4 rounded-[24px] border border-white/10 bg-[#121416] p-5">
               <h3 className="font-display text-2xl uppercase text-white">Visiteurs uniques</h3>
-              <p className="text-xs text-stone/70">Statistiques calculées sur les visites conservées.</p>
+              <p className="text-xs text-stone/70">Visites conservées 90 jours. Un visiteur unique correspond à un navigateur : plusieurs appareils ou données effacées peuvent compter plusieurs fois. Les visites supprimées avant cette modification ne peuvent pas être récupérées.</p>
               <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
                 {([
                   ["Aujourd'hui", visitorStatsQuery.data.todayVisitors],
                   ['Ce mois', visitorStatsQuery.data.thisMonthVisitors],
-                  ['30 derniers jours', visitorStatsQuery.data.periodUniqueVisitors],
-                  ['Toutes les visites conservées', visitorStatsQuery.data.allTimeUniqueVisitors]
-                ] as [string, number][]).map(([label, count]) => <div key={label} className="rounded-xl border border-white/10 p-4"><p className="text-xs text-stone">{label}</p><p className="mt-1 text-2xl text-white">{count}</p></div>)}
+                  ['90 derniers jours', visitorStatsQuery.data.periodUniqueVisitors],
+                  ['Temps visible moyen / visiteur (90 j)', formatDuration(visitorActivityQuery.data.averageSecondsPerVisitor)]
+                ] as [string, number | string][]).map(([label, count]) => <div key={label} className="rounded-xl border border-white/10 p-4"><p className="text-xs text-stone">{label}</p><p className="mt-1 text-2xl text-white">{count}</p></div>)}
               </div>
+              <p className="text-xs text-stone/70">Temps estimé lorsque l’onglet est visible, divisé par tous les visiteurs uniques, y compris les visites trop courtes pour être mesurées.</p>
               <h4 className="text-sm font-semibold text-white">Visiteurs uniques par jour</h4>
               <AreaChart labels={visitorStatsQuery.data.dailyData.map((day) => day.date)} values={visitorStatsQuery.data.dailyData.map((day) => day.visitorCount)} showTotal={false} />
-              <div className="overflow-x-auto">
+              <div className="max-h-80 overflow-auto">
                 <table className="w-full text-left text-sm"><thead><tr><th className="py-2">Date</th><th>Visiteurs uniques</th></tr></thead><tbody>
                   {visitorStatsQuery.data.dailyData.map((day) => <tr key={day.date} className="border-t border-white/5"><td className="py-2">{day.date}</td><td>{day.visitorCount}</td></tr>)}
                 </tbody></table>
               </div>
-              <button type="button" onClick={() => void visitorStatsQuery.refetch()} className="rounded-full border border-white/10 px-4 py-2 text-sm text-white">Actualiser</button>
+              <button type="button" onClick={() => void Promise.all([visitorStatsQuery.refetch(), visitorActivityQuery.refetch(), visitsQuery.refetch()])} className="rounded-full border border-white/10 px-4 py-2 text-sm text-white">Actualiser</button>
             </div>
           )}
           {visitsQuery.isLoading ? <LoadingPanel /> : visitsQuery.isError || !visitsQuery.data ? <ErrorPanel error={visitsQuery.error} onRetry={() => visitsQuery.refetch()} /> : (

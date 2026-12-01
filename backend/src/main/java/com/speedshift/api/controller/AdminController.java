@@ -15,6 +15,7 @@ import com.speedshift.api.dto.VisitorAnalyticsDtos;
 import com.speedshift.api.service.AdminOverviewService;
 import com.speedshift.api.service.AdminAgencyService;
 import com.speedshift.api.service.VisitorAnalyticsService;
+import com.speedshift.api.service.SiteVisitCleanupJob;
 import com.speedshift.api.dto.AdminDtos.AgencySummary;
 import com.speedshift.api.dto.AdminDtos.RentalVehicleLimitUpdate;
 import com.speedshift.api.repository.SiteVisitRepository;
@@ -76,9 +77,19 @@ public class AdminController {
 
     @GetMapping("/activity")
     public ActivityStats getActivity(@RequestParam LocalDate from, @RequestParam LocalDate to) {
-        long visitors = activityRepository.countVisitors(from, to);
-        long average = visitors == 0 ? 0 : activityRepository.totalSeconds(from, to) / visitors;
-        return new ActivityStats(visitors, average, activityRepository.perUser(from, to));
+        if (from.isAfter(to)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La date de début doit précéder la date de fin.");
+        }
+        LocalDate oldest = LocalDate.now().minusDays(SiteVisitCleanupJob.RETENTION_DAYS - 1L);
+        LocalDate start = from.isBefore(oldest) ? oldest : from;
+        if (start.isAfter(to)) {
+            return new ActivityStats(0, 0, List.of());
+        }
+        var visitStart = start.atStartOfDay();
+        var visitEnd = to.plusDays(1).atStartOfDay();
+        long visitors = siteVisitRepository.countUniqueVisitors(visitStart, visitEnd);
+        long average = visitors == 0 ? 0 : activityRepository.totalSecondsForVisitors(start, to, visitStart, visitEnd) / visitors;
+        return new ActivityStats(visitors, average, activityRepository.perUser(start, to));
     }
 
     @GetMapping("/visits")
