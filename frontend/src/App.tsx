@@ -169,6 +169,18 @@ const transmissionOptions = ['Manuelle', 'Automatique'];
 
 const dataUrlToBlob = async (dataUrl: string) => (await fetch(dataUrl)).blob();
 
+const BOOST_INTERVAL_MS = 60 * 60 * 1000;
+const boostStorageKey = (user: AuthUser) => `speedshift-boost-last-shown:${encodeURIComponent(user.email.toLowerCase())}`;
+const isBoostDue = (user: AuthUser) => {
+  const saved = localStorage.getItem(boostStorageKey(user));
+  if (saved === null) return true;
+  const lastShown = Number(saved);
+  if (!Number.isFinite(lastShown) || lastShown < 0 || !saved.trim()) throw new Error('Horodatage Boost invalide');
+  return Date.now() - lastShown >= BOOST_INTERVAL_MS;
+};
+const boostContactUrl = (user: AuthUser) => whatsappUrl(CONTACT_PHONE,
+  `Bonjour, je suis ${user.firstName} (${user.email}). Je souhaite activer l’offre Boost SpeedShift à 99 DH/mois. Pouvez-vous m’indiquer les étapes ?`);
+
 const appNavItems = [
   { label: 'Favoris', to: '/favorites' },
   { label: 'Market', to: '/catalog' },
@@ -179,7 +191,10 @@ const appNavItems = [
 
 function App() {
   const user = useAuthStore((state) => state.user);
+  const t = useT();
   const [boostCandidate, setBoostCandidate] = useState<AuthUser | null>(null);
+  const [boostStorageError, setBoostStorageError] = useState(false);
+  const [boostRetry, setBoostRetry] = useState(0);
   const location = useLocation();
   useDocumentDirection();
 
@@ -187,6 +202,30 @@ function App() {
     trackVisit(location.pathname);
   }, [location.pathname]);
   useEffect(() => startHeartbeat(), []);
+  useEffect(() => {
+    if (!user) {
+      setBoostCandidate(null);
+      setBoostStorageError(false);
+      return;
+    }
+    const checkOffer = () => {
+      if (document.visibilityState === 'hidden') return;
+      try {
+        if (isBoostDue(user)) setBoostCandidate((current) => current?.email === user.email ? current : user);
+        setBoostStorageError(false);
+      } catch (error) {
+        console.error("Impossible de vérifier l'heure d'affichage de Boost", error);
+        setBoostStorageError(true);
+      }
+    };
+    checkOffer();
+    document.addEventListener('visibilitychange', checkOffer);
+    window.addEventListener('pageshow', checkOffer);
+    return () => {
+      document.removeEventListener('visibilitychange', checkOffer);
+      window.removeEventListener('pageshow', checkOffer);
+    };
+  }, [user, boostRetry]);
   const [theme, setTheme] = useState<'dark' | 'light' | null>(() => {
     const storedTheme = localStorage.getItem('speedshift-theme');
     return storedTheme === 'dark' || storedTheme === 'light' ? storedTheme : null;
@@ -203,12 +242,13 @@ function App() {
       <Header theme={effectiveTheme} onToggleTheme={() => setTheme(effectiveTheme === 'dark' ? 'light' : 'dark')} />
       <MutationIndicator />
       <MessageNotifier icon={logoSpeedshift} />
-      {user && boostCandidate?.email === user.email && <BoostOffer user={boostCandidate} onDismiss={() => setBoostCandidate(null)} />}
+      {boostStorageError && <p role="alert" className="mx-auto mt-4 max-w-3xl rounded-xl border border-red-500/40 bg-[#121416] p-4 text-sm text-white">{t("Impossible de vérifier l'affichage de l'offre Boost.")} <button type="button" className="underline" onClick={() => setBoostRetry((value) => value + 1)}>{t('Réessayer')}</button></p>}
+      {user && boostCandidate?.email === user.email && <BoostOffer key={user.email} user={boostCandidate} onDismiss={() => setBoostCandidate(null)} />}
       <main className="mx-auto max-w-7xl px-4 pb-16 pt-8 sm:px-6 lg:px-8">
         <Routes>
           <Route path="/" element={<Navigate to="/catalog" replace />} />
           <Route path="/accueil" element={<LandingPage />} />
-          <Route path="/login" element={<LoginPage onLogin={setBoostCandidate} />} />
+          <Route path="/login" element={<LoginPage />} />
           <Route path="/account" element={<RequireAuth><AccountPage /></RequireAuth>} />
           <Route path="/notifications" element={<RequireAuth><NotificationsPage /></RequireAuth>} />
           <Route path="/subscription" element={<RequireAuth><SubscriptionPage /></RequireAuth>} />
@@ -916,6 +956,72 @@ const ListingCard = memo(function ListingCard({ listing, compact = false }: { li
   );
 });
 
+function CatalogBanner() {
+  const t = useT();
+  const user = useAuthStore((state) => state.user);
+  const [reducedMotion, setReducedMotion] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const [slide, setSlide] = useState(0);
+  const [pointerInside, setPointerInside] = useState(false);
+  const [focusInside, setFocusInside] = useState(false);
+  const subscription = useQuery({
+    queryKey: ['subscription', user?.email],
+    queryFn: getSubscriptionInfo,
+    enabled: Boolean(user)
+  });
+  const showBoost = Boolean(user && subscription.data && !subscription.isFetching && !subscription.data.isPremium);
+  const contactUrl = user ? boostContactUrl(user) : null;
+
+  useEffect(() => {
+    const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const updatePreference = () => setReducedMotion(preference.matches);
+    preference.addEventListener('change', updatePreference);
+    updatePreference();
+    return () => preference.removeEventListener('change', updatePreference);
+  }, []);
+
+  useEffect(() => {
+    if (!showBoost) {
+      setSlide(0);
+      return;
+    }
+    if (pointerInside || focusInside || reducedMotion) return;
+    const timer = window.setInterval(() => {
+      if (!document.hidden) setSlide((value) => (value + 1) % 2);
+    }, 6500);
+    return () => window.clearInterval(timer);
+  }, [showBoost, pointerInside, focusInside, reducedMotion]);
+
+  return (
+    <>
+      <section className="catalog-banner" aria-label={t('Bannière du Market')} aria-roledescription={t('carrousel')} onMouseEnter={() => setPointerInside(true)} onMouseLeave={() => setPointerInside(false)} onFocusCapture={() => setFocusInside(true)} onBlurCapture={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setFocusInside(false);
+      }}>
+        <img className="catalog-banner__image" src={logoSpeedshift} alt="" />
+        {showBoost && slide === 1 ? (
+          <div className="catalog-banner__content catalog-banner__slide" key="boost">
+            <h1>{t('Boostez vos ventes !')}<br /><span>{t('Soyez vu en premier !')}</span></h1>
+            <p><Rocket size={15} /> {t('Annonces prioritaires dans les résultats')}</p>
+            {contactUrl ? <a href={contactUrl} target="_blank" rel="noopener noreferrer">{t('Activer mon Boost (99 DH/mois)')} <ChevronRight size={16} /></a> : <p role="alert">{t('Numéro WhatsApp indisponible.')}</p>}
+          </div>
+        ) : (
+          <div className="catalog-banner__content catalog-banner__slide" key="market">
+            <h1>{t('Achetez & vendez')}<br /><span>{t('en toute confiance !')}</span></h1>
+            <p><ShieldCheck size={15} /> {t('Sécurisé')} <Zap size={15} /> {t('Rapide')}</p>
+            <Link to="/safety">{t('Voir plus')} <ChevronRight size={16} /></Link>
+          </div>
+        )}
+        {showBoost && (
+          <div className="catalog-banner__controls" role="group" aria-label={t('Choisir une bannière')}>
+            <button type="button" aria-label={t('Bannière Market')} aria-pressed={slide === 0} onClick={() => setSlide(0)} />
+            <button type="button" aria-label={t('Bannière Boost')} aria-pressed={slide === 1} onClick={() => setSlide(1)} />
+          </div>
+        )}
+      </section>
+      {user && subscription.isError && <p role="alert" className="text-sm text-red-400">{t("Impossible de vérifier l'offre Boost.")} <button type="button" className="underline" onClick={() => void subscription.refetch()}>{t('Réessayer')}</button></p>}
+    </>
+  );
+}
+
 function CatalogPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
@@ -1014,14 +1120,7 @@ function CatalogPage() {
 
   return (
     <div className="catalog-page space-y-5">
-      <section className="catalog-banner">
-        <img className="catalog-banner__image" src={logoSpeedshift} alt="SpeedShift" />
-        <div className="catalog-banner__content">
-          <h1>{t('Achetez & vendez')}<br /><span>{t('en toute confiance !')}</span></h1>
-          <p><ShieldCheck size={15} /> {t('Sécurisé')} <Zap size={15} /> {t('Rapide')}</p>
-          <Link to="/safety">{t('Voir plus')} <ChevronRight size={16} /></Link>
-        </div>
-      </section>
+      <CatalogBanner />
       <section className="catalog-search-panel rounded-[26px] border border-white/10 bg-[#121416] p-5">
         <div className="text-[10px] uppercase tracking-[0.28em] text-ember">Recherche</div>
         <h1 className="mt-1 font-display text-4xl uppercase text-white">Marketplace</h1>
@@ -1677,6 +1776,10 @@ function FavoritesPage() {
 
 function BoostOffer({ user, onDismiss }: { user: AuthUser; onDismiss: () => void }) {
   const t = useT();
+  const [ready, setReady] = useState(false);
+  const [storageError, setStorageError] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const claimed = useRef(false);
   const subscription = useQuery({
     queryKey: ['subscription', user.email],
     queryFn: getSubscriptionInfo,
@@ -1685,10 +1788,37 @@ function BoostOffer({ user, onDismiss }: { user: AuthUser; onDismiss: () => void
   });
 
   useEffect(() => {
-    if (!subscription.isFetching && subscription.data?.isPremium) onDismiss();
-  }, [subscription.isFetching, subscription.data?.isPremium, onDismiss]);
+    if (subscription.isFetching || !subscription.data) return;
+    if (subscription.data.isPremium) {
+      onDismiss();
+      return;
+    }
+    if (claimed.current) return;
+    try {
+      if (!isBoostDue(user)) {
+        onDismiss();
+        return;
+      }
+      localStorage.setItem(boostStorageKey(user), String(Date.now()));
+      claimed.current = true;
+      setStorageError(false);
+      setReady(true);
+    } catch (error) {
+      console.error("Impossible de mémoriser l'affichage de Boost", error);
+      setStorageError(true);
+    }
+  }, [subscription.isFetching, subscription.data, user, onDismiss, retry]);
 
   if (subscription.isFetching || subscription.isPending) return null;
+  if (storageError) {
+    return (
+      <div role="alert" className="mx-auto mt-4 flex max-w-3xl flex-wrap items-center gap-3 rounded-xl border border-red-500/40 bg-[#121416] p-4 text-sm text-white">
+        <span>{t("Impossible de mémoriser l'affichage de l'offre Boost.")}</span>
+        <button type="button" className="underline" onClick={() => setRetry((value) => value + 1)}>{t('Réessayer')}</button>
+        <button type="button" className="underline" onClick={onDismiss}>{t('Plus tard')}</button>
+      </div>
+    );
+  }
   if (subscription.isError || !subscription.data) {
     return (
       <div role="alert" className="mx-auto mt-4 flex max-w-3xl flex-wrap items-center gap-3 rounded-xl border border-red-500/40 bg-[#121416] p-4 text-sm text-white">
@@ -1698,15 +1828,14 @@ function BoostOffer({ user, onDismiss }: { user: AuthUser; onDismiss: () => void
       </div>
     );
   }
-  if (subscription.data.isPremium) return null;
+  if (subscription.data.isPremium || !ready) return null;
   return <BoostDialog user={user} onDismiss={onDismiss} />;
 }
 
 function BoostDialog({ user, onDismiss }: { user: AuthUser; onDismiss: () => void }) {
   const t = useT();
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const message = `Bonjour, je suis ${user.firstName} (${user.email}). Je souhaite activer l’offre Boost SpeedShift à 99 DH/mois. Pouvez-vous m’indiquer les étapes ?`;
-  const contactUrl = whatsappUrl(CONTACT_PHONE, message);
+  const contactUrl = boostContactUrl(user);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -1719,9 +1848,9 @@ function BoostDialog({ user, onDismiss }: { user: AuthUser; onDismiss: () => voi
         event.preventDefault();
         dialogRef.current?.close();
       }
-    }} aria-labelledby="boost-title" aria-describedby="boost-description" className="m-auto max-h-[90vh] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-[28px] border border-white/10 bg-[#121416] p-0 text-white shadow-2xl backdrop:bg-black/80">
-      <div className="space-y-5 p-6 text-center sm:p-8">
-        <div className="flex items-center justify-center gap-2 text-xl font-bold italic"><Rocket className="text-ember" aria-hidden="true" /> Speed<span className="-ml-2 text-ember">Shift</span></div>
+    }} aria-labelledby="boost-title" aria-describedby="boost-description" className="boost-dialog m-auto max-h-[90vh] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-[28px] border border-white/10 bg-[#121416] p-0 text-white shadow-2xl backdrop:bg-black/80">
+      <div className="space-y-5 bg-gradient-to-b from-[#28201e] via-[#161719] to-[#121416] p-6 text-center sm:p-8">
+        <img src={logoSpeedshift} alt="SpeedShift" className="mx-auto h-16 w-16 rounded-full border border-white/10 object-cover shadow-lg sm:h-20 sm:w-20" />
         <h2 id="boost-title" className="font-display text-4xl font-bold uppercase sm:text-5xl">{t('Boostez vos ventes !')}</h2>
         <div id="boost-description" className="space-y-2">
           <p className="text-xl font-semibold">{t('Soyez vu en premier !')}</p>
@@ -1732,9 +1861,8 @@ function BoostDialog({ user, onDismiss }: { user: AuthUser; onDismiss: () => voi
           <li className="flex gap-3"><TrendingUp className="shrink-0 text-ember" size={20} aria-hidden="true" />{t('Statistiques de vos annonces')}</li>
           <li className="flex gap-3"><MessageSquare className="shrink-0 text-ember" size={20} aria-hidden="true" />{t('Support prioritaire')}</li>
         </ul>
-        <p className="text-xs text-stone">{t('Paiement externe et activation manuelle par un administrateur.')}</p>
         {contactUrl ? (
-          <a href={contactUrl} target="_blank" rel="noopener noreferrer" onClick={onDismiss} className="block rounded-2xl bg-ember px-5 py-4 text-lg font-bold text-white">{t('Activer mon Boost (99 DH/mois)')}</a>
+          <a href={contactUrl} target="_blank" rel="noopener noreferrer" onClick={onDismiss} className="flex items-center justify-center gap-3 rounded-2xl bg-ember px-5 py-4 text-lg font-bold text-white transition hover:brightness-110"><Rocket size={22} aria-hidden="true" />{t('Activer mon Boost (99 DH/mois)')}</a>
         ) : <p role="alert" className="text-sm text-red-400">{t('Numéro WhatsApp indisponible.')}</p>}
         <button type="button" autoFocus onClick={() => dialogRef.current?.close()} className="text-sm text-stone underline hover:text-white">{t('Plus tard')}</button>
       </div>
@@ -1742,7 +1870,7 @@ function BoostDialog({ user, onDismiss }: { user: AuthUser; onDismiss: () => voi
   );
 }
 
-function LoginPage({ onLogin }: { onLogin: (user: AuthUser) => void }) {
+function LoginPage() {
   const { setUser } = useAuthStore();
   const navigate = useNavigate();
   const location = useLocation();
@@ -1787,7 +1915,6 @@ function LoginPage({ onLogin }: { onLogin: (user: AuthUser) => void }) {
       refreshToken: response.refreshToken
     };
     setUser(user);
-    onLogin(user);
     const from = (location.state as { from?: string } | null)?.from;
     navigate(response.role === 'ADMIN' ? '/admin' : from && from.startsWith('/') ? from : response.role === 'AGENCY' ? '/agence' : '/catalog');
   };

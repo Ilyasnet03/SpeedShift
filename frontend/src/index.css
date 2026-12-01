@@ -98,6 +98,20 @@ html[data-theme='light'] select {
   color-scheme: light;
 }
 
+html[data-theme='light'] .boost-dialog {
+  border-color: rgba(255, 255, 255, .1);
+  background-color: #121416;
+  color: #fff;
+}
+
+html[data-theme='light'] .boost-dialog [class~='text-white'] {
+  color: #fff;
+}
+
+html[data-theme='light'] .boost-dialog [class~='text-stone'] {
+  color: #c6c2bb;
+}
+
 .bg-grid {
   background-image: linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
     linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px);
@@ -341,6 +355,53 @@ html[data-theme='light'] .chat-shell {
   color: #fff;
   font-size: .75rem;
   font-weight: 700;
+}
+
+.catalog-banner__slide {
+  animation: catalog-slide-in .3s ease-out;
+}
+
+.catalog-banner__controls {
+  position: absolute;
+  z-index: 2;
+  right: 12px;
+  bottom: 10px;
+  display: flex;
+  gap: 4px;
+}
+
+.catalog-banner__controls button {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border-radius: 50%;
+}
+
+.catalog-banner__controls button::after {
+  width: 10px;
+  height: 10px;
+  border: 1px solid #fff;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, .45);
+  content: '';
+}
+
+.catalog-banner__controls button[aria-pressed="true"]::after {
+  background: #e5091b;
+}
+
+.catalog-banner__controls button:focus-visible {
+  outline: 2px solid #fff;
+}
+
+@keyframes catalog-slide-in {
+  from { opacity: 0; transform: translateX(12px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .catalog-banner__slide { animation: none; }
 }
 
 .catalog-search-panel {
