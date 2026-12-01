@@ -1,0 +1,26 @@
+import { useQuery } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
+import { getSubscriptionInfo } from './services/api';
+import { useAuthStore } from './store/authStore';
+import { useT } from './lib/i18n';
+
+export function SubscriptionPage() {
+  const user = useAuthStore((state) => state.user);
+  const t = useT();
+  const query = useQuery({ queryKey: ['subscription', user?.email], queryFn: getSubscriptionInfo });
+  return (
+    <section className="mx-auto max-w-2xl space-y-5 rounded-[28px] border border-white/10 bg-[#121416] p-6">
+      <h1 className="font-display text-4xl uppercase text-white">{t('Abonnement Premium')}</h1>
+      {query.isLoading ? <p>{t('Chargement en cours…')}</p> : query.isError || !query.data ? (
+        <p role="alert">{t('Impossible de charger ces données.')} <button type="button" className="underline" onClick={() => void query.refetch()}>{t('Réessayer')}</button></p>
+      ) : (
+        <>
+          <p className="text-white">{query.data.isPremium ? t('Premium actif') : t('Premium inactif')}</p>
+          {query.data.isPremium && query.data.premiumUntil && <p className="text-sm text-stone">{t("Actif jusqu’au")} {new Date(query.data.premiumUntil).toLocaleDateString()}</p>}
+          <p className="text-sm text-stone">{t("Pour souscrire, contactez-nous. Après paiement externe, un administrateur activera votre abonnement.")}</p>
+          <Link to="/contact" className="inline-flex rounded-full bg-ember px-5 py-3 text-sm text-white">{t('Nous contacter')}</Link>
+        </>
+      )}
+    </section>
+  );
+}

@@ -4,10 +4,12 @@ import com.speedshift.api.dto.SubscriptionDtos;
 import com.speedshift.api.entity.User;
 import com.speedshift.api.service.SubscriptionService;
 import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 @RequestMapping("/api/subscriptions")
@@ -32,6 +34,6 @@ public class SubscriptionController {
         @AuthenticationPrincipal User user,
         @Valid @RequestBody SubscriptionDtos.SubscribeRequest request
     ) {
-        return ResponseEntity.ok(subscriptionService.subscribePremium(user, request));
+        throw new ResponseStatusException(HttpStatus.FORBIDDEN, "L'abonnement est activé par un administrateur après paiement.");
     }
 }

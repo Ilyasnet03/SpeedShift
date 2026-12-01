@@ -31,6 +31,9 @@ class AdminServiceTest {
     @Mock
     private ListingRepository listingRepository;
 
+    @Mock
+    private NotificationService notificationService;
+
     @InjectMocks
     private AdminService adminService;
 

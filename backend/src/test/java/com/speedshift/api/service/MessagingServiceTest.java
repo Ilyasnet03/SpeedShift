@@ -3,6 +3,7 @@ package com.speedshift.api.service;
 import com.speedshift.api.entity.Conversation;
 import com.speedshift.api.entity.Listing;
 import com.speedshift.api.entity.Message;
+import com.speedshift.api.entity.Notification.NotificationType;
 import com.speedshift.api.entity.User;
 import com.speedshift.api.repository.ConversationRepository;
 import com.speedshift.api.repository.ListingRepository;
@@ -24,7 +25,24 @@ class MessagingServiceTest {
     private final MessageRepository messages = mock(MessageRepository.class);
     private final ListingRepository listings = mock(ListingRepository.class);
     private final UserRepository users = mock(UserRepository.class);
-    private final MessagingService service = new MessagingService(conversations, messages, listings, users);
+    private final NotificationService notifications = mock(NotificationService.class);
+    private final MessagingService service = new MessagingService(conversations, messages, listings, users, notifications);
+
+    @Test
+    void sendingMessageNotifiesTheOtherParticipant() {
+        User buyer = User.builder().id(1L).build();
+        Conversation conversation = Conversation.builder().id(10L).listingId(20L).buyerId(1L).sellerId(2L).lastMessageAt(LocalDateTime.now()).build();
+        when(conversations.findById(10L)).thenReturn(Optional.of(conversation));
+        when(messages.findByConversationIdOrderByIdAsc(10L)).thenReturn(List.of());
+        when(listings.findAllById(anyIterable())).thenReturn(List.of());
+        when(users.findAllById(anyIterable())).thenReturn(List.of());
+        when(messages.unreadByConversation(anyList(), eq(1L))).thenReturn(List.of());
+
+        service.send(10L, "Bonjour", buyer);
+
+        verify(notifications).createNotification(eq(2L), eq(NotificationType.NEW_MESSAGE),
+            anyString(), anyString(), eq(20L), eq(1L), eq("/messages/10"));
+    }
 
     @Test
     void summaryIncludesListingAndParticipantRole() {

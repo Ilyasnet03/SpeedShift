@@ -34,10 +34,12 @@ public class ListingService {
 
     private final ListingRepository listingRepository;
     private final UserRepository userRepository;
+    private final NotificationService notificationService;
 
-    public ListingService(ListingRepository listingRepository, UserRepository userRepository) {
+    public ListingService(ListingRepository listingRepository, UserRepository userRepository, NotificationService notificationService) {
         this.listingRepository = listingRepository;
         this.userRepository = userRepository;
+        this.notificationService = notificationService;
     }
 
     public List<ListingResponse> getListings(String category, String city, String query, String sort) {
@@ -198,6 +200,7 @@ public class ListingService {
         listing.setExpiryReminderSent(false);
         listing.setRenewalCount(listing.getRenewalCount() + 1);
         listing.setUpdatedAt(LocalDateTime.now());
+        notifyRenewal(listing);
         return toResponse(listingRepository.save(listing));
     }
 
@@ -412,9 +415,19 @@ public class ListingService {
             listing.setExpiryReminderSent(false);
             listing.setRenewalCount(listing.getRenewalCount() + 1);
             listing.setUpdatedAt(now);
+            notifyRenewal(listing);
         }
 
         listingRepository.saveAll(expiredListings);
         return expiredListings.size();
+    }
+
+    private void notifyRenewal(Listing listing) {
+        if (listing.getSellerId() != null) {
+            notificationService.createNotification(listing.getSellerId(),
+                com.speedshift.api.entity.Notification.NotificationType.LISTING_RENEWED,
+                "Annonce renouvelée", "Votre annonce \"" + listing.getTitle() + "\" a été renouvelée.",
+                listing.getId(), null, "/listing/" + listing.getId());
+        }
     }
 }

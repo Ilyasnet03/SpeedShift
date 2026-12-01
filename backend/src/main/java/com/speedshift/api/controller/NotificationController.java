@@ -48,7 +48,7 @@ public class NotificationController {
         @PathVariable Long id,
         @AuthenticationPrincipal User user
     ) {
-        notificationService.markAsRead(id);
+        notificationService.markAsRead(id, user.getId());
         return ResponseEntity.noContent().build();
     }
 

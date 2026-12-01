@@ -7,9 +7,12 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public interface NotificationRepository extends JpaRepository<Notification, Long> {
+
+    Optional<Notification> findByIdAndUserId(Long id, Long userId);
 
     List<Notification> findByUserIdOrderByCreatedAtDesc(Long userId);
 

@@ -24,7 +24,7 @@ public class VisitorAnalyticsService {
 
     public VisitorAnalyticsDtos.VisitorStatsResponse getVisitorStats(int days) {
         LocalDateTime now = LocalDateTime.now();
-        LocalDateTime startDate = now.minusDays(days);
+        LocalDateTime startDate = LocalDate.now().minusDays(days - 1L).atStartOfDay();
 
         long totalUnique = siteVisitRepository.countUniqueVisitors(startDate, now);
         long allTimeUnique = siteVisitRepository.countAllUniqueVisitors();
@@ -72,7 +72,7 @@ public class VisitorAnalyticsService {
         // Fill in actual data
         for (Object[] row : results) {
             if (row[0] != null && row[1] != null) {
-                LocalDate date = (LocalDate) row[0];
+                LocalDate date = row[0] instanceof java.sql.Date sqlDate ? sqlDate.toLocalDate() : (LocalDate) row[0];
                 long count = ((Number) row[1]).longValue();
                 dailyMap.put(date, count);
             }

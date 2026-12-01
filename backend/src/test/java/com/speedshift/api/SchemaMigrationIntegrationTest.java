@@ -1,7 +1,10 @@
 package com.speedshift.api;
 
 import com.speedshift.api.entity.Notification;
+import com.speedshift.api.entity.SiteVisit;
 import com.speedshift.api.repository.NotificationRepository;
+import com.speedshift.api.repository.SiteVisitRepository;
+import com.speedshift.api.service.VisitorAnalyticsService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,6 +26,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 @ActiveProfiles("test")
 class SchemaMigrationIntegrationTest {
     @Autowired private NotificationRepository notifications;
+    @Autowired private SiteVisitRepository visits;
+    @Autowired private VisitorAnalyticsService visitorAnalytics;
 
     @Test
     void migratedSchemaSupportsApplicationStartup() {
@@ -36,5 +41,15 @@ class SchemaMigrationIntegrationTest {
 
         assertEquals(1, notifications.countUnreadByUserId(1L));
         assertEquals(1, notifications.findRecentByUserId(1L, 10).size());
+    }
+
+    @Test
+    void visitorStatsCountUniqueVisitorsForThirtyCalendarDays() {
+        visits.save(new SiteVisit("visitor-one", null, "/catalog", null));
+        visits.save(new SiteVisit("visitor-one", null, "/listing/1", null));
+        var stats = visitorAnalytics.getVisitorStats(30);
+        assertEquals(30, stats.dailyData().size());
+        assertEquals(1, stats.periodUniqueVisitors());
+        assertEquals(1, stats.dailyData().get(29).visitorCount());
     }
 }

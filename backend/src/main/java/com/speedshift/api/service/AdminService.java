@@ -26,10 +26,12 @@ public class AdminService {
 
     private final UserRepository userRepository;
     private final ListingRepository listingRepository;
+    private final NotificationService notificationService;
 
-    public AdminService(UserRepository userRepository, ListingRepository listingRepository) {
+    public AdminService(UserRepository userRepository, ListingRepository listingRepository, NotificationService notificationService) {
         this.userRepository = userRepository;
         this.listingRepository = listingRepository;
+        this.notificationService = notificationService;
     }
 
     public DashboardStats getDashboardStats() {
@@ -74,9 +76,18 @@ public class AdminService {
         }
         User user = userRepository.findById(id)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Utilisateur introuvable."));
+        Instant previous = user.getPremiumUntil();
         user.setPremiumUntil(premiumUntil);
         user.setUpdatedAt(LocalDateTime.now());
-        return toUserSummary(userRepository.save(user));
+        User saved = userRepository.save(user);
+        if (premiumUntil != null && !premiumUntil.equals(previous)) {
+            notificationService.createNotification(user.getId(),
+                com.speedshift.api.entity.Notification.NotificationType.SUBSCRIPTION_PROMOTION,
+                "Abonnement Premium activé",
+                "Votre abonnement Premium a été activé ou prolongé par l'administration.",
+                null, null, "/subscription");
+        }
+        return toUserSummary(saved);
     }
 
     @Transactional

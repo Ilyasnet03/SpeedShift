@@ -54,6 +54,8 @@ import {
   getMyListingStats,
   recordListingEvent,
   renewListing,
+  renewAllListings,
+  getVisitorStats,
   loginUser,
   registerUser,
   verifyEmail,
@@ -86,6 +88,8 @@ import { LoadingImage } from './LoadingImage';
 import { whatsappUrl } from './lib/whatsapp';
 import { RentalCatalogPage, RentalStorePage, RentalDashboardPage } from './rentals';
 import { AdminAgenciesTab } from './AdminAgenciesTab';
+import { NotificationLink, NotificationsPage } from './Notifications';
+import { SubscriptionPage } from './Subscription';
 import {
   AdminAnalyticsTab,
   AdminAuditTab,
@@ -200,6 +204,8 @@ function App() {
           <Route path="/accueil" element={<LandingPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/account" element={<RequireAuth><AccountPage /></RequireAuth>} />
+          <Route path="/notifications" element={<RequireAuth><NotificationsPage /></RequireAuth>} />
+          <Route path="/subscription" element={<RequireAuth><SubscriptionPage /></RequireAuth>} />
           <Route path="/marketplace" element={<Navigate to="/catalog" replace />} />
           <Route path="/catalog" element={<CatalogPage />} />
           <Route path="/location" element={<RentalCatalogPage />} />
@@ -289,6 +295,7 @@ function AccountPage() {
       <div className="mt-6 flex flex-wrap gap-3">
         <Link to="/my-listings" className="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-white">{t('Mes annonces')}</Link>
         <Link to="/favorites" className="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-white">{t('Favoris')}</Link>
+        <Link to="/subscription" className="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-white">{t('Abonnement Premium')}</Link>
         {user.role === 'AGENCY' && <Link to="/agence" className="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-white">Mon magasin de location</Link>}
         <button type="button" onClick={logout} className="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-white">{t('Déconnexion')}</button>
       </div>
@@ -351,6 +358,7 @@ function Header({ theme, onToggleTheme }: { theme: 'dark' | 'light'; onToggleThe
 
         <div className="admin-header__desktop hidden items-center gap-3 md:flex">
           <LanguageSwitcher />
+          <NotificationLink />
           {compareCount > 0 && <Link to="/compare" className="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-white">{t('Comparateur')} ({compareCount})</Link>}
           {user ? (
             <div className="flex items-center gap-3">
@@ -367,6 +375,7 @@ function Header({ theme, onToggleTheme }: { theme: 'dark' | 'light'; onToggleThe
 
         <div className="admin-header__mobile flex items-center gap-2 md:hidden">
           <LanguageSwitcher />
+          <NotificationLink />
           <button type="button" onClick={onToggleTheme} aria-label={theme === 'dark' ? 'Activer le mode clair' : 'Activer le mode sombre'} className="rounded-full border border-white/10 p-2 text-stone">
             {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
           </button>
@@ -1498,6 +1507,20 @@ function MyListingsPage() {
       ]);
     }
   });
+  const renewAllMutation = useMutation({
+    mutationFn: renewAllListings,
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['my-listings'] }),
+        queryClient.invalidateQueries({ queryKey: ['listings'] }),
+        queryClient.invalidateQueries({ queryKey: ['home'] })
+      ]);
+    }
+  });
+  const expiredCount = (listingsQuery.data ?? []).filter((listing) =>
+    ['published', 'reserved', 'sold'].includes(String(listing.status).toLowerCase()) &&
+    listing.expiresAt && new Date(listing.expiresAt).getTime() < Date.now()
+  ).length;
   const daysLeft = (value?: string | null) => (value ? Math.ceil((new Date(value).getTime() - Date.now()) / 86400000) : null);
   const deleteMutation = useMutation({
     mutationFn: deleteMyListing,
@@ -1532,6 +1555,9 @@ function MyListingsPage() {
         <p className="mt-2 text-stone/75">Consultez le statut de vos annonces ou supprimez celles dont vous n’avez plus besoin.</p>
       </div>
       {deleteMutation.isError && <p role="alert" className="text-sm text-red-400">Suppression impossible : {deleteMutation.error.message}</p>}
+      {(renewMutation.isError || renewAllMutation.isError) && <p role="alert" className="text-sm text-red-400">{t('Renouvellement impossible. Réessayez.')}</p>}
+      {renewAllMutation.isSuccess && <p role="status" className="text-sm text-emerald-400">{renewAllMutation.data.renewedCount} {t('annonce(s) renouvelée(s).')}</p>}
+      {expiredCount > 0 && <button type="button" disabled={renewMutation.isPending || renewAllMutation.isPending} onClick={() => renewAllMutation.mutate()} className="rounded-full bg-ember px-5 py-3 text-sm text-white disabled:opacity-50">{t('Renouveler toutes les annonces expirées')} ({expiredCount})</button>}
       {statsQuery.isLoading && <LoadingIndicator />}
       {statsQuery.isError && <p role="alert" className="text-sm text-red-400">Impossible de charger les statistiques. <button type="button" onClick={() => void statsQuery.refetch()} className="underline">{t('Réessayer')}</button></p>}
       {listingsQuery.isLoading ? <LoadingPanel /> : listingsQuery.isError ? <ErrorPanel error={listingsQuery.error} onRetry={() => listingsQuery.refetch()} /> : !listingsQuery.data ? <ErrorPanel /> : (
@@ -1577,7 +1603,7 @@ function MyListingsPage() {
                 </div>
                 <div className="space-y-2 p-4 sm:w-60 sm:shrink-0">
                   {listing.expiresAt && (
-                    <button type="button" disabled={renewMutation.isPending} onClick={() => renewMutation.mutate(listing.id)} className="w-full rounded-full bg-ember px-3 py-2 text-xs text-white disabled:opacity-50">{t('Renouveler')}</button>
+                    <button type="button" disabled={renewMutation.isPending || renewAllMutation.isPending} onClick={() => renewMutation.mutate(listing.id)} className="w-full rounded-full bg-ember px-3 py-2 text-xs text-white disabled:opacity-50">{t('Renouveler')}</button>
                   )}
                   {['published', 'reserved', 'sold'].includes(String(listing.status).toLowerCase()) && (
                     <div className="grid grid-cols-1 gap-2">
@@ -1965,7 +1991,7 @@ function DonutChart({ data, centerLabel }: { data: [string, number][]; centerLab
   );
 }
 
-function AreaChart({ labels, values }: { labels: string[]; values: number[] }) {
+function AreaChart({ labels, values, showTotal = true }: { labels: string[]; values: number[]; showTotal?: boolean }) {
   const width = 600;
   const height = 160;
   const max = Math.max(1, ...values);
@@ -1981,7 +2007,7 @@ function AreaChart({ labels, values }: { labels: string[]; values: number[] }) {
         {points.map(([x, y], index) => <circle key={labels[index]} cx={x} cy={y} r="3" fill="currentColor" vectorEffect="non-scaling-stroke"><title>{`${labels[index]} : ${values[index]}`}</title></circle>)}
       </svg>
       <div className="mt-2 flex justify-between text-[10px] text-stone/60">{labels.map((label, index) => <span key={label} className={index % 2 ? 'hidden sm:inline' : ''}>{label.slice(8)}</span>)}</div>
-      <div className="mt-1 text-xs text-stone/70">Pic : {max} visite{max > 1 ? 's' : ''} · Total : {values.reduce((a, b) => a + b, 0)}</div>
+      <div className="mt-1 text-xs text-stone/70">Pic : {Math.max(0, ...values)}{showTotal ? ` · Total : ${values.reduce((a, b) => a + b, 0)}` : ''}</div>
     </div>
   );
 }
@@ -2240,6 +2266,7 @@ function AdminPage() {
   const queryClient = useQueryClient();
   const [section, setSection] = useState<'stats' | 'users' | 'agencies' | 'listings' | 'views' | 'visits' | 'reports' | 'analytics' | 'audit'>('stats');
   const visitsQuery = useQuery({ queryKey: ['admin', 'visits'], queryFn: getAdminSiteVisits, enabled: section === 'visits' || section === 'stats' });
+  const visitorStatsQuery = useQuery({ queryKey: ['admin', 'visitor-stats'], queryFn: getVisitorStats, enabled: section === 'visits' });
   const [search, setSearch] = useState('');
   const [selectedUserId, setSelectedUserId] = useState<number | null>(null);
   const selectedUserHeadingRef = useRef<HTMLHeadingElement>(null);
@@ -2418,6 +2445,28 @@ function AdminPage() {
             <h2 className="font-display text-3xl uppercase text-white">Visiteurs du site</h2>
             <p className="text-sm text-stone/70">Toutes les visites, connectées ou anonymes (500 dernières).</p>
           </div>
+          {visitorStatsQuery.isLoading ? <LoadingPanel /> : visitorStatsQuery.isError || !visitorStatsQuery.data ? <ErrorPanel error={visitorStatsQuery.error} onRetry={() => visitorStatsQuery.refetch()} /> : (
+            <div className="space-y-4 rounded-[24px] border border-white/10 bg-[#121416] p-5">
+              <h3 className="font-display text-2xl uppercase text-white">Visiteurs uniques</h3>
+              <p className="text-xs text-stone/70">Statistiques calculées sur les visites conservées.</p>
+              <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                {([
+                  ["Aujourd'hui", visitorStatsQuery.data.todayVisitors],
+                  ['Ce mois', visitorStatsQuery.data.thisMonthVisitors],
+                  ['30 derniers jours', visitorStatsQuery.data.periodUniqueVisitors],
+                  ['Toutes les visites conservées', visitorStatsQuery.data.allTimeUniqueVisitors]
+                ] as [string, number][]).map(([label, count]) => <div key={label} className="rounded-xl border border-white/10 p-4"><p className="text-xs text-stone">{label}</p><p className="mt-1 text-2xl text-white">{count}</p></div>)}
+              </div>
+              <h4 className="text-sm font-semibold text-white">Visiteurs uniques par jour</h4>
+              <AreaChart labels={visitorStatsQuery.data.dailyData.map((day) => day.date)} values={visitorStatsQuery.data.dailyData.map((day) => day.visitorCount)} showTotal={false} />
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm"><thead><tr><th className="py-2">Date</th><th>Visiteurs uniques</th></tr></thead><tbody>
+                  {visitorStatsQuery.data.dailyData.map((day) => <tr key={day.date} className="border-t border-white/5"><td className="py-2">{day.date}</td><td>{day.visitorCount}</td></tr>)}
+                </tbody></table>
+              </div>
+              <button type="button" onClick={() => void visitorStatsQuery.refetch()} className="rounded-full border border-white/10 px-4 py-2 text-sm text-white">Actualiser</button>
+            </div>
+          )}
           {visitsQuery.isLoading ? <LoadingPanel /> : visitsQuery.isError || !visitsQuery.data ? <ErrorPanel error={visitsQuery.error} onRetry={() => visitsQuery.refetch()} /> : (
             <div className="overflow-x-auto rounded-[24px] border border-white/10 bg-[#121416]">
               <table className="admin-responsive-table w-full min-w-[700px] text-left text-sm">

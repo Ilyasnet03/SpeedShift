@@ -96,6 +96,9 @@ public class AdminController {
     public ResponseEntity<VisitorAnalyticsDtos.VisitorStatsResponse> getVisitorStats(
         @RequestParam(defaultValue = "30") int days
     ) {
+        if (days < 1 || days > 365) {
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "La période doit être comprise entre 1 et 365 jours.");
+        }
         return ResponseEntity.ok(visitorAnalyticsService.getVisitorStats(days));
     }
 

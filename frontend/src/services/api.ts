@@ -29,6 +29,41 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   return text ? (JSON.parse(text) as T) : ({} as T);
 }
 
+export type AppNotification = {
+  id: number;
+  type: string;
+  title: string;
+  message: string;
+  relatedListingId: number | null;
+  link: string | null;
+  read: boolean;
+  createdAt: string;
+  readAt: string | null;
+};
+
+export type SubscriptionInfo = {
+  isPremium: boolean;
+  premiumUntil: string | null;
+  pricePerMonth: number;
+  benefits: string[];
+};
+
+export type VisitorStats = {
+  periodUniqueVisitors: number;
+  allTimeUniqueVisitors: number;
+  todayVisitors: number;
+  thisMonthVisitors: number;
+  dailyData: { date: string; visitorCount: number }[];
+};
+
+export const getNotifications = () => request<AppNotification[]>('/notifications');
+export const getNotificationCount = () => request<{ unreadCount: number }>('/notifications/unread/count');
+export const markNotificationRead = (id: number) => request<void>(`/notifications/${id}/read`, { method: 'PATCH' });
+export const markAllNotificationsRead = () => request<void>('/notifications/read-all', { method: 'PATCH' });
+export const getSubscriptionInfo = () => request<SubscriptionInfo>('/subscriptions/info');
+export const getVisitorStats = () => request<VisitorStats>('/admin/visitors/stats?days=30');
+export const renewAllListings = () => request<{ renewedCount: number }>('/listings/renew-all', { method: 'POST' });
+
 export async function loginUser(email: string, password: string) {
   return request<any>('/auth/login', {
     method: 'POST',

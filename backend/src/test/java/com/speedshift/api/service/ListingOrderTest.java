@@ -24,7 +24,7 @@ class ListingOrderTest {
         Listing middle = Listing.builder().id(3L).status("published").createdAt(LocalDateTime.of(2025, 1, 1, 0, 0)).build();
         when(repository.findAll()).thenReturn(List.of(oldest, newest, middle));
 
-        assertEquals(List.of(2L, 3L, 1L), new ListingService(repository, mock(UserRepository.class)).getListings(null, null, null, "newest").stream().map(item -> item.id()).toList());
+        assertEquals(List.of(2L, 3L, 1L), new ListingService(repository, mock(UserRepository.class), mock(NotificationService.class)).getListings(null, null, null, "newest").stream().map(item -> item.id()).toList());
     }
 
     @Test
@@ -36,7 +36,7 @@ class ListingOrderTest {
         when(repository.findById(1L)).thenReturn(Optional.of(item));
         when(users.findById(3L)).thenReturn(Optional.of(seller));
 
-        var detail = new ListingService(repository, users).getListingById(1L);
+        var detail = new ListingService(repository, users, mock(NotificationService.class)).getListingById(1L);
         assertEquals(true, detail.sellerCertified());
         assertEquals(false, detail.sellerPremium());
     }
@@ -52,7 +52,7 @@ class ListingOrderTest {
         Listing unowned = listing(3L, null, 2024, 500, 10, true);
         when(repository.findAll()).thenReturn(List.of(regular, unowned, boosted));
         when(users.findAllById(any())).thenReturn(List.of(premium, expired));
-        ListingService service = new ListingService(repository, users);
+        ListingService service = new ListingService(repository, users, mock(NotificationService.class));
 
         for (String sort : List.of("newest", "price_asc", "price_desc", "popular", "featured")) {
             var results = service.getListings(null, null, null, sort);
