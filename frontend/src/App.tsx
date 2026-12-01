@@ -25,7 +25,8 @@ import {
   TrendingUp,
   UserRound,
   Users,
-  Zap
+  Zap,
+  Rocket
 } from 'lucide-react';
 import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
@@ -57,6 +58,7 @@ import {
   getExpiredListingsCount,
   renewAllListings,
   getVisitorStats,
+  getSubscriptionInfo,
   loginUser,
   registerUser,
   verifyEmail,
@@ -77,9 +79,10 @@ import {
   type AdminSiteVisit,
   type AdminActivityStats,
   type AdminOverview,
+  type VisitorStats,
   type CreateListingPayload
 } from './services/api';
-import { useAuthStore } from './store/authStore';
+import { useAuthStore, type AuthUser } from './store/authStore';
 import { useFavoritesStore } from './store/favoritesStore';
 import { useCompareStore } from './store/compareStore';
 import { useT } from './lib/i18n';
@@ -176,6 +179,7 @@ const appNavItems = [
 
 function App() {
   const user = useAuthStore((state) => state.user);
+  const [boostCandidate, setBoostCandidate] = useState<AuthUser | null>(null);
   const location = useLocation();
   useDocumentDirection();
 
@@ -199,11 +203,12 @@ function App() {
       <Header theme={effectiveTheme} onToggleTheme={() => setTheme(effectiveTheme === 'dark' ? 'light' : 'dark')} />
       <MutationIndicator />
       <MessageNotifier icon={logoSpeedshift} />
+      {user && boostCandidate?.email === user.email && <BoostOffer user={boostCandidate} onDismiss={() => setBoostCandidate(null)} />}
       <main className="mx-auto max-w-7xl px-4 pb-16 pt-8 sm:px-6 lg:px-8">
         <Routes>
           <Route path="/" element={<Navigate to="/catalog" replace />} />
           <Route path="/accueil" element={<LandingPage />} />
-          <Route path="/login" element={<LoginPage />} />
+          <Route path="/login" element={<LoginPage onLogin={setBoostCandidate} />} />
           <Route path="/account" element={<RequireAuth><AccountPage /></RequireAuth>} />
           <Route path="/notifications" element={<RequireAuth><NotificationsPage /></RequireAuth>} />
           <Route path="/subscription" element={<RequireAuth><SubscriptionPage /></RequireAuth>} />
@@ -1670,7 +1675,74 @@ function FavoritesPage() {
   );
 }
 
-function LoginPage() {
+function BoostOffer({ user, onDismiss }: { user: AuthUser; onDismiss: () => void }) {
+  const t = useT();
+  const subscription = useQuery({
+    queryKey: ['subscription', user.email],
+    queryFn: getSubscriptionInfo,
+    staleTime: 0,
+    refetchOnMount: 'always'
+  });
+
+  useEffect(() => {
+    if (!subscription.isFetching && subscription.data?.isPremium) onDismiss();
+  }, [subscription.isFetching, subscription.data?.isPremium, onDismiss]);
+
+  if (subscription.isFetching || subscription.isPending) return null;
+  if (subscription.isError || !subscription.data) {
+    return (
+      <div role="alert" className="mx-auto mt-4 flex max-w-3xl flex-wrap items-center gap-3 rounded-xl border border-red-500/40 bg-[#121416] p-4 text-sm text-white">
+        <span>{t("Impossible de vérifier l'offre Boost.")}</span>
+        <button type="button" className="underline" onClick={() => void subscription.refetch()}>{t('Réessayer')}</button>
+        <button type="button" className="underline" onClick={onDismiss}>{t('Plus tard')}</button>
+      </div>
+    );
+  }
+  if (subscription.data.isPremium) return null;
+  return <BoostDialog user={user} onDismiss={onDismiss} />;
+}
+
+function BoostDialog({ user, onDismiss }: { user: AuthUser; onDismiss: () => void }) {
+  const t = useT();
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const message = `Bonjour, je suis ${user.firstName} (${user.email}). Je souhaite activer l’offre Boost SpeedShift à 99 DH/mois. Pouvez-vous m’indiquer les étapes ?`;
+  const contactUrl = whatsappUrl(CONTACT_PHONE, message);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (dialog && !dialog.open) dialog.showModal();
+  }, []);
+
+  return (
+    <dialog ref={dialogRef} onClose={onDismiss} onKeyDown={(event) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        dialogRef.current?.close();
+      }
+    }} aria-labelledby="boost-title" aria-describedby="boost-description" className="m-auto max-h-[90vh] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-[28px] border border-white/10 bg-[#121416] p-0 text-white shadow-2xl backdrop:bg-black/80">
+      <div className="space-y-5 p-6 text-center sm:p-8">
+        <div className="flex items-center justify-center gap-2 text-xl font-bold italic"><Rocket className="text-ember" aria-hidden="true" /> Speed<span className="-ml-2 text-ember">Shift</span></div>
+        <h2 id="boost-title" className="font-display text-4xl font-bold uppercase sm:text-5xl">{t('Boostez vos ventes !')}</h2>
+        <div id="boost-description" className="space-y-2">
+          <p className="text-xl font-semibold">{t('Soyez vu en premier !')}</p>
+          <p className="text-sm text-stone">{t("Affichez vos annonces en tête de liste et attirez plus d’acheteurs.")}</p>
+        </div>
+        <ul className="mx-auto max-w-sm space-y-3 text-left text-sm sm:text-base">
+          <li className="flex gap-3"><Star className="shrink-0 text-ember" size={20} aria-hidden="true" />{t('Annonces prioritaires dans les résultats')}</li>
+          <li className="flex gap-3"><TrendingUp className="shrink-0 text-ember" size={20} aria-hidden="true" />{t('Statistiques de vos annonces')}</li>
+          <li className="flex gap-3"><MessageSquare className="shrink-0 text-ember" size={20} aria-hidden="true" />{t('Support prioritaire')}</li>
+        </ul>
+        <p className="text-xs text-stone">{t('Paiement externe et activation manuelle par un administrateur.')}</p>
+        {contactUrl ? (
+          <a href={contactUrl} target="_blank" rel="noopener noreferrer" onClick={onDismiss} className="block rounded-2xl bg-ember px-5 py-4 text-lg font-bold text-white">{t('Activer mon Boost (99 DH/mois)')}</a>
+        ) : <p role="alert" className="text-sm text-red-400">{t('Numéro WhatsApp indisponible.')}</p>}
+        <button type="button" autoFocus onClick={() => dialogRef.current?.close()} className="text-sm text-stone underline hover:text-white">{t('Plus tard')}</button>
+      </div>
+    </dialog>
+  );
+}
+
+function LoginPage({ onLogin }: { onLogin: (user: AuthUser) => void }) {
   const { setUser } = useAuthStore();
   const navigate = useNavigate();
   const location = useLocation();
@@ -1706,14 +1778,16 @@ function LoginPage() {
   };
 
   const finishLogin = (response: any) => {
-    setUser({
+    const user: AuthUser = {
       email: response.email,
       firstName: response.firstName,
       lastName: response.lastName,
       role: response.role,
       token: response.token,
       refreshToken: response.refreshToken
-    });
+    };
+    setUser(user);
+    onLogin(user);
     const from = (location.state as { from?: string } | null)?.from;
     navigate(response.role === 'ADMIN' ? '/admin' : from && from.startsWith('/') ? from : response.role === 'AGENCY' ? '/agence' : '/catalog');
   };
@@ -2026,7 +2100,7 @@ function AreaChart({ labels, values, showTotal = true }: { labels: string[]; val
   );
 }
 
-function DashboardOverview({ stats, overview, users, listings, views, visits, activity, onOpen }: {
+function DashboardOverview({ stats, overview, users, listings, views, visits, activity, visitorStats, range, onOpen }: {
   stats: AdminDashboardStats;
   overview?: AdminOverview;
   users: AdminUser[];
@@ -2034,16 +2108,11 @@ function DashboardOverview({ stats, overview, users, listings, views, visits, ac
   views: AdminListingView[];
   visits: AdminSiteVisit[];
   activity?: AdminActivityStats;
+  visitorStats: VisitorStats;
+  range: { from: string; to: string };
   onOpen: (section: 'users' | 'listings' | 'views' | 'visits' | 'reports') => void;
 }) {
-  const dayKey = (value: string | null) => (value ? new Date(value).toISOString().slice(0, 10) : '');
-  const days = Array.from({ length: 14 }, (_, index) => {
-    const date = new Date();
-    date.setDate(date.getDate() - (13 - index));
-    return date.toISOString().slice(0, 10);
-  });
-  const visitsByDay = days.map((day) => visits.filter((visit) => dayKey(visit.visitedAt) === day));
-  const maxDay = Math.max(1, ...visitsByDay.map((items) => items.length));
+  const dailyVisitors = visitorStats.dailyData.filter((day) => day.date >= range.from && day.date <= range.to);
   const sampleUniqueVisitors = new Set(visits.map((visit) => visit.visitorId)).size;
   const anonymousVisitors = new Set(visits.filter((visit) => visit.userId == null).map((visit) => visit.visitorId)).size;
   const admins = users.filter((user) => user.role === 'ADMIN').length;
@@ -2104,9 +2173,9 @@ function DashboardOverview({ stats, overview, users, listings, views, visits, ac
 
       <div className="grid gap-6 lg:grid-cols-3">
         <article className={`${card} lg:col-span-2`}>
-          <h2 className="font-display text-2xl uppercase text-white">Visites récentes — 14 derniers jours</h2>
-          <p className="text-xs text-stone/70">Échantillon des 500 dernières pages vues, limité à la période sélectionnée.</p>
-          <div className="mt-5"><AreaChart labels={days} values={visitsByDay.map((items) => items.length)} /></div>
+          <h2 className="font-display text-2xl uppercase text-white">Visiteurs uniques par jour</h2>
+          <p className="text-xs text-stone/70">Période sélectionnée, limitée aux 90 jours conservés. Les visites supprimées auparavant ne sont pas récupérables.</p>
+          {dailyVisitors.length > 0 ? <div className="mt-5"><AreaChart labels={dailyVisitors.map((day) => day.date)} values={dailyVisitors.map((day) => day.visitorCount)} showTotal={false} /></div> : <p className="mt-5 text-sm text-stone">Aucune donnée conservée pour cette période.</p>}
         </article>
         <article className={card}>
           <h2 className="font-display text-2xl uppercase text-white">Visiteurs récents</h2>
@@ -2213,7 +2282,7 @@ function DashboardOverview({ stats, overview, users, listings, views, visits, ac
   );
 }
 
-type Period = 'today' | 'month' | 'year' | 'custom';
+type Period = 'today' | 'last90' | 'month' | 'year' | 'custom';
 
 const localDay = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 
@@ -2221,6 +2290,11 @@ const periodRange = (period: Period, customFrom: string, customTo: string) => {
   const now = new Date();
   const today = localDay(now);
   if (period === 'today') return { from: today, to: today };
+  if (period === 'last90') {
+    const start = new Date(now);
+    start.setDate(start.getDate() - 89);
+    return { from: localDay(start), to: today };
+  }
   if (period === 'month') return { from: localDay(new Date(now.getFullYear(), now.getMonth(), 1)), to: today };
   if (period === 'year') return { from: `${now.getFullYear()}-01-01`, to: today };
   return { from: customFrom || today, to: customTo || today };
@@ -2280,7 +2354,7 @@ function AdminPage() {
   const queryClient = useQueryClient();
   const [section, setSection] = useState<'stats' | 'users' | 'agencies' | 'listings' | 'views' | 'visits' | 'reports' | 'analytics' | 'audit'>('stats');
   const visitsQuery = useQuery({ queryKey: ['admin', 'visits'], queryFn: getAdminSiteVisits, enabled: section === 'visits' || section === 'stats' });
-  const visitorStatsQuery = useQuery({ queryKey: ['admin', 'visitor-stats'], queryFn: getVisitorStats, enabled: section === 'visits' });
+  const visitorStatsQuery = useQuery({ queryKey: ['admin', 'visitor-stats'], queryFn: getVisitorStats, enabled: section === 'visits' || section === 'stats' });
   const [search, setSearch] = useState('');
   const [selectedUserId, setSelectedUserId] = useState<number | null>(null);
   const selectedUserHeadingRef = useRef<HTMLHeadingElement>(null);
@@ -2291,7 +2365,7 @@ function AdminPage() {
   const statsQuery = useQuery({ queryKey: ['admin', 'stats'], queryFn: getAdminStats, enabled: section === 'stats' });
   const usersQuery = useQuery({ queryKey: ['admin', 'users'], queryFn: getAdminUsers, enabled: section === 'users' || section === 'stats' });
   const listingsQuery = useQuery({ queryKey: ['admin', 'listings'], queryFn: getAdminListings, enabled: section === 'listings' || section === 'stats' });
-  const [period, setPeriod] = useState<Period>('month');
+  const [period, setPeriod] = useState<Period>('last90');
   const overviewQuery = useQuery({ queryKey: ['admin', 'overview'], queryFn: getAdminOverview, enabled: section === 'stats' });
   const [customFrom, setCustomFrom] = useState('');
   const [customTo, setCustomTo] = useState('');
@@ -2390,7 +2464,7 @@ function AdminPage() {
     link.click();
     URL.revokeObjectURL(link.href);
   };
-  const periodOptions: [Period, string][] = [['today', 'Aujourd\'hui'], ['month', 'Ce mois-ci'], ['year', 'Cette année'], ['custom', 'Personnalisé']];
+  const periodOptions: [Period, string][] = [['today', 'Aujourd\'hui'], ['last90', '90 derniers jours'], ['month', 'Ce mois-ci'], ['year', 'Cette année'], ['custom', 'Personnalisé']];
   const tabClass = (tab: typeof section) =>
     `rounded-full px-5 py-3 text-sm font-medium transition ${section === tab ? 'bg-ember text-white' : 'border border-white/10 bg-white/5 text-stone hover:text-white'}`;
 
@@ -2447,7 +2521,7 @@ function AdminPage() {
       )}
 
       {section === 'stats' && (
-        [statsQuery, overviewQuery, usersQuery, listingsQuery, viewsQuery, visitsQuery, ...(range.from <= range.to ? [activityQuery] : [])].some((query) => query.isLoading) ? <LoadingPanel /> : [statsQuery, overviewQuery, usersQuery, listingsQuery, viewsQuery, visitsQuery, ...(range.from <= range.to ? [activityQuery] : [])].some((query) => query.isError) || !statsQuery.data ? <ErrorPanel onRetry={() => void Promise.all([statsQuery, overviewQuery, usersQuery, listingsQuery, viewsQuery, visitsQuery, ...(range.from <= range.to ? [activityQuery] : [])].filter((query) => query.isError).map((query) => query.refetch()))} /> : (
+        [statsQuery, overviewQuery, usersQuery, listingsQuery, viewsQuery, visitsQuery, visitorStatsQuery, ...(range.from <= range.to ? [activityQuery] : [])].some((query) => query.isLoading) ? <LoadingPanel /> : [statsQuery, overviewQuery, usersQuery, listingsQuery, viewsQuery, visitsQuery, visitorStatsQuery, ...(range.from <= range.to ? [activityQuery] : [])].some((query) => query.isError) || !statsQuery.data || !visitorStatsQuery.data ? <ErrorPanel onRetry={() => void Promise.all([statsQuery, overviewQuery, usersQuery, listingsQuery, viewsQuery, visitsQuery, visitorStatsQuery, ...(range.from <= range.to ? [activityQuery] : [])].filter((query) => query.isError).map((query) => query.refetch()))} /> : (
           <>
           <p className="text-xs text-stone/70">Audience et temps actif limités aux 90 derniers jours conservés. Un visiteur unique correspond à un navigateur, pas nécessairement à une personne.</p>
           <DashboardOverview
@@ -2458,6 +2532,8 @@ function AdminPage() {
             views={periodViews}
             visits={periodVisits}
             activity={activityQuery.data}
+            visitorStats={visitorStatsQuery.data}
+            range={range}
             onOpen={setSection}
           />
           </>
