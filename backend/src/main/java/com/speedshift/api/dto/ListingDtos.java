@@ -60,7 +60,8 @@ public class ListingDtos {
         Boolean showPhone,
         java.time.LocalDateTime expiresAt,
         boolean sellerPremium,
-        boolean sellerCertified
+        boolean sellerCertified,
+        Long storeId
     ) {}
 
     public record ListingStatusRequest(
@@ -108,7 +109,8 @@ public class ListingDtos {
         Boolean showPhone,
         java.time.LocalDateTime createdAt,
         boolean sellerPremium,
-        boolean sellerCertified
+        boolean sellerCertified,
+        Long storeId
     ) {}
 
 }

@@ -856,6 +856,10 @@ function CertifiedBadge() {
   return <span className="certified-badge inline-flex w-fit items-center gap-1 rounded-full px-2 py-1 text-[10px] font-semibold"><ShieldCheck size={13} aria-hidden="true" /> Certifié SpeedShift</span>;
 }
 
+function StoreBadge() {
+  return <span className="inline-flex w-fit items-center gap-1 rounded-full bg-amber-500 px-2 py-1 text-[10px] font-semibold text-black"><ShieldCheck size={13} aria-hidden="true" /> Boutique certifiée</span>;
+}
+
 function VehicleCategoryIcon({ type }: { type: 'moto' | 'quad' | 'jet' | 'buggy' }) {
   return (
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -950,6 +954,7 @@ const ListingCard = memo(function ListingCard({ listing, compact = false }: { li
         <Link to={`/listing/${listing.id}`} className={`flex flex-1 flex-col gap-2 p-3 sm:p-4${compact ? ' listing-card__content' : ''}`}>
           <h3 className={`line-clamp-1 font-semibold text-white ${compact ? 'text-sm sm:text-base' : 'text-base sm:text-lg'}`}>{heading}</h3>
           {!compact && listing.sellerCertified && <CertifiedBadge />}
+          {listing.storeId && <StoreBadge />}
           {listing.availability && <AvailabilityBadge value={listing.availability} className="self-start" />}
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-stone/80 sm:text-sm">
             {compact && listing.year && <span className="inline-flex items-center gap-1"><CalendarDays size={13} />{listing.year}</span>}
@@ -1343,6 +1348,12 @@ function ListingDetailPage() {
               <span>Vendeur</span>
               <span className="flex flex-wrap items-center justify-end gap-2 text-white">{data.sellerName} {data.sellerCertified && <CertifiedBadge />}</span>
             </div>
+            {data.storeId && (
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+                <StoreBadge />
+                <Link to={`/boutique/${data.storeId}`} className="rounded-full border border-amber-400/50 px-4 py-2 text-sm text-amber-300">Voir la boutique</Link>
+              </div>
+            )}
             <div className="mt-4 flex items-center justify-between text-sm text-stone/80">
               <span>Note</span>
               <span className="inline-flex items-center gap-1 text-white"><Star size={14} className="fill-current text-yellow-400" /> {data.sellerRating}</span>

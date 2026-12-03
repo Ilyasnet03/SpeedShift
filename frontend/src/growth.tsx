@@ -1,7 +1,7 @@
 import { useState, type ChangeEvent, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
-import { assetUrl, getAdminBoosts, getAdminListings, getAdminUsers, getProStatus, getPublicStore, getReferral, requestProSubscription, saveDealerStore, setAdminListingBoost, setAdminUserPremium, setAdminUserPro, uploadImage, type AdminUser, type DealerStoreInput } from './services/api';
+import { assetUrl, getAdminBoosts, getAdminListings, getAdminUsers, getMyListings, getMyListingStats, getProStatus, getPublicStore, getReferral, requestProSubscription, saveDealerStore, setAdminListingBoost, setAdminUserPremium, setAdminUserPro, uploadImage, type AdminUser, type DealerStoreInput } from './services/api';
 import { useAuthStore } from './store/authStore';
 import { SUPPORT_PHONE, whatsappUrl } from './lib/whatsapp';
 import { MOROCCAN_CITIES } from './lib/moroccoCities';
@@ -75,6 +75,9 @@ const emptyStore: DealerStoreInput = { name: '', logo: '', phone: '', city: '', 
 export function DealerDashboardPage() {
   const client = useQueryClient();
   const query = useQuery({ queryKey: ['pro-status'], queryFn: getProStatus });
+  const myListings = useQuery({ queryKey: ['my-listings'], queryFn: getMyListings });
+  const myStats = useQuery({ queryKey: ['my-listing-stats'], queryFn: getMyListingStats });
+  const statsById = new Map((myStats.data ?? []).map((item) => [item.listingId, item]));
   const [draft, setDraft] = useState<DealerStoreInput | null>(null);
   const [uploading, setUploading] = useState(false);
   const mutation = useMutation({
@@ -95,9 +98,51 @@ export function DealerDashboardPage() {
     try { set({ logo: (await uploadImage(file)).url }); } finally { setUploading(false); event.target.value = ''; }
   }
   return (
-    <section className="mx-auto max-w-2xl space-y-5">
+    <section className="mx-auto max-w-4xl space-y-5">
+      <div className={`${panelClass} flex flex-wrap items-center justify-between gap-3`}>
+        <div>
+          <h1 className="font-display text-3xl uppercase text-white">{query.data.store?.name ?? 'Ma boutique'}</h1>
+          <p className="text-sm text-stone">Pro actif jusqu’au {query.data.proUntil ? new Date(query.data.proUntil).toLocaleDateString('fr-MA') : ''} · annonces illimitées, badge « Boutique certifiée ».</p>
+        </div>
+        <div className="flex flex-wrap gap-3">
+          {query.data.store
+            ? <Link to="/sell" className={buttonClass}>+ Ajouter une annonce à ma boutique</Link>
+            : <span className="text-sm text-amber-300">Enregistrez d’abord votre boutique pour publier.</span>}
+          {query.data.store && <Link to={`/boutique/${query.data.store.id}`} className="rounded-full border border-white/10 px-5 py-3 text-sm text-white">Voir ma boutique</Link>}
+        </div>
+      </div>
+
+      <div className={`${panelClass} space-y-3`}>
+        <h2 className="font-display text-2xl uppercase text-white">Annonces de la boutique ({(myListings.data ?? []).length})</h2>
+        {(myListings.data ?? []).length === 0 ? <p className="text-sm text-stone">Aucune annonce pour le moment.</p> : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm text-stone">
+              <thead className="text-xs uppercase text-stone/70">
+                <tr><th className="py-2 pr-3">Annonce</th><th className="pr-3">Statut</th><th className="pr-3">Vues</th><th className="pr-3">WhatsApp</th><th className="pr-3">Appels</th><th className="pr-3">Messages</th><th /></tr>
+              </thead>
+              <tbody>
+                {(myListings.data ?? []).map((listing) => {
+                  const stats = statsById.get(listing.id);
+                  return (
+                    <tr key={listing.id} className="border-t border-white/10">
+                      <td className="py-2 pr-3 text-white"><Link to={`/listing/${listing.id}`}>{listing.title}</Link></td>
+                      <td className="pr-3">{listing.status}</td>
+                      <td className="pr-3 text-white">{stats?.views ?? 0}</td>
+                      <td className="pr-3">{stats?.whatsapp ?? 0}</td>
+                      <td className="pr-3">{stats?.calls ?? 0}</td>
+                      <td className="pr-3">{stats?.messages ?? 0}</td>
+                      <td><Link to={`/listing/${listing.id}/edit`} className="text-xs text-ember">Modifier</Link></td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
       <form className={`${panelClass} space-y-4 text-stone`} onSubmit={(event) => { event.preventDefault(); mutation.mutate(form); }}>
-        <h1 className="font-display text-3xl uppercase text-white">Ma boutique</h1>
+        <h2 className="font-display text-2xl uppercase text-white">Informations de la boutique</h2>
         <label className="block">Nom de la boutique<input required maxLength={120} className={fieldClass} value={form.name} onChange={(e) => set({ name: e.target.value })} /></label>
         <label className="block">Ville<input required maxLength={120} list="store-cities" className={fieldClass} value={form.city} onChange={(e) => set({ city: e.target.value })} /></label>
         <datalist id="store-cities">{MOROCCAN_CITIES.map((city) => <option key={city} value={city} />)}</datalist>

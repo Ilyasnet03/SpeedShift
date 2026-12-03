@@ -36,6 +36,14 @@ public class ListingService {
     private final UserRepository userRepository;
     private final NotificationService notificationService;
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.speedshift.api.repository.DealerStoreRepository dealerStores;
+
+    private Long storeIdFor(User seller) {
+        if (seller == null || dealerStores == null || seller.getProUntil() == null || !seller.getProUntil().isAfter(Instant.now())) return null;
+        return dealerStores.findByOwnerId(seller.getId()).map(com.speedshift.api.entity.DealerStore::getId).orElse(null);
+    }
+
     public ListingService(ListingRepository listingRepository, UserRepository userRepository, NotificationService notificationService) {
         this.listingRepository = listingRepository;
         this.userRepository = userRepository;
@@ -262,7 +270,8 @@ public class ListingService {
             listing.getShowPhone(),
             listing.getCreatedAt(),
             isPremium(seller, Instant.now()) || boostedNow(listing),
-            seller != null && seller.isSpeedshiftCertified()
+            seller != null && seller.isSpeedshiftCertified(),
+            storeIdFor(seller)
         );
     }
 
@@ -351,7 +360,8 @@ public class ListingService {
             listing.getShowPhone(),
             listing.getExpiresAt(),
             isPremium(seller, now) || boostedNow(listing),
-            seller != null && seller.isSpeedshiftCertified()
+            seller != null && seller.isSpeedshiftCertified(),
+            storeIdFor(seller)
         );
     }
 
