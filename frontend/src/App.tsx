@@ -86,6 +86,7 @@ import { useAuthStore, type AuthUser } from './store/authStore';
 import { useFavoritesStore } from './store/favoritesStore';
 import { useCompareStore } from './store/compareStore';
 import { useT } from './lib/i18n';
+import { trackPageView } from './lib/analytics';
 import { CityCombobox } from './CityCombobox';
 import { LoadingIndicator, MutationIndicator } from './LoadingIndicator';
 import { LoadingImage } from './LoadingImage';
@@ -200,6 +201,7 @@ function App() {
 
   useEffect(() => {
     trackVisit(location.pathname);
+    trackPageView(location.pathname + location.search);
   }, [location.pathname]);
   useEffect(() => startHeartbeat(), []);
   useEffect(() => {
@@ -230,7 +232,7 @@ function App() {
     const storedTheme = localStorage.getItem('speedshift-theme');
     return storedTheme === 'dark' || storedTheme === 'light' ? storedTheme : null;
   });
-  const effectiveTheme = theme ?? (location.pathname === '/messages' || location.pathname.startsWith('/messages/') ? 'dark' : 'light');
+  const effectiveTheme = theme ?? 'dark';
 
   useEffect(() => {
     document.documentElement.dataset.theme = effectiveTheme;

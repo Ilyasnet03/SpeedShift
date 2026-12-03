@@ -77,6 +77,8 @@ services:
         value: "24.11.0"
       - key: VITE_API_BASE_URL
         value: https://speedshift-api.onrender.com/api
+      - key: VITE_GA_MEASUREMENT_ID
+        sync: false
 
 databases:
   - name: speedshift-db

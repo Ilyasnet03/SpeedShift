@@ -1,4 +1,5 @@
 import { useAuthStore } from '../store/authStore';
+import { trackEvent } from '../lib/analytics';
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api';
 
@@ -546,6 +547,7 @@ export const reportListing = (id: number, reason: string, details: string) =>
   request<void>(`/listings/${id}/report`, { method: 'POST', body: JSON.stringify({ reason, details }) });
 
 export function recordListingEvent(id: number, type: 'WHATSAPP' | 'CALL' | 'SHARE') {
+  trackEvent('listing_contact', { listing_id: id, method: type });
   void request<void>(`/listings/${id}/events`, { method: 'POST', body: JSON.stringify({ type }) }).catch(() => undefined);
 }
 
