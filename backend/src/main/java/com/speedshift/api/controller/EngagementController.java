@@ -70,6 +70,12 @@ public class EngagementController {
         return eventService.statsFor(seller);
     }
 
+    @GetMapping("/admin/listings/{id}/stats")
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('ADMIN')")
+    public ListingStats adminListingStats(@PathVariable Long id) {
+        return eventService.statsForListing(id);
+    }
+
     @GetMapping("/conversations")
     public List<ConversationSummary> conversations(@AuthenticationPrincipal User user) {
         return messagingService.list(user);

@@ -61,6 +61,20 @@ public class ListingEventService {
         }).toList();
     }
 
+    public ListingStats statsForListing(Long listingId) {
+        Listing listing = listingRepository.findById(listingId)
+            .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND, "Annonce introuvable."));
+        Map<String, Long> byType = new HashMap<>();
+        for (Object[] row : eventRepository.countByListingAndType(List.of(listingId))) {
+            byType.put((String) row[1], (Long) row[2]);
+        }
+        long conversations = listing.getSellerId() == null ? 0 : conversationRepository
+            .findByBuyerIdOrSellerIdOrderByLastMessageAtDesc(-1L, listing.getSellerId()).stream()
+            .filter(item -> listingId.equals(item.getListingId())).count();
+        return new ListingStats(listingId, byType.getOrDefault("VIEW", 0L), byType.getOrDefault("WHATSAPP", 0L),
+            byType.getOrDefault("CALL", 0L), byType.getOrDefault("SHARE", 0L), conversations);
+    }
+
     private void save(Long listingId, String type) {
         eventRepository.save(ListingEvent.builder().listingId(listingId).eventType(type).createdAt(LocalDateTime.now()).build());
     }

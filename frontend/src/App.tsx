@@ -8,6 +8,7 @@ import {
   Clock,
   Heart,
   SlidersHorizontal,
+  ChevronLeft,
   ChevronRight,
   Settings,
   Gauge,
@@ -59,6 +60,8 @@ import {
   getExpiredListingsCount,
   renewAllListings,
   getVisitorStats,
+  getAdminListingStats,
+  getProStatus,
   getSubscriptionInfo,
   loginUser,
   registerUser,
@@ -337,26 +340,84 @@ function BottomNavigation() {
   );
 }
 
+function AccountOffers({ user }: { user: AuthUser }) {
+  const trackRef = useRef<HTMLDivElement>(null);
+  const subscription = useQuery({ queryKey: ['subscription-info'], queryFn: getSubscriptionInfo });
+  const pro = useQuery({ queryKey: ['pro-status'], queryFn: getProStatus });
+  const scrollBy = (direction: 1 | -1) => {
+    const track = trackRef.current;
+    if (!track) return;
+    const step = (track.firstElementChild as HTMLElement | null)?.offsetWidth ?? track.clientWidth;
+    track.scrollBy({ left: direction * (step + 16), behavior: 'smooth' });
+  };
+  const activeUntil: Record<string, string | null | undefined> = {
+    premium: subscription.data?.isPremium ? subscription.data.premiumUntil : null,
+    pro: pro.data?.pro ? pro.data.proUntil : null
+  };
+  return (
+    <section className="mt-8 space-y-3" aria-labelledby="account-offers-title">
+      <div className="flex items-center justify-between gap-3">
+        <h2 id="account-offers-title" className="font-display text-2xl uppercase text-white">Abonnements & offres</h2>
+        <div className="flex gap-2">
+          <button type="button" aria-label="Offre précédente" onClick={() => scrollBy(-1)} className="rounded-full border border-white/10 bg-white/5 p-2 text-white hover:bg-white/10"><ChevronLeft size={18} aria-hidden="true" /></button>
+          <button type="button" aria-label="Offre suivante" onClick={() => scrollBy(1)} className="rounded-full border border-white/10 bg-white/5 p-2 text-white hover:bg-white/10"><ChevronRight size={18} aria-hidden="true" /></button>
+        </div>
+      </div>
+      <div ref={trackRef} className="flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2" style={{ scrollbarWidth: 'none' }}>
+        {boostOffers.map(({ id, title, price, Icon, perks, message }) => {
+          const until = activeUntil[id];
+          const url = message ? whatsappUrl(CONTACT_PHONE, `Bonjour, je suis ${user.firstName} (${user.email}). Je souhaite ${message}. Pouvez-vous m’indiquer les étapes ?`) : null;
+          return (
+            <div key={id} className="relative w-[85%] shrink-0 snap-center space-y-3 rounded-2xl border border-white/10 bg-white/5 p-5 sm:w-72">
+              {until && <span className="absolute right-3 top-3 rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-semibold text-white">Actif</span>}
+              <Icon className="text-ember" size={26} aria-hidden="true" />
+              <h3 className="font-display text-xl uppercase text-white">{title}</h3>
+              <p className="text-xl font-bold text-ember">{price}</p>
+              <ul className="space-y-1 text-sm text-stone">{perks.map((perk) => <li key={perk}>• {perk}</li>)}</ul>
+              {until ? (
+                <p className="text-xs text-stone">Jusqu’au {new Date(until).toLocaleDateString('fr-MA')}</p>
+              ) : null}
+              {id === 'pro' && until ? (
+                <Link to="/ma-boutique" className="flex items-center justify-center rounded-xl border border-white/15 px-4 py-2.5 text-sm font-bold text-white">Gérer ma boutique</Link>
+              ) : url ? (
+                <a href={url} target="_blank" rel="noopener noreferrer" className="flex items-center justify-center rounded-xl bg-ember px-4 py-2.5 text-sm font-bold text-white hover:brightness-110">{until ? 'Prolonger' : 'Activer'}</a>
+              ) : (
+                <a href="#referral" className="flex items-center justify-center rounded-xl bg-ember px-4 py-2.5 text-sm font-bold text-white hover:brightness-110">Mon code de parrainage</a>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
 function AccountPage() {
   const user = useAuthStore((state) => state.user);
   const logout = useAuthStore((state) => state.logout);
   const t = useT();
   if (!user) return null;
 
+  const linkClass = 'rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-center text-sm text-white transition hover:bg-white/10';
   return (
-    <div className="mx-auto max-w-xl rounded-[28px] border border-white/10 bg-[#121416] p-6 md:p-10">
-      <h1 className="text-4xl uppercase text-white">{t('Compte')}</h1>
-      <p className="mt-4 text-lg text-white">{user.firstName} {user.lastName}</p>
-      <p className="mt-1 text-sm text-stone">{user.email}</p>
-      <div className="mt-6 flex flex-wrap gap-3">
-        <Link to="/my-listings" className="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-white">{t('Mes annonces')}</Link>
-        <Link to="/favorites" className="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-white">{t('Favoris')}</Link>
-        <Link to="/subscription" className="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-white">{t('Abonnement Premium')}</Link>
-        <Link to="/ma-boutique" className="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-white">Espace Pro</Link>
-        {user.role === 'AGENCY' && <Link to="/agence" className="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-white">Mon magasin de location</Link>}
-        <button type="button" onClick={logout} className="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-white">{t('Déconnexion')}</button>
+    <div className="mx-auto max-w-3xl rounded-[28px] border border-white/10 bg-[#121416] p-6 md:p-10">
+      <div className="flex flex-wrap items-center gap-4">
+        <span className="flex h-14 w-14 items-center justify-center rounded-full bg-ember text-xl font-bold text-white" aria-hidden="true">{(user.firstName?.[0] ?? '?').toUpperCase()}</span>
+        <div>
+          <h1 className="text-3xl uppercase text-white">{user.firstName} {user.lastName}</h1>
+          <p className="text-sm text-stone">{user.email}</p>
+        </div>
       </div>
-      <ReferralCard />
+      <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <Link to="/my-listings" className={linkClass}>{t('Mes annonces')}</Link>
+        <Link to="/favorites" className={linkClass}>{t('Favoris')}</Link>
+        <Link to="/subscription" className={linkClass}>{t('Abonnement Premium')}</Link>
+        <Link to="/ma-boutique" className={linkClass}>Espace Pro</Link>
+        {user.role === 'AGENCY' && <Link to="/agence" className={linkClass}>Mon magasin de location</Link>}
+        <button type="button" onClick={logout} className={linkClass}>{t('Déconnexion')}</button>
+      </div>
+      <AccountOffers user={user} />
+      <div id="referral"><ReferralCard /></div>
     </div>
   );
 }
@@ -1259,8 +1320,44 @@ function CatalogPage() {
   );
 }
 
+function AdminListingPanel({ id }: { id: number }) {
+  const client = useQueryClient();
+  const stats = useQuery({ queryKey: ['admin', 'listing-stats', id], queryFn: () => getAdminListingStats(id) });
+  const boost = useMutation({
+    mutationFn: (days: number) => setAdminListingBoost(id, days),
+    onSuccess: async () => {
+      await client.invalidateQueries({ queryKey: ['listing'] });
+      await client.invalidateQueries({ queryKey: ['listings'] });
+      await client.invalidateQueries({ queryKey: ['admin'] });
+    }
+  });
+  const items: Array<[string, number | undefined]> = [['Vues', stats.data?.views], ['WhatsApp', stats.data?.whatsapp], ['Appels', stats.data?.calls], ['Partages', stats.data?.shares], ['Conversations', stats.data?.messages]];
+  return (
+    <section className="space-y-3 rounded-2xl border border-amber-400/30 bg-amber-400/5 p-4">
+      <h2 className="text-sm font-semibold uppercase tracking-wide text-amber-300">Espace admin</h2>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+        {items.map(([label, value]) => (
+          <div key={label} className="rounded-xl border border-white/10 bg-[#0d0f10] p-3 text-center">
+            <p className="text-xl font-bold text-white">{stats.isLoading ? '…' : value ?? 0}</p>
+            <p className="text-xs text-stone">{label}</p>
+          </div>
+        ))}
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        {[7, 15, 30].map((days) => (
+          <button key={days} type="button" disabled={boost.isPending} onClick={() => boost.mutate(days)} className="rounded-full border border-amber-400/50 px-4 py-2 text-sm text-amber-300 disabled:opacity-50">Booster +{days} j</button>
+        ))}
+        <button type="button" disabled={boost.isPending} onClick={() => boost.mutate(0)} className="rounded-full border border-white/15 px-4 py-2 text-sm text-white disabled:opacity-50">Retirer le boost</button>
+        {boost.isSuccess && <span role="status" className="text-sm text-emerald-400">Boost mis à jour ✓</span>}
+        {boost.isError && <span role="alert" className="text-sm text-red-400">Action impossible.</span>}
+      </div>
+    </section>
+  );
+}
+
 function ListingDetailPage() {
   const { id } = useParams();
+  const isAdmin = useAuthStore((state) => state.user?.role === 'ADMIN');
   const navigate = useNavigate();
   const [activeImage, setActiveImage] = useState(0);
   const { data, isLoading, isError } = useQuery({ queryKey: ['listing', id], queryFn: () => getListing(Number(id)) });
@@ -1285,6 +1382,7 @@ function ListingDetailPage() {
         <div className="font-display text-4xl uppercase text-ember sm:text-5xl">{formatPrice(data.price)}</div>
         {data.availability && <AvailabilityBadge value={data.availability} />}
       </div>
+      {isAdmin && <AdminListingPanel id={data.id} />}
       <section className="overflow-hidden rounded-[30px] border border-white/10 bg-[#121416]">
         {selectedImage ? <LoadingImage src={assetUrl(selectedImage)} alt={data.title} className="mx-auto aspect-square w-full max-w-[560px]" /> : <div className="flex aspect-square items-center justify-center text-stone">Aucune photo disponible</div>}
       </section>
