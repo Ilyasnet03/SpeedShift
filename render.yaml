@@ -60,7 +60,7 @@ services:
       - key: JWT_SECRET
         generateValue: true
       - key: FRONTEND_URL
-        value: https://speedshift-web.onrender.com
+        value: https://www.speedshift.ma
 
   - type: web
     name: speedshift-web

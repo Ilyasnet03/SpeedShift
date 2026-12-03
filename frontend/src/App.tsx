@@ -987,7 +987,7 @@ function CatalogBanner() {
     if (pointerInside || focusInside || reducedMotion) return;
     const timer = window.setInterval(() => {
       if (!document.hidden) setSlide((value) => (value + 1) % 2);
-    }, 6500);
+    }, 3000);
     return () => window.clearInterval(timer);
   }, [showBoost, pointerInside, focusInside, reducedMotion]);
 

@@ -56,9 +56,9 @@ Le Blueprint conserve une base PostgreSQL Render de secours, mais l'API utilise 
    - `SPRING_DATASOURCE_PASSWORD` : le mot de passe de ce rôle
 4. Utilisez l'hôte de connexion **pooled** de Neon et conservez `sslmode=require`. Saisissez les secrets uniquement dans Render, jamais dans Git ou dans le chat. Render redéploie l'API après l'enregistrement.
 5. Renseignez également `ADMIN_EMAIL` avec l'adresse du compte qui doit gérer la modération. Ce compte obtient le rôle administrateur lors de sa prochaine connexion ; les inscriptions ordinaires restent des comptes client.
-6. Vérifiez `https://speedshift-api.onrender.com/api/health`, puis ouvrez le site statique `speedshift-web`.
+6. Vérifiez `https://speedshift-api.onrender.com/api/health`, puis ouvrez `https://www.speedshift.ma`.
 
-Les services web gratuits Render peuvent se mettre en veille après une période d'inactivité. Le premier appel à l'API peut donc prendre un moment. Si Render attribue des sous-domaines différents, mettez à jour `VITE_API_BASE_URL` et `FRONTEND_URL` dans `render.yaml`, puis redéployez.
+Les services web gratuits Render peuvent se mettre en veille après une période d'inactivité. Le premier appel à l'API peut donc prendre un moment. `FRONTEND_URL` dans `render.yaml` doit correspondre au domaine du site (`https://www.speedshift.ma`) pour que l'API accepte les requêtes du navigateur ; `VITE_API_BASE_URL` reste l'URL de l'API Render. Après un changement, redéployez les services concernés.
 
 ## Fonctionnalités de démonstration incluses
 
