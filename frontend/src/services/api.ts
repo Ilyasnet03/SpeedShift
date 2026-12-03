@@ -303,6 +303,8 @@ export type DealerStore = DealerStoreInput & { id: number; ownerId: number };
 export type ProStatus = { pro: boolean; proUntil: string | null; price: number; store: DealerStore | null };
 export type PublicStore = { store: DealerStore; pro: boolean; listings: any[] };
 
+export const requestListingBoost = (id: number) => request<void>(`/listings/${id}/boost-request`, { method: 'POST' });
+export const setAdminListingBoost = (id: number, days: number) => request<void>(`/admin/listings/${id}/boost`, { method: 'PATCH', body: JSON.stringify({ days }) });
 export const getReferral = () => request<ReferralInfo>('/referral');
 export const getProStatus = () => request<ProStatus>('/pro');
 export const saveDealerStore = (body: DealerStoreInput) => request<DealerStore>('/pro/store', { method: 'PUT', body: JSON.stringify(body) });

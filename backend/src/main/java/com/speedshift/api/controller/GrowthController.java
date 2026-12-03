@@ -14,10 +14,21 @@ import org.springframework.web.bind.annotation.*;
 public class GrowthController {
     private final ReferralService referrals;
     private final DealerStoreService stores;
+    private final com.speedshift.api.service.ListingService listings;
 
-    public GrowthController(ReferralService referrals, DealerStoreService stores) {
+    public GrowthController(ReferralService referrals, DealerStoreService stores, com.speedshift.api.service.ListingService listings) {
         this.referrals = referrals;
         this.stores = stores;
+        this.listings = listings;
+    }
+
+    public record BoostRequest(Integer days) {}
+
+    @PatchMapping("/admin/listings/{id}/boost")
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('ADMIN')")
+    public org.springframework.http.ResponseEntity<Void> boost(@PathVariable Long id, @RequestBody BoostRequest request) {
+        listings.setBoost(id, request.days());
+        return org.springframework.http.ResponseEntity.noContent().build();
     }
 
     @GetMapping("/referral")

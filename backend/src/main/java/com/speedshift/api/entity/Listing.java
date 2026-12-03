@@ -59,6 +59,7 @@ public class Listing {
     private Integer views;
     private Boolean featured;
     private LocalDateTime expiresAt;
+    private java.time.Instant boostedUntil;
     private Boolean expiryReminderSent;
     private Boolean showPhone;
     

@@ -71,7 +71,9 @@ import {
   setAdminUserRole,
   setAdminUserPremium,
   setAdminUserCertification,
-  setAdminUserPro,  type AdminListingStatus,
+  setAdminUserPro,
+  requestListingBoost,
+  setAdminListingBoost,  type AdminListingStatus,
   type AdminListing,
   type AdminUser,
   type AdminDashboardStats,
@@ -1638,6 +1640,7 @@ function MyListingsPage() {
       ]);
     }
   });
+  const boostMutation = useMutation({ mutationFn: requestListingBoost });
   const daysLeft = (value?: string | null) => (value ? Math.ceil((new Date(value).getTime() - Date.now()) / 86400000) : null);
   const deleteMutation = useMutation({
     mutationFn: deleteMyListing,
@@ -1741,6 +1744,11 @@ function MyListingsPage() {
                     </div>
                   )}
                   <Link to={`/listing/${listing.id}/edit`} className="block w-full rounded-full border border-white/10 bg-white/5 px-4 py-2 text-center text-sm text-white">Modifier mon annonce</Link>
+                  {String(listing.status).toLowerCase() === 'published' && (
+                    <button type="button" disabled={boostMutation.isPending} onClick={() => boostMutation.mutate(listing.id)} className="w-full rounded-full border border-amber-400/50 bg-amber-400/10 px-4 py-2 text-sm text-amber-300 disabled:opacity-50">
+                      {boostMutation.isSuccess && boostMutation.variables === listing.id ? 'Demande envoyée ✓' : (listing as any).sellerPremium ? 'Annonce boostée 🚀' : 'Booster cette annonce — 20 DH'}
+                    </button>
+                  )}
                   <button type="button" disabled={deleteMutation.isPending} onClick={() => {
                     if (window.confirm(`Supprimer définitivement votre annonce « ${listing.title} » ?`)) {
                       deleteMutation.mutate(listing.id);
@@ -2895,6 +2903,7 @@ function AdminPage() {
                           <option value="ARCHIVED">Archivée</option>
                         </select>
                       </label>
+                      <button type="button" onClick={() => { void setAdminListingBoost(listing.id, 7).then(() => window.alert('Boost 7 jours activé.')); }} className="w-full rounded-full border border-amber-400/40 px-4 py-2 text-sm text-amber-300">Activer Boost (+7 j)</button>
                       <button type="button" disabled={deleteListingMutation.isPending} onClick={() => {
                         if (window.confirm(`Supprimer définitivement l’annonce « ${listing.title} » ?`)) {
                           deleteListingMutation.mutate(listing.id);

@@ -81,6 +81,12 @@ public class ListingController {
         return ResponseEntity.ok(created);
     }
 
+    @PostMapping("/listings/{id}/boost-request")
+    public ResponseEntity<Void> requestBoost(@PathVariable Long id, @AuthenticationPrincipal User actor) {
+        listingService.requestBoost(id, actor);
+        return ResponseEntity.noContent().build();
+    }
+
     @PutMapping("/listings/{id}")
     public ResponseEntity<ListingResponse> updateListing(
         @PathVariable Long id,

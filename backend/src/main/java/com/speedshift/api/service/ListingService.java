@@ -260,7 +260,7 @@ public class ListingService {
             listing.getSellerId(),
             listing.getShowPhone(),
             listing.getCreatedAt(),
-            isPremium(seller, Instant.now()),
+            isPremium(seller, Instant.now()) || boostedNow(listing),
             seller != null && seller.isSpeedshiftCertified()
         );
     }
@@ -273,7 +273,7 @@ public class ListingService {
             .thenComparing(Comparator.comparing(Listing::getCreatedAt).reversed());
         List<ListingResponse> featured = all.stream()
             .filter(this::isVisible)
-            .filter(item -> Boolean.TRUE.equals(item.getFeatured()) || isPremium(sellers.get(item.getSellerId()), now))
+            .filter(item -> Boolean.TRUE.equals(item.getFeatured()) || boostedNow(item) || isPremium(sellers.get(item.getSellerId()), now))
             .sorted(priority)
             .limit(4)
             .map(listing -> toResponse(listing, sellers.get(listing.getSellerId()), now))
@@ -349,7 +349,7 @@ public class ListingService {
             listing.getSellerId(),
             listing.getShowPhone(),
             listing.getExpiresAt(),
-            isPremium(seller, now),
+            isPremium(seller, now) || boostedNow(listing),
             seller != null && seller.isSpeedshiftCertified()
         );
     }
@@ -363,12 +363,51 @@ public class ListingService {
         return userRepository.findAllById(ids).stream().collect(Collectors.toMap(User::getId, Function.identity()));
     }
 
+    public static final long BOOST_DAYS = 7;
+
+    private boolean boostedNow(Listing listing) {
+        return listing.getBoostedUntil() != null && listing.getBoostedUntil().isAfter(Instant.now());
+    }
+
+    @Transactional
+    public void requestBoost(Long id, User actor) {
+        Listing listing = listingRepository.findById(id)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Annonce introuvable."));
+        if (!actor.getId().equals(listing.getSellerId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Vous ne pouvez booster que vos propres annonces.");
+        }
+        String message = actor.getFirstName() + " " + actor.getLastName() + " (" + actor.getPhone() + ") demande un Boost 20 DH pour l'annonce #" + id + " « " + listing.getTitle() + " ».";
+        userRepository.findByRoleOrderByCreatedAtDesc(User.Role.ADMIN).forEach(admin ->
+            notificationService.createNotification(admin.getId(),
+                com.speedshift.api.entity.Notification.NotificationType.SYSTEM_ANNOUNCEMENT,
+                "Demande de Boost", message, id, actor.getId(), "/listing/" + id));
+    }
+
+    @Transactional
+    public void setBoost(Long id, Integer days) {
+        Listing listing = listingRepository.findById(id)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Annonce introuvable."));
+        if (days == null || days <= 0) {
+            listing.setBoostedUntil(null);
+        } else {
+            Instant now = Instant.now();
+            Instant base = listing.getBoostedUntil() != null && listing.getBoostedUntil().isAfter(now) ? listing.getBoostedUntil() : now;
+            listing.setBoostedUntil(base.plus(days, java.time.temporal.ChronoUnit.DAYS));
+            if (listing.getSellerId() != null) {
+                notificationService.createNotification(listing.getSellerId(),
+                    com.speedshift.api.entity.Notification.NotificationType.SUBSCRIPTION_PROMOTION,
+                    "Annonce boostée", "Votre annonce « " + listing.getTitle() + " » est boostée.", id, null, "/listing/" + id);
+            }
+        }
+        listingRepository.save(listing);
+    }
+
     private boolean isPremium(User seller, Instant now) {
         return seller != null && seller.boosted(now);
     }
 
     private Comparator<Listing> premiumFirst(Map<Long, User> sellers, Instant now) {
-        return Comparator.comparing((Listing listing) -> isPremium(sellers.get(listing.getSellerId()), now)).reversed();
+        return Comparator.comparing((Listing listing) -> boostedNow(listing) || isPremium(sellers.get(listing.getSellerId()), now)).reversed();
     }
 
     private String phoneFor(Listing listing) {

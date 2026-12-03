@@ -1,0 +1,1 @@
+ALTER TABLE listings ADD COLUMN boosted_until TIMESTAMP WITH TIME ZONE;
