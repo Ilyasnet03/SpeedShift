@@ -304,6 +304,7 @@ export type ProStatus = { pro: boolean; proUntil: string | null; price: number; 
 export type PublicStore = { store: DealerStore; pro: boolean; listings: any[] };
 
 export const requestListingBoost = (id: number) => request<void>(`/listings/${id}/boost-request`, { method: 'POST' });
+export const requestProSubscription = () => request<void>('/pro/request', { method: 'POST' });
 export const setAdminListingBoost = (id: number, days: number) => request<void>(`/admin/listings/${id}/boost`, { method: 'PATCH', body: JSON.stringify({ days }) });
 export const getReferral = () => request<ReferralInfo>('/referral');
 export const getProStatus = () => request<ProStatus>('/pro');

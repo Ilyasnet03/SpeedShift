@@ -1,7 +1,9 @@
 import { useState, type ChangeEvent, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
-import { assetUrl, getProStatus, getPublicStore, getReferral, saveDealerStore, uploadImage, type DealerStoreInput } from './services/api';
+import { assetUrl, getProStatus, getPublicStore, getReferral, requestProSubscription, saveDealerStore, uploadImage, type DealerStoreInput } from './services/api';
+import { useAuthStore } from './store/authStore';
+import { SUPPORT_PHONE, whatsappUrl } from './lib/whatsapp';
 import { MOROCCAN_CITIES } from './lib/moroccoCities';
 
 const fieldClass = 'w-full rounded-xl border border-white/10 bg-[#0d0f10] p-3 text-white';
@@ -39,6 +41,7 @@ export function ReferralCard() {
 }
 
 export function ProPlanCard() {
+  const user = useAuthStore((state) => state.user);
   const query = useQuery({ queryKey: ['pro-status'], queryFn: getProStatus });
   const price = query.data?.price ?? 124;
   return (
@@ -56,7 +59,12 @@ export function ProPlanCard() {
           <Link to="/ma-boutique" className={`${buttonClass} inline-flex`}>Gérer ma boutique</Link>
         </>
       ) : (
-        <Link to="/contact" className={`${buttonClass} inline-flex`}>Souscrire — nous contacter</Link>
+        <button type="button" className={`${buttonClass} inline-flex`} onClick={() => {
+          const name = user ? `${user.firstName} ${user.lastName}`.trim() : '';
+          const url = whatsappUrl(SUPPORT_PHONE, `Bonjour SpeedShift, je suis ${name || 'un concessionnaire'}${user?.email ? ` (${user.email})` : ''}. Je souhaite souscrire à l’abonnement Espace Pro (${price} DH/mois) pour avoir ma boutique et des annonces illimitées. Pouvez-vous m’indiquer les étapes ?`);
+          if (user) requestProSubscription().catch(() => undefined);
+          if (url) window.open(url, '_blank', 'noopener,noreferrer');
+        }}>Souscrire sur WhatsApp</button>
       )}
     </div>
   );

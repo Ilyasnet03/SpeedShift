@@ -1,3 +1,5 @@
+export const SUPPORT_PHONE = '0625963977';
+
 export function whatsappUrl(phone: string | null | undefined, message: string): string | null {
   let digits = (phone ?? '').replace(/\D/g, '');
   if (!digits) return null;

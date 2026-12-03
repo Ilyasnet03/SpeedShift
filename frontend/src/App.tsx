@@ -1619,6 +1619,7 @@ function MyListingsPage() {
   const listingsQuery = useQuery({ queryKey: ['my-listings'], queryFn: getMyListings });
   const expiredListingsQuery = useQuery({ queryKey: ['my-expired-listings'], queryFn: getExpiredListingsCount, refetchInterval: 60_000 });
   const t = useT();
+  const user = useAuthStore((state) => state.user);
   const statsQuery = useQuery({ queryKey: ['my-listing-stats'], queryFn: getMyListingStats });
   const statsById = new Map((statsQuery.data ?? []).map((item) => [item.listingId, item]));
   const renewMutation = useMutation({
@@ -1748,7 +1749,11 @@ function MyListingsPage() {
                   )}
                   <Link to={`/listing/${listing.id}/edit`} className="block w-full rounded-full border border-white/10 bg-white/5 px-4 py-2 text-center text-sm text-white">Modifier mon annonce</Link>
                   {String(listing.status).toLowerCase() === 'published' && (
-                    <button type="button" disabled={boostMutation.isPending} onClick={() => boostMutation.mutate(listing.id)} className="w-full rounded-full border border-amber-400/50 bg-amber-400/10 px-4 py-2 text-sm text-amber-300 disabled:opacity-50">
+                    <button type="button" disabled={boostMutation.isPending} onClick={() => {
+                      const url = whatsappUrl(CONTACT_PHONE, `Bonjour SpeedShift, je suis ${user?.firstName ?? ''} ${user?.lastName ?? ''} (${user?.email ?? ''}). Je souhaite booster mon annonce #${listing.id} « ${listing.title} » pour 20 DH (7 jours). Pouvez-vous m’indiquer les étapes de paiement ?`);
+                      boostMutation.mutate(listing.id);
+                      if (url) window.open(url, '_blank', 'noopener,noreferrer');
+                    }} className="w-full rounded-full border border-amber-400/50 bg-amber-400/10 px-4 py-2 text-sm text-amber-300 disabled:opacity-50">
                       {boostMutation.isSuccess && boostMutation.variables === listing.id ? 'Demande envoyée ✓' : (listing as any).sellerPremium ? 'Annonce boostée 🚀' : 'Booster cette annonce — 20 DH'}
                     </button>
                   )}

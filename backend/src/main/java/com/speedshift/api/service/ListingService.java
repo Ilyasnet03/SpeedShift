@@ -398,6 +398,14 @@ public class ListingService {
                 "Demande de Boost", message, id, actor.getId(), "/listing/" + id));
     }
 
+    public void requestPro(User actor) {
+        String message = actor.getFirstName() + " " + actor.getLastName() + " (" + actor.getPhone() + ") demande l'abonnement Espace Pro (124 DH/mois).";
+        userRepository.findByRoleOrderByCreatedAtDesc(User.Role.ADMIN).forEach(admin ->
+            notificationService.createNotification(admin.getId(),
+                com.speedshift.api.entity.Notification.NotificationType.SYSTEM_ANNOUNCEMENT,
+                "Demande d'abonnement Pro", message, actor.getId(), actor.getId(), "/admin"));
+    }
+
     @Transactional
     public void setBoost(Long id, Integer days) {
         Listing listing = listingRepository.findById(id)

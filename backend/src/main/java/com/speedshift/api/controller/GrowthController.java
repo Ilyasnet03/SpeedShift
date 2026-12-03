@@ -41,6 +41,12 @@ public class GrowthController {
         return stores.status(user);
     }
 
+    @PostMapping("/pro/request")
+    public org.springframework.http.ResponseEntity<Void> requestPro(@AuthenticationPrincipal User user) {
+        listings.requestPro(user);
+        return org.springframework.http.ResponseEntity.noContent().build();
+    }
+
     @PutMapping("/pro/store")
     public StoreResponse saveStore(@AuthenticationPrincipal User user, @Valid @RequestBody StoreRequest request) {
         return stores.save(user, request);
