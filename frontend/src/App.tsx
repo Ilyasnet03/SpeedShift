@@ -1602,7 +1602,9 @@ function SellPage() {
           {t('Afficher mon numéro de téléphone')}
         </label>
         
-        {mutation.isError && <p role="alert" className="text-sm text-red-400 md:col-span-2">L’annonce n’a pas pu être enregistrée. Vérifiez les champs et réessayez.</p>}
+        {mutation.isError && (mutation.error instanceof ApiError && mutation.error.status === 403
+          ? <p role="alert" className="text-sm text-red-400 md:col-span-2">Limite de 7 annonces atteinte pour un compte gratuit. <Link to="/subscription" className="underline">Passez Premium ou Pro</Link> pour publier davantage.</p>
+          : <p role="alert" className="text-sm text-red-400 md:col-span-2">L’annonce n’a pas pu être enregistrée. Vérifiez les champs et réessayez.</p>)}
         <button type="submit" disabled={mutation.isPending || uploading} className="rounded-full bg-ember px-5 py-3 text-sm font-medium text-white disabled:opacity-60 md:col-span-2">
           {mutation.isPending || uploading ? 'Envoi en cours…' : editingId !== null ? 'Enregistrer les modifications' : 'Publier'}
         </button>

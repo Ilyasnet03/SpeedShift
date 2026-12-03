@@ -92,6 +92,7 @@ public class ListingService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Au moins une photo est obligatoire.");
         }
         LocalDateTime now = LocalDateTime.now();
+        enforceListingLimit(seller);
         Listing listing = Listing.builder()
             .title(request.title().trim())
             .category(request.category().trim())
@@ -361,6 +362,20 @@ public class ListingService {
     private Map<Long, User> sellersFor(List<Listing> listings) {
         List<Long> ids = listings.stream().map(Listing::getSellerId).filter(Objects::nonNull).distinct().toList();
         return userRepository.findAllById(ids).stream().collect(Collectors.toMap(User::getId, Function.identity()));
+    }
+
+    public static final int FREE_LISTING_LIMIT = 7;
+
+    private void enforceListingLimit(User seller) {
+        if (seller.getRole() == User.Role.ADMIN || seller.boosted(Instant.now())) return;
+        long active = listingRepository.findBySellerIdOrderByCreatedAtDesc(seller.getId()).stream()
+            .filter(item -> item.getStatus() != null
+                && List.of("published", "reserved", "pending").contains(item.getStatus().toLowerCase()))
+            .count();
+        if (active >= FREE_LISTING_LIMIT) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                "Limite de " + FREE_LISTING_LIMIT + " annonces atteinte. Passez Premium ou Pro pour publier davantage.");
+        }
     }
 
     public static final long BOOST_DAYS = 7;
