@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { getSubscriptionInfo } from './services/api';
 import { useAuthStore } from './store/authStore';
 import { useT } from './lib/i18n';
+import { ProPlanCard } from './growth';
 
 export function SubscriptionPage() {
   const user = useAuthStore((state) => state.user);
@@ -21,6 +22,7 @@ export function SubscriptionPage() {
           <Link to="/contact" className="inline-flex rounded-full bg-ember px-5 py-3 text-sm text-white">{t('Nous contacter')}</Link>
         </>
       )}
+      <ProPlanCard />
     </section>
   );
 }

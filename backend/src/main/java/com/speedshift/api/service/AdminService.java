@@ -91,6 +91,27 @@ public class AdminService {
     }
 
     @Transactional
+    public UserSummary setProUntil(Long id, Instant proUntil) {
+        if (proUntil != null && !proUntil.isAfter(Instant.now())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La date d'expiration doit être dans le futur.");
+        }
+        User user = userRepository.findById(id)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Utilisateur introuvable."));
+        Instant previous = user.getProUntil();
+        user.setProUntil(proUntil);
+        user.setUpdatedAt(LocalDateTime.now());
+        User saved = userRepository.save(user);
+        if (proUntil != null && !proUntil.equals(previous)) {
+            notificationService.createNotification(user.getId(),
+                com.speedshift.api.entity.Notification.NotificationType.SUBSCRIPTION_PROMOTION,
+                "Abonnement Pro activé",
+                "Votre boutique Pro est activée : annonces illimitées et boostées. Configurez votre boutique.",
+                null, null, "/ma-boutique");
+        }
+        return toUserSummary(saved);
+    }
+
+    @Transactional
     public UserSummary setCertification(Long id, boolean certified) {
         User user = userRepository.findById(id)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Utilisateur introuvable."));
@@ -182,7 +203,7 @@ public class AdminService {
         return new UserSummary(
             user.getId(), user.getFirstName(), user.getLastName(), user.getEmail(),
             user.getPhone(), user.getRole().name(), user.isEnabled(), user.getCreatedAt(),
-            user.getPremiumUntil(), user.isSpeedshiftCertified()
+            user.getPremiumUntil(), user.isSpeedshiftCertified(), user.getProUntil()
         );
     }
 

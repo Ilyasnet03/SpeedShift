@@ -73,6 +73,20 @@ public class User implements UserDetails {
 
     private Instant premiumUntil;
 
+    private Instant proUntil;
+
+    @Column(length = 20, unique = true)
+    private String referralCode;
+
+    private Long referredById;
+
+    @Column(nullable = false)
+    private boolean referralRewarded;
+
+    public boolean boosted(Instant now) {
+        return (premiumUntil != null && premiumUntil.isAfter(now)) || (proUntil != null && proUntil.isAfter(now));
+    }
+
     @Column(nullable = false)
     private boolean speedshiftCertified;
 

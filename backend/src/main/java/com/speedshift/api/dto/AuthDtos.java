@@ -14,7 +14,8 @@ public class AuthDtos {
         @NotBlank @Email @Size(max = 255) String email,
         @NotBlank @Pattern(regexp = "(?:\\+212|0)[67][0-9]{8}") String phone,
         @NotBlank @Size(min = 8, max = 72) String password,
-        Boolean agency
+        Boolean agency,
+        @Size(max = 20) String referralCode
     ) {}
 
     public record LoginRequest(

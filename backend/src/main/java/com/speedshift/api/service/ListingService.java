@@ -307,6 +307,15 @@ public class ListingService {
         return new HomeResponse(featured, latest, categories, summary);
     }
 
+    public List<ListingResponse> publicListingsBySeller(Long sellerId) {
+        User seller = userRepository.findById(sellerId).orElse(null);
+        Instant now = Instant.now();
+        return listingRepository.findBySellerIdOrderByCreatedAtDesc(sellerId).stream()
+            .filter(this::isVisible)
+            .map(listing -> toResponse(listing, seller, now))
+            .toList();
+    }
+
     private ListingResponse toResponse(Listing listing) {
         return toResponse(listing, sellerFor(listing), Instant.now());
     }
@@ -355,7 +364,7 @@ public class ListingService {
     }
 
     private boolean isPremium(User seller, Instant now) {
-        return seller != null && seller.getPremiumUntil() != null && seller.getPremiumUntil().isAfter(now);
+        return seller != null && seller.boosted(now);
     }
 
     private Comparator<Listing> premiumFirst(Map<Long, User> sellers, Instant now) {

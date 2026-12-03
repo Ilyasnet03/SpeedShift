@@ -23,12 +23,15 @@ import java.util.List;
 public class ListingController {
 
     private final ListingService listingService;
+    private final com.speedshift.api.service.ReferralService referralService;
 
     private final ListingViewRepository listingViewRepository;
 
     private final ListingEventService eventService;
 
-    public ListingController(ListingService listingService, ListingViewRepository listingViewRepository, ListingEventService eventService) {
+    public ListingController(ListingService listingService, ListingViewRepository listingViewRepository, ListingEventService eventService,
+        com.speedshift.api.service.ReferralService referralService) {
+        this.referralService = referralService;
         this.listingService = listingService;
         this.listingViewRepository = listingViewRepository;
         this.eventService = eventService;
@@ -73,7 +76,9 @@ public class ListingController {
         @Valid @RequestBody CreateListingRequest request,
         @AuthenticationPrincipal User seller
     ) {
-        return ResponseEntity.ok(listingService.createListing(request, seller));
+        ListingResponse created = listingService.createListing(request, seller);
+        referralService.onListingPublished(seller);
+        return ResponseEntity.ok(created);
     }
 
     @PutMapping("/listings/{id}")

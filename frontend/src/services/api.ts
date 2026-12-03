@@ -291,6 +291,23 @@ export async function setAdminUserPremium(id: number, premiumUntil: string | nul
   });
 }
 
+export async function setAdminUserPro(id: number, proUntil: string | null) {
+  return request<AdminUser>(`/admin/users/${id}/pro`, {
+    method: 'PATCH', body: JSON.stringify({ active: proUntil !== null, premiumUntil: proUntil })
+  });
+}
+
+export type ReferralInfo = { code: string; invited: number; rewarded: number; rewardDays: number };
+export type DealerStoreInput = { name: string; logo: string; phone: string; city: string; address: string; description: string };
+export type DealerStore = DealerStoreInput & { id: number; ownerId: number };
+export type ProStatus = { pro: boolean; proUntil: string | null; price: number; store: DealerStore | null };
+export type PublicStore = { store: DealerStore; pro: boolean; listings: any[] };
+
+export const getReferral = () => request<ReferralInfo>('/referral');
+export const getProStatus = () => request<ProStatus>('/pro');
+export const saveDealerStore = (body: DealerStoreInput) => request<DealerStore>('/pro/store', { method: 'PUT', body: JSON.stringify(body) });
+export const getPublicStore = (id: string) => request<PublicStore>(`/public/stores/${id}`);
+
 export async function setAdminUserCertification(id: number, certified: boolean) {
   return request<AdminUser>(`/admin/users/${id}/certification`, {
     method: 'PATCH', body: JSON.stringify({ certified })
@@ -506,6 +523,7 @@ export type AdminUser = {
   createdAt: string | null;
   premiumUntil: string | null;
   speedshiftCertified: boolean;
+  proUntil: string | null;
 };
 
 export type AdminListingStatus = 'PENDING' | 'PUBLISHED' | 'REJECTED' | 'ARCHIVED';

@@ -36,7 +36,8 @@ public final class AdminDtos {
         boolean enabled,
         LocalDateTime createdAt,
         Instant premiumUntil,
-        boolean speedshiftCertified
+        boolean speedshiftCertified,
+        Instant proUntil
     ) {}
 
     public record ListingSummary(

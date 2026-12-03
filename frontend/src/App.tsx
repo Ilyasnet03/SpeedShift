@@ -71,7 +71,7 @@ import {
   setAdminUserRole,
   setAdminUserPremium,
   setAdminUserCertification,
-  type AdminListingStatus,
+  setAdminUserPro,  type AdminListingStatus,
   type AdminListing,
   type AdminUser,
   type AdminDashboardStats,
@@ -96,6 +96,7 @@ import { RentalCatalogPage, RentalStorePage, RentalDashboardPage } from './renta
 import { AdminAgenciesTab } from './AdminAgenciesTab';
 import { NotificationLink, NotificationsPage } from './Notifications';
 import { SubscriptionPage } from './Subscription';
+import { DealerDashboardPage, DealerStorePage, ReferralCard } from './growth';
 import {
   AdminAnalyticsTab,
   AdminAuditTab,
@@ -256,6 +257,8 @@ function App() {
           <Route path="/account" element={<RequireAuth><AccountPage /></RequireAuth>} />
           <Route path="/notifications" element={<RequireAuth><NotificationsPage /></RequireAuth>} />
           <Route path="/subscription" element={<RequireAuth><SubscriptionPage /></RequireAuth>} />
+          <Route path="/ma-boutique" element={<RequireAuth><DealerDashboardPage /></RequireAuth>} />
+          <Route path="/boutique/:id" element={<DealerStorePage renderListing={(listing) => <ListingCard listing={listing} />} />} />
           <Route path="/marketplace" element={<Navigate to="/catalog" replace />} />
           <Route path="/catalog" element={<CatalogPage />} />
           <Route path="/location" element={<RentalCatalogPage />} />
@@ -346,9 +349,11 @@ function AccountPage() {
         <Link to="/my-listings" className="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-white">{t('Mes annonces')}</Link>
         <Link to="/favorites" className="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-white">{t('Favoris')}</Link>
         <Link to="/subscription" className="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-white">{t('Abonnement Premium')}</Link>
+        <Link to="/ma-boutique" className="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-white">Espace Pro</Link>
         {user.role === 'AGENCY' && <Link to="/agence" className="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-white">Mon magasin de location</Link>}
         <button type="button" onClick={logout} className="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-white">{t('Déconnexion')}</button>
       </div>
+      <ReferralCard />
     </div>
   );
 }
@@ -1268,6 +1273,10 @@ function ListingDetailPage() {
       <button type="button" onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/catalog'))} className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-stone transition hover:text-white">
         <ArrowLeft size={16} /> Retour
       </button>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="font-display text-4xl uppercase text-ember sm:text-5xl">{formatPrice(data.price)}</div>
+        {data.availability && <AvailabilityBadge value={data.availability} />}
+      </div>
       <section className="overflow-hidden rounded-[30px] border border-white/10 bg-[#121416]">
         {selectedImage ? <LoadingImage src={assetUrl(selectedImage)} alt={data.title} className="mx-auto aspect-square w-full max-w-[560px]" /> : <div className="flex aspect-square items-center justify-center text-stone">Aucune photo disponible</div>}
       </section>
@@ -1326,8 +1335,6 @@ function ListingDetailPage() {
         </div>
 
         <aside className="space-y-5 rounded-[28px] border border-white/10 bg-[#121416] p-6">
-          <div className="font-display text-5xl uppercase text-ember">{formatPrice(data.price)}</div>
-          {data.availability && <AvailabilityBadge value={data.availability} />}
           <div className="rounded-2xl border border-white/10 bg-[#0d0f10] p-4">
             <div className="flex items-center justify-between text-sm text-stone/80">
               <span>Vendeur</span>
@@ -1880,8 +1887,9 @@ function LoginPage() {
   const { setUser } = useAuthStore();
   const navigate = useNavigate();
   const location = useLocation();
-  const [mode, setMode] = useState<'login' | 'register' | 'forgot'>('login');
+  const [mode, setMode] = useState<'login' | 'register' | 'forgot'>(() => new URLSearchParams(location.search).get('ref') ? 'register' : 'login');
   const [agency, setAgency] = useState(false);
+  const [referralCode, setReferralCode] = useState(() => (new URLSearchParams(location.search).get('ref') ?? '').toUpperCase());
   const [form, setForm] = useState({
     firstName: '',
     lastName: '',
@@ -1942,7 +1950,8 @@ function LoginPage() {
         email: form.email,
         phone: `+212${form.phone.replace(/\D/g, '')}`,
         password: form.password,
-        agency
+        agency,
+        referralCode: referralCode.trim() || undefined
       });
       setCode('');
       setPendingEmail(form.email);
@@ -2124,6 +2133,9 @@ function LoginPage() {
             <input type="checkbox" checked={agency} onChange={(event) => setAgency(event.target.checked)} />
             Je m'inscris en tant qu'agence de location
           </label>
+        )}
+        {mode === 'register' && (
+          <input value={referralCode} maxLength={20} onChange={(e) => setReferralCode(e.target.value.toUpperCase())} className="w-full rounded-xl border border-white/10 bg-[#0d0f10] p-3 text-white placeholder:text-stone/60" placeholder="Code de parrainage (facultatif)" />
         )}
         {mode === 'register' && (
           <div className="grid gap-4 sm:grid-cols-2">
@@ -2446,6 +2458,10 @@ function UserPremiumControls({ user, refresh }: { user: AdminUser; refresh: () =
     mutationFn: (until: string | null) => setAdminUserPremium(user.id, until),
     onSuccess: async () => { setExpiresAt(''); setValidationError(''); await refresh(); }
   });
+  const pro = useMutation({
+    mutationFn: (until: string | null) => setAdminUserPro(user.id, until),
+    onSuccess: refresh
+  });
   const certification = useMutation({
     mutationFn: (certified: boolean) => setAdminUserCertification(user.id, certified),
     onSuccess: refresh
@@ -2475,6 +2491,13 @@ function UserPremiumControls({ user, refresh }: { user: AdminUser; refresh: () =
       <button type="button" disabled={certification.isPending} onClick={() => certification.mutate(!user.speedshiftCertified)} className="rounded-full border border-blue-400/40 px-3 py-2 text-xs text-white disabled:opacity-50">
         {user.speedshiftCertified ? 'Retirer la certification' : 'Certifier SpeedShift'}
       </button>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className={user.proUntil && new Date(user.proUntil).getTime() > Date.now() ? 'text-amber-400' : 'text-stone/70'}>
+          {user.proUntil && new Date(user.proUntil).getTime() > Date.now() ? `Pro jusqu’au ${new Date(user.proUntil).toLocaleDateString('fr-MA')}` : 'Pro inactif'}
+        </span>
+        <button type="button" disabled={pro.isPending} onClick={() => pro.mutate(new Date(Date.now() + 30 * 86400000).toISOString())} className="rounded-full border border-amber-400/40 px-3 py-2 text-xs text-white disabled:opacity-50">Activer Pro 30 j (124 DH)</button>
+        {user.proUntil && <button type="button" disabled={pro.isPending} onClick={() => pro.mutate(null)} className="rounded-full border border-white/10 px-3 py-2 text-xs text-white disabled:opacity-50">Retirer Pro</button>}
+      </div>
       {user.speedshiftCertified && <CertifiedBadge />}
       {(validationError || premium.isError || certification.isError) && <p role="alert" className="text-xs text-red-400">{validationError || 'Action impossible. Vérifiez vos droits et réessayez.'}</p>}
     </div>

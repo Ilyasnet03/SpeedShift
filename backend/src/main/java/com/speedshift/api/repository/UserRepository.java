@@ -16,6 +16,9 @@ import com.speedshift.api.entity.User.Role;
 public interface UserRepository extends JpaRepository<User, Long> {
     Optional<User> findByEmail(String email);
     boolean existsByEmail(String email);
+    Optional<User> findByReferralCode(String referralCode);
+    long countByReferredByIdAndReferralRewardedTrue(Long referredById);
+    long countByReferredById(Long referredById);
     long countByRoleAndEnabled(Role role, boolean enabled);
     List<User> findByRoleOrderByCreatedAtDesc(Role role);
 

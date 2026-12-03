@@ -172,6 +172,16 @@ public class AdminController {
         return result;
     }
 
+    @PatchMapping("/users/{id}/pro")
+    public UserSummary setUserPro(@PathVariable Long id, @Valid @RequestBody PremiumUpdate request, @AuthenticationPrincipal User actor) {
+        if (request.active() != (request.premiumUntil() != null)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Une date d'expiration est requise pour activer le Pro.");
+        }
+        UserSummary result = adminService.setProUntil(id, request.premiumUntil());
+        auditService.log(actor, "USER_PRO", "USER", id, result.email() + " -> " + request.premiumUntil());
+        return result;
+    }
+
     @PatchMapping("/users/{id}/certification")
     public UserSummary setUserCertification(@PathVariable Long id, @Valid @RequestBody CertificationUpdate request, @AuthenticationPrincipal User actor) {
         UserSummary result = adminService.setCertification(id, request.certified());

@@ -73,6 +73,12 @@ public class AuthenticationService {
         user.setPassword(passwordEncoder.encode(request.password()));
         user.setEmailVerified(false);
         user.setUpdatedAt(LocalDateTime.now());
+        if (user.getReferredById() == null && request.referralCode() != null && !request.referralCode().isBlank()) {
+            User referrer = userRepository.findByReferralCode(request.referralCode().trim().toUpperCase()).orElse(null);
+            if (referrer != null && !referrer.getEmail().equalsIgnoreCase(user.getEmail())) {
+                user.setReferredById(referrer.getId());
+            }
+        }
 
         issueVerificationCode(user);
         return new PendingVerificationResponse(user.getEmail(), true);
