@@ -406,6 +406,14 @@ public class ListingService {
                 "Demande d'abonnement Pro", message, actor.getId(), actor.getId(), "/admin"));
     }
 
+    public record ActiveBoost(Long id, String title, Long sellerId, java.time.Instant boostedUntil) {}
+
+    public java.util.List<ActiveBoost> activeBoosts() {
+        return listingRepository.findByBoostedUntilAfterOrderByBoostedUntilAsc(Instant.now()).stream()
+            .map(item -> new ActiveBoost(item.getId(), item.getTitle(), item.getSellerId(), item.getBoostedUntil()))
+            .toList();
+    }
+
     @Transactional
     public void setBoost(Long id, Integer days) {
         Listing listing = listingRepository.findById(id)

@@ -306,6 +306,8 @@ export type PublicStore = { store: DealerStore; pro: boolean; listings: any[] };
 export const requestListingBoost = (id: number) => request<void>(`/listings/${id}/boost-request`, { method: 'POST' });
 export const requestProSubscription = () => request<void>('/pro/request', { method: 'POST' });
 export const setAdminListingBoost = (id: number, days: number) => request<void>(`/admin/listings/${id}/boost`, { method: 'PATCH', body: JSON.stringify({ days }) });
+export type ActiveBoost = { id: number; title: string; sellerId: number | null; boostedUntil: string };
+export const getAdminBoosts = () => request<ActiveBoost[]>('/admin/boosts');
 export const getReferral = () => request<ReferralInfo>('/referral');
 export const getProStatus = () => request<ProStatus>('/pro');
 export const saveDealerStore = (body: DealerStoreInput) => request<DealerStore>('/pro/store', { method: 'PUT', body: JSON.stringify(body) });

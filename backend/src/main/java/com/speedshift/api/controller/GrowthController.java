@@ -31,6 +31,12 @@ public class GrowthController {
         return org.springframework.http.ResponseEntity.noContent().build();
     }
 
+    @GetMapping("/admin/boosts")
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('ADMIN')")
+    public java.util.List<com.speedshift.api.service.ListingService.ActiveBoost> activeBoosts() {
+        return listings.activeBoosts();
+    }
+
     @GetMapping("/referral")
     public ReferralInfo referral(@AuthenticationPrincipal User user) {
         return referrals.info(user);

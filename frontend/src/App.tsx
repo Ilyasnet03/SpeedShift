@@ -99,7 +99,7 @@ import { RentalCatalogPage, RentalStorePage, RentalDashboardPage } from './renta
 import { AdminAgenciesTab } from './AdminAgenciesTab';
 import { NotificationLink, NotificationsPage } from './Notifications';
 import { SubscriptionPage } from './Subscription';
-import { DealerDashboardPage, DealerStorePage, ReferralCard } from './growth';
+import { AdminSubscriptionsTab, DealerDashboardPage, DealerStorePage, ReferralCard } from './growth';
 import {
   AdminAnalyticsTab,
   AdminAuditTab,
@@ -2557,7 +2557,7 @@ function AdminPage() {
   const t = useT();
   const currentUserEmail = useAuthStore((state) => state.user?.email);
   const queryClient = useQueryClient();
-  const [section, setSection] = useState<'stats' | 'users' | 'agencies' | 'listings' | 'views' | 'visits' | 'reports' | 'analytics' | 'audit'>('stats');
+  const [section, setSection] = useState<'stats' | 'users' | 'agencies' | 'listings' | 'subscriptions' | 'views' | 'visits' | 'reports' | 'analytics' | 'audit'>('stats');
   const visitsQuery = useQuery({ queryKey: ['admin', 'visits'], queryFn: getAdminSiteVisits, enabled: section === 'visits' || section === 'stats' });
   const visitorStatsQuery = useQuery({ queryKey: ['admin', 'visitor-stats'], queryFn: getVisitorStats, enabled: section === 'visits' || section === 'stats' });
   const [search, setSearch] = useState('');
@@ -2686,6 +2686,7 @@ function AdminPage() {
         <button type="button" aria-pressed={section === 'users'} className={tabClass('users')} onClick={() => { setSection('users'); setSearch(''); }}>Utilisateurs</button>
         <button type="button" aria-pressed={section === 'agencies'} className={tabClass('agencies')} onClick={() => { setSection('agencies'); setSearch(''); }}>Agences</button>
         <button type="button" aria-pressed={section === 'listings'} className={tabClass('listings')} onClick={() => { setSection('listings'); setSearch(''); }}>Annonces</button>
+        <button type="button" aria-pressed={section === 'subscriptions'} className={tabClass('subscriptions')} onClick={() => { setSection('subscriptions'); setSearch(''); }}>Abonnements & Boosts</button>
         <button type="button" aria-pressed={section === 'views'} className={tabClass('views')} onClick={() => { setSection('views'); setSearch(''); }}>Consultations</button>
         <button type="button" aria-pressed={section === 'visits'} className={tabClass('visits')} onClick={() => { setSection('visits'); setSearch(''); }}>Visiteurs</button>
         <button type="button" aria-pressed={section === 'analytics'} className={tabClass('analytics')} onClick={() => { setSection('analytics'); setSearch(''); }}>{t('Analyses')}</button>
@@ -2697,6 +2698,7 @@ function AdminPage() {
       {section === 'agencies' && <AdminAgenciesTab />}
       {section === 'reports' && <AdminReportsTab />}
       {section === 'audit' && <AdminAuditTab />}
+      {section === 'subscriptions' && <AdminSubscriptionsTab />}
 
       {(mutationError || deleteListingMutation.isError) && <p role="alert" className="text-sm text-red-400">Action impossible. {deleteListingMutation.error instanceof Error ? deleteListingMutation.error.message : 'Vérifiez les droits et réessayez.'}</p>}
 

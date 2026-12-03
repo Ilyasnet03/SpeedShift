@@ -1,7 +1,7 @@
 import { useState, type ChangeEvent, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
-import { assetUrl, getProStatus, getPublicStore, getReferral, requestProSubscription, saveDealerStore, uploadImage, type DealerStoreInput } from './services/api';
+import { assetUrl, getAdminBoosts, getAdminListings, getAdminUsers, getProStatus, getPublicStore, getReferral, requestProSubscription, saveDealerStore, setAdminListingBoost, setAdminUserPremium, setAdminUserPro, uploadImage, type AdminUser, type DealerStoreInput } from './services/api';
 import { useAuthStore } from './store/authStore';
 import { SUPPORT_PHONE, whatsappUrl } from './lib/whatsapp';
 import { MOROCCAN_CITIES } from './lib/moroccoCities';
@@ -142,5 +142,141 @@ export function DealerStorePage({ renderListing }: { renderListing: (listing: an
         </div>
       )}
     </section>
+  );
+}
+
+const DAY_MS = 86400000;
+const isFuture = (value?: string | null) => Boolean(value) && new Date(value as string).getTime() > Date.now();
+const fmtDate = (value?: string | null) => (value ? new Date(value).toLocaleDateString('fr-MA') : '—');
+const extendFrom = (current: string | null | undefined, days: number) => {
+  const base = isFuture(current) ? new Date(current as string).getTime() : Date.now();
+  return new Date(base + days * DAY_MS).toISOString();
+};
+const smallBtn = 'rounded-full border border-white/15 px-3 py-1.5 text-xs text-white disabled:opacity-50';
+
+type Plan = 'premium' | 'pro' | 'boost';
+
+export function AdminSubscriptionsTab() {
+  const client = useQueryClient();
+  const users = useQuery({ queryKey: ['admin', 'users'], queryFn: getAdminUsers });
+  const listings = useQuery({ queryKey: ['admin', 'listings'], queryFn: getAdminListings });
+  const boosts = useQuery({ queryKey: ['admin', 'boosts'], queryFn: getAdminBoosts });
+  const [plan, setPlan] = useState<Plan>('premium');
+  const [search, setSearch] = useState('');
+  const [days, setDays] = useState(30);
+  const [notice, setNotice] = useState('');
+  const refresh = async () => { await client.invalidateQueries({ queryKey: ['admin'] }); await client.invalidateQueries({ queryKey: ['listings'] }); await client.invalidateQueries({ queryKey: ['home'] }); };
+  const run = useMutation({
+    mutationFn: async (action: () => Promise<unknown>) => action(),
+    onSuccess: async () => { setNotice('Modification enregistrée ✓'); await refresh(); },
+    onError: () => setNotice('Action impossible. Réessayez.')
+  });
+  const needle = search.trim().toLowerCase();
+  const userMatches = (users.data ?? []).filter((u) => needle && `${u.firstName} ${u.lastName} ${u.email} ${u.phone ?? ''}`.toLowerCase().includes(needle)).slice(0, 6);
+  const listingMatches = (listings.data ?? []).filter((l) => needle && `${l.id} ${l.title} ${l.sellerName ?? ''}`.toLowerCase().includes(needle)).slice(0, 6);
+  const durations = plan === 'boost' ? [7, 15, 30] : [30, 90, 365];
+  const planLabel = plan === 'premium' ? 'Premium' : plan === 'pro' ? 'Pro (124 DH)' : 'Boost annonce (20 DH)';
+  const changePlan = (next: Plan) => { setPlan(next); setSearch(''); setDays(next === 'boost' ? 7 : 30); setNotice(''); };
+  const activateUser = (user: AdminUser) => run.mutate(() => plan === 'pro'
+    ? setAdminUserPro(user.id, extendFrom(user.proUntil, days))
+    : setAdminUserPremium(user.id, extendFrom(user.premiumUntil, days)));
+  const premiumUsers = (users.data ?? []).filter((u) => isFuture(u.premiumUntil));
+  const proUsers = (users.data ?? []).filter((u) => isFuture(u.proUntil));
+  const activeBoosts = boosts.data ?? [];
+  const userName = (id: number | null) => { const u = (users.data ?? []).find((item) => item.id === id); return u ? `${u.firstName} ${u.lastName}` : ''; };
+
+  return (
+    <section className="space-y-6">
+      <div className={`${panelClass} space-y-4`}>
+        <h2 className="font-display text-2xl uppercase text-white">Activer un abonnement ou un boost</h2>
+        <div className="flex flex-wrap gap-2">
+          {(['premium', 'pro', 'boost'] as Plan[]).map((item) => (
+            <button key={item} type="button" aria-pressed={plan === item} onClick={() => changePlan(item)}
+              className={`rounded-full border px-4 py-2 text-sm ${plan === item ? 'border-ember bg-ember text-white' : 'border-white/15 text-stone'}`}>
+              {item === 'premium' ? 'Premium' : item === 'pro' ? 'Espace Pro' : 'Boost annonce'}
+            </button>
+          ))}
+        </div>
+        <div className="flex flex-wrap items-center gap-2 text-sm text-stone">
+          <span>Durée :</span>
+          {durations.map((value) => (
+            <button key={value} type="button" aria-pressed={days === value} onClick={() => setDays(value)}
+              className={`rounded-full border px-3 py-1.5 text-xs ${days === value ? 'border-amber-400 text-amber-300' : 'border-white/15 text-stone'}`}>{value} j</button>
+          ))}
+        </div>
+        <input value={search} onChange={(event) => setSearch(event.target.value)} className={fieldClass}
+          placeholder={plan === 'boost' ? 'Rechercher une annonce (n°, titre, vendeur)…' : 'Rechercher un utilisateur (nom, email, téléphone)…'} />
+        {needle && plan !== 'boost' && (
+          <ul className="space-y-2">
+            {userMatches.map((user) => (
+              <li key={user.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 p-3 text-sm">
+                <span className="text-white">{user.firstName} {user.lastName} <span className="text-xs text-stone">· {user.email}{user.phone ? ` · ${user.phone}` : ''}</span></span>
+                <button type="button" disabled={run.isPending} className={smallBtn} onClick={() => activateUser(user)}>Activer {planLabel} +{days} j</button>
+              </li>
+            ))}
+            {userMatches.length === 0 && <li className="text-sm text-stone">Aucun utilisateur trouvé.</li>}
+          </ul>
+        )}
+        {needle && plan === 'boost' && (
+          <ul className="space-y-2">
+            {listingMatches.map((listing) => (
+              <li key={listing.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 p-3 text-sm">
+                <span className="text-white">#{listing.id} {listing.title} <span className="text-xs text-stone">· {listing.sellerName ?? 'Vendeur inconnu'}</span></span>
+                <button type="button" disabled={run.isPending} className={smallBtn} onClick={() => run.mutate(() => setAdminListingBoost(listing.id, days))}>Booster +{days} j</button>
+              </li>
+            ))}
+            {listingMatches.length === 0 && <li className="text-sm text-stone">Aucune annonce trouvée.</li>}
+          </ul>
+        )}
+        {notice && <p role="status" className="text-sm text-emerald-400">{notice}</p>}
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-3">
+        <ActiveList title={`Premium actifs (${premiumUsers.length})`} empty="Aucun abonnement Premium actif.">
+          {premiumUsers.map((u) => (
+            <ActiveRow key={u.id} label={`${u.firstName} ${u.lastName}`} sub={u.email} until={u.premiumUntil}
+              onExtend={() => run.mutate(() => setAdminUserPremium(u.id, extendFrom(u.premiumUntil, 30)))}
+              onRemove={() => run.mutate(() => setAdminUserPremium(u.id, null))} busy={run.isPending} />
+          ))}
+        </ActiveList>
+        <ActiveList title={`Pro actifs (${proUsers.length})`} empty="Aucun abonnement Pro actif.">
+          {proUsers.map((u) => (
+            <ActiveRow key={u.id} label={`${u.firstName} ${u.lastName}`} sub={u.email} until={u.proUntil}
+              onExtend={() => run.mutate(() => setAdminUserPro(u.id, extendFrom(u.proUntil, 30)))}
+              onRemove={() => run.mutate(() => setAdminUserPro(u.id, null))} busy={run.isPending} />
+          ))}
+        </ActiveList>
+        <ActiveList title={`Annonces boostées (${activeBoosts.length})`} empty="Aucune annonce boostée.">
+          {activeBoosts.map((b) => (
+            <ActiveRow key={b.id} label={`#${b.id} ${b.title}`} sub={userName(b.sellerId)} until={b.boostedUntil}
+              onExtend={() => run.mutate(() => setAdminListingBoost(b.id, 7))}
+              onRemove={() => run.mutate(() => setAdminListingBoost(b.id, 0))} busy={run.isPending} extendLabel="+7 j" />
+          ))}
+        </ActiveList>
+      </div>
+    </section>
+  );
+}
+
+function ActiveList({ title, empty, children }: { title: string; empty: string; children: ReactNode }) {
+  const items = Array.isArray(children) ? children : [children];
+  return (
+    <div className={`${panelClass} space-y-3`}>
+      <h3 className="font-display text-lg uppercase text-white">{title}</h3>
+      {items.filter(Boolean).length === 0 ? <p className="text-sm text-stone">{empty}</p> : <ul className="space-y-2">{children}</ul>}
+    </div>
+  );
+}
+
+function ActiveRow({ label, sub, until, onExtend, onRemove, busy, extendLabel = '+30 j' }: { label: string; sub: string; until: string | null; onExtend: () => void; onRemove: () => void; busy: boolean; extendLabel?: string }) {
+  return (
+    <li className="space-y-2 rounded-xl border border-white/10 p-3 text-sm">
+      <p className="text-white">{label}</p>
+      <p className="text-xs text-stone">{sub} · jusqu’au {fmtDate(until)}</p>
+      <div className="flex gap-2">
+        <button type="button" disabled={busy} onClick={onExtend} className={smallBtn}>Prolonger {extendLabel}</button>
+        <button type="button" disabled={busy} onClick={onRemove} className="rounded-full border border-red-500/40 px-3 py-1.5 text-xs text-red-400 disabled:opacity-50">Retirer</button>
+      </div>
+    </li>
   );
 }

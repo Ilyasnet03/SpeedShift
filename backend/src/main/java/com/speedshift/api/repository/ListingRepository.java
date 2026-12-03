@@ -13,6 +13,7 @@ import java.util.List;
 
 @Repository
 public interface ListingRepository extends JpaRepository<Listing, Long> {
+    List<Listing> findByBoostedUntilAfterOrderByBoostedUntilAsc(java.time.Instant now);
     List<Listing> findBySellerIdOrderByCreatedAtDesc(Long sellerId);
 
     List<Listing> findTop5000ByStatusIgnoreCaseOrderByUpdatedAtDesc(String status);
