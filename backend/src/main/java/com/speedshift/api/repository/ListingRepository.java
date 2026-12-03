@@ -15,6 +15,8 @@ import java.util.List;
 public interface ListingRepository extends JpaRepository<Listing, Long> {
     List<Listing> findBySellerIdOrderByCreatedAtDesc(Long sellerId);
 
+    List<Listing> findTop5000ByStatusIgnoreCaseOrderByUpdatedAtDesc(String status);
+
     @Modifying
     @Query("update Listing l set l.sellerRating = :rating where l.sellerId = :sellerId")
     void updateSellerRating(@Param("sellerId") Long sellerId, @Param("rating") BigDecimal rating);

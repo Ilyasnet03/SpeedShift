@@ -1,0 +1,107 @@
+package com.speedshift.api.controller;
+
+import com.speedshift.api.entity.Listing;
+import com.speedshift.api.repository.ListingRepository;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.CacheControl;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.util.HtmlUtils;
+
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.TimeUnit;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+@RestController
+@RequestMapping("/api/public")
+public class SeoController {
+
+    private static final Pattern FIRST_URL = Pattern.compile("\"(https?://[^\"]+)\"");
+
+    private final ListingRepository listingRepository;
+    private final String siteUrl;
+
+    public SeoController(ListingRepository listingRepository, @Value("${app.site-url}") String siteUrl) {
+        this.listingRepository = listingRepository;
+        this.siteUrl = siteUrl.replaceAll("/+$", "");
+    }
+
+    // Les robots de partage (WhatsApp, Facebook) n'exécutent pas le JavaScript : cette page fournit les balises Open Graph puis redirige les visiteurs vers l'application.
+    @GetMapping(value = "/share/listing/{id}", produces = MediaType.TEXT_HTML_VALUE)
+    public ResponseEntity<String> shareListing(@PathVariable Long id) {
+        String target = siteUrl + "/listing/" + id;
+        Listing listing = listingRepository.findById(id).filter(l -> isPublic(l.getStatus())).orElse(null);
+        if (listing == null) {
+            return ResponseEntity.ok(page("SpeedShift", "Marketplace de véhicules au Maroc", null, target));
+        }
+        String title = listing.getTitle() + " - " + String.format(Locale.FRANCE, "%,.0f", listing.getPrice()) + " DH";
+        StringBuilder description = new StringBuilder();
+        if (listing.getCity() != null) description.append(listing.getCity()).append(" · ");
+        if (listing.getYear() != null) description.append(listing.getYear()).append(" · ");
+        if (listing.getMileage() != null) description.append(listing.getMileage()).append(" km · ");
+        description.append("Annonce sur SpeedShift");
+        return ResponseEntity.ok()
+            .cacheControl(CacheControl.maxAge(5, TimeUnit.MINUTES).cachePublic())
+            .body(page(title, description.toString(), imageOf(listing), target));
+    }
+
+    @GetMapping(value = "/sitemap.xml", produces = MediaType.APPLICATION_XML_VALUE)
+    public ResponseEntity<String> sitemap() {
+        List<Listing> listings = listingRepository.findTop5000ByStatusIgnoreCaseOrderByUpdatedAtDesc("published");
+        StringBuilder xml = new StringBuilder("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n");
+        for (Listing listing : listings) {
+            xml.append("  <url><loc>").append(siteUrl).append("/listing/").append(listing.getId()).append("</loc>");
+            LocalDateTime updated = listing.getUpdatedAt();
+            if (updated != null) xml.append("<lastmod>").append(updated.format(DateTimeFormatter.ISO_LOCAL_DATE)).append("</lastmod>");
+            xml.append("</url>\n");
+        }
+        xml.append("</urlset>\n");
+        return ResponseEntity.ok().cacheControl(CacheControl.maxAge(1, TimeUnit.HOURS).cachePublic()).body(xml.toString());
+    }
+
+    private boolean isPublic(String status) {
+        return "published".equalsIgnoreCase(status) || "reserved".equalsIgnoreCase(status) || "sold".equalsIgnoreCase(status);
+    }
+
+    private String imageOf(Listing listing) {
+        String raw = listing.getImageUrl();
+        if (raw != null && raw.startsWith("[")) {
+            Matcher matcher = FIRST_URL.matcher(raw);
+            return matcher.find() ? matcher.group(1) : null;
+        }
+        if (raw != null && raw.startsWith("http")) return raw;
+        String thumbnail = listing.getThumbnailUrl();
+        return thumbnail != null && thumbnail.startsWith("http") ? thumbnail : null;
+    }
+
+    private String page(String title, String description, String image, String target) {
+        String t = HtmlUtils.htmlEscape(title);
+        String d = HtmlUtils.htmlEscape(description);
+        String u = HtmlUtils.htmlEscape(target);
+        StringBuilder html = new StringBuilder("<!doctype html><html lang=\"fr\"><head><meta charset=\"UTF-8\">");
+        html.append("<title>").append(t).append("</title>");
+        html.append("<meta name=\"description\" content=\"").append(d).append("\">");
+        html.append("<meta property=\"og:type\" content=\"website\">");
+        html.append("<meta property=\"og:site_name\" content=\"SpeedShift\">");
+        html.append("<meta property=\"og:title\" content=\"").append(t).append("\">");
+        html.append("<meta property=\"og:description\" content=\"").append(d).append("\">");
+        html.append("<meta property=\"og:url\" content=\"").append(u).append("\">");
+        if (image != null) {
+            html.append("<meta property=\"og:image\" content=\"").append(HtmlUtils.htmlEscape(image)).append("\">");
+            html.append("<meta name=\"twitter:card\" content=\"summary_large_image\">");
+            html.append("<meta name=\"twitter:image\" content=\"").append(HtmlUtils.htmlEscape(image)).append("\">");
+        }
+        html.append("<link rel=\"canonical\" href=\"").append(u).append("\">");
+        html.append("<meta http-equiv=\"refresh\" content=\"0;url=").append(u).append("\">");
+        html.append("</head><body><a href=\"").append(u).append("\">").append(t).append("</a></body></html>");
+        return html.toString();
+    }
+}

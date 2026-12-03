@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /account
+Disallow: /messages
+Disallow: /notifications
+
+Sitemap: https://speedshift.ma/sitemap.xml
+Sitemap: https://speedshift-api.onrender.com/api/public/sitemap.xml

@@ -87,6 +87,7 @@ import { useFavoritesStore } from './store/favoritesStore';
 import { useCompareStore } from './store/compareStore';
 import { useT } from './lib/i18n';
 import { trackPageView } from './lib/analytics';
+import { setPageMeta, titleForPath } from './lib/seo';
 import { CityCombobox } from './CityCombobox';
 import { LoadingIndicator, MutationIndicator } from './LoadingIndicator';
 import { LoadingImage } from './LoadingImage';
@@ -202,6 +203,7 @@ function App() {
   useEffect(() => {
     trackVisit(location.pathname);
     trackPageView(location.pathname + location.search);
+    if (!location.pathname.startsWith('/listing/')) setPageMeta(titleForPath(location.pathname));
   }, [location.pathname]);
   useEffect(() => startHeartbeat(), []);
   useEffect(() => {
@@ -1250,6 +1252,9 @@ function ListingDetailPage() {
   const navigate = useNavigate();
   const [activeImage, setActiveImage] = useState(0);
   const { data, isLoading, isError } = useQuery({ queryKey: ['listing', id], queryFn: () => getListing(Number(id)) });
+  useEffect(() => {
+    if (data?.title) setPageMeta(`${data.title}${data.city ? ` - ${data.city}` : ''}`, `${data.title}${data.city ? ` à ${data.city}` : ''} — annonce sur SpeedShift`);
+  }, [data?.title, data?.city]);
 
   if (isLoading || !data) {
     if (isError) return <ErrorPanel />;

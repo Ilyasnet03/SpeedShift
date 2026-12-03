@@ -14,6 +14,7 @@ import {
   getListing,
   getSellerReviews,
   getUnreadCount,
+  listingShareUrl,
   recordListingEvent,
   reportListing,
   resolveAdminReport,
@@ -90,7 +91,7 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
 export function ShareButtons({ listingId, title }: { listingId: number; title: string }) {
   const t = useT();
   const [copied, setCopied] = useState(false);
-  const url = `${window.location.origin}/listing/${listingId}`;
+  const url = listingShareUrl(listingId);
   const text = `${title} - SpeedShift`;
 
   const track = () => recordListingEvent(listingId, 'SHARE');
