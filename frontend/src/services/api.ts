@@ -547,7 +547,7 @@ export const reportListing = (id: number, reason: string, details: string) =>
   request<void>(`/listings/${id}/report`, { method: 'POST', body: JSON.stringify({ reason, details }) });
 
 export function listingShareUrl(id: number) {
-  return API_BASE.startsWith('http') ? `${API_BASE}/public/share/listing/${id}` : `${window.location.origin}/listing/${id}`;
+  return import.meta.env.PROD ? `${window.location.origin}/share/listing/${id}` : `${window.location.origin}/listing/${id}`;
 }
 
 export function recordListingEvent(id: number, type: 'WHATSAPP' | 'CALL' | 'SHARE') {

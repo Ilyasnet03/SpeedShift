@@ -1223,7 +1223,6 @@ function CatalogPage() {
               ))}
             </nav>
             <div className="catalog-result-row">
-              <span className="text-sm text-stone/80">{filtered.length} annonce{filtered.length > 1 ? 's' : ''}</span>
               <button type="button" onClick={() => setFiltersOpen((open) => !open)} className="inline-flex items-center gap-1 text-sm text-stone hover:text-white" aria-expanded={filtersOpen} aria-controls="catalog-detailed-filters">
                 <SlidersHorizontal size={14} /> Filtres{activeFilterCount ? ` (${activeFilterCount})` : ''}
               </button>

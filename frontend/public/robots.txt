@@ -6,4 +6,4 @@ Disallow: /messages
 Disallow: /notifications
 
 Sitemap: https://speedshift.ma/sitemap.xml
-Sitemap: https://speedshift-api.onrender.com/api/public/sitemap.xml
+Sitemap: https://speedshift.ma/sitemap-listings.xml

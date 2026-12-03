@@ -70,6 +70,12 @@ services:
     staticPublishPath: dist
     routes:
       - type: rewrite
+        source: /share/listing/:id
+        destination: https://speedshift-api.onrender.com/api/public/share/listing/:id
+      - type: rewrite
+        source: /sitemap-listings.xml
+        destination: https://speedshift-api.onrender.com/api/public/sitemap.xml
+      - type: rewrite
         source: /*
         destination: /index.html
     envVars:
