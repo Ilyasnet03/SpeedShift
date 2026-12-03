@@ -26,7 +26,8 @@ import {
   UserRound,
   Users,
   Zap,
-  Rocket
+  Rocket,
+  X
 } from 'lucide-react';
 import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
@@ -1853,15 +1854,39 @@ function BoostOffer({ user, onDismiss }: { user: AuthUser; onDismiss: () => void
   return <BoostDialog user={user} onDismiss={onDismiss} />;
 }
 
+const boostOffers = [
+  { id: 'premium', title: 'Premium', price: '99 DH/mois', Icon: Star, perks: ['Toutes vos annonces en tête de liste', 'Statistiques de vos annonces', 'Support prioritaire'], message: 'activer l’offre Premium SpeedShift à 99 DH/mois' },
+  { id: 'pro', title: 'Pro Concessionnaire', price: '124 DH/mois', Icon: Users, perks: ['Votre boutique en ligne', 'Annonces illimitées et boostées', 'Page dédiée à votre boutique'], message: 'activer l’abonnement Pro Concessionnaire SpeedShift à 124 DH/mois' },
+  { id: 'single', title: 'Boost d’une annonce', price: '20 DH', Icon: Rocket, perks: ['Une annonce en tête pendant 7 jours', 'Sans abonnement', 'Depuis « Mes annonces »'], message: 'booster une annonce SpeedShift (20 DH)' },
+  { id: 'referral', title: 'Parrainage', price: 'Gratuit', Icon: TrendingUp, perks: ['Invitez un vendeur avec votre code', '7 jours de Premium pour vous deux', 'À sa 1re annonce publiée'], message: '' }
+];
+
 function BoostDialog({ user, onDismiss }: { user: AuthUser; onDismiss: () => void }) {
   const t = useT();
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const contactUrl = boostContactUrl(user);
+  const trackRef = useRef<HTMLDivElement>(null);
+  const [hidden, setHidden] = useState<string[]>([]);
+  const offers = boostOffers.filter((offer) => !hidden.includes(offer.id));
 
   useEffect(() => {
     const dialog = dialogRef.current;
     if (dialog && !dialog.open) dialog.showModal();
   }, []);
+
+  useEffect(() => {
+    if (offers.length === 0) dialogRef.current?.close();
+  }, [offers.length]);
+
+  useEffect(() => {
+    const track = trackRef.current;
+    if (!track || offers.length < 2 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const timer = window.setInterval(() => {
+      const step = (track.firstElementChild as HTMLElement | null)?.offsetWidth ?? track.clientWidth;
+      const atEnd = track.scrollLeft + track.clientWidth >= track.scrollWidth - 8;
+      track.scrollTo({ left: atEnd ? 0 : track.scrollLeft + step + 16, behavior: 'smooth' });
+    }, 3500);
+    return () => window.clearInterval(timer);
+  }, [offers.length]);
 
   return (
     <dialog ref={dialogRef} onClose={onDismiss} onKeyDown={(event) => {
@@ -1869,22 +1894,31 @@ function BoostDialog({ user, onDismiss }: { user: AuthUser; onDismiss: () => voi
         event.preventDefault();
         dialogRef.current?.close();
       }
-    }} aria-labelledby="boost-title" aria-describedby="boost-description" className="boost-dialog m-auto max-h-[90vh] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-[28px] border border-white/10 bg-[#121416] p-0 text-white shadow-2xl backdrop:bg-black/80">
-      <div className="space-y-5 bg-gradient-to-b from-[#28201e] via-[#161719] to-[#121416] p-6 text-center sm:p-8">
-        <img src={logoSpeedshift} alt="SpeedShift" className="mx-auto h-16 w-16 rounded-full border border-white/10 object-cover shadow-lg sm:h-20 sm:w-20" />
-        <h2 id="boost-title" className="font-display text-4xl font-bold uppercase sm:text-5xl">{t('Boostez vos ventes !')}</h2>
-        <div id="boost-description" className="space-y-2">
-          <p className="text-xl font-semibold">{t('Soyez vu en premier !')}</p>
-          <p className="text-sm text-stone">{t("Affichez vos annonces en tête de liste et attirez plus d’acheteurs.")}</p>
+    }} aria-labelledby="boost-title" className="boost-dialog m-auto max-h-[90vh] w-[calc(100%-2rem)] max-w-lg overflow-hidden rounded-[28px] border border-white/10 bg-[#121416] p-0 text-white shadow-2xl backdrop:bg-black/80">
+      <div className="space-y-4 bg-gradient-to-b from-[#28201e] via-[#161719] to-[#121416] p-5 text-center sm:p-6">
+        <img src={logoSpeedshift} alt="SpeedShift" className="mx-auto h-14 w-14 rounded-full border border-white/10 object-cover shadow-lg" />
+        <h2 id="boost-title" className="font-display text-3xl font-bold uppercase sm:text-4xl">{t('Boostez vos ventes !')}</h2>
+        <div ref={trackRef} className="flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2" style={{ scrollbarWidth: 'none' }}>
+          {offers.map(({ id, title, price, Icon, perks, message }) => {
+            const url = message ? whatsappUrl(CONTACT_PHONE, `Bonjour, je suis ${user.firstName} (${user.email}). Je souhaite ${message}. Pouvez-vous m’indiquer les étapes ?`) : null;
+            return (
+              <div key={id} className="relative w-full shrink-0 snap-center space-y-3 rounded-2xl border border-white/10 bg-white/5 p-5 text-left">
+                <button type="button" aria-label={`Fermer l’offre ${title}`} onClick={() => setHidden((current) => [...current, id])} className="absolute right-3 top-3 rounded-full p-1 text-stone hover:bg-white/10 hover:text-white">
+                  <X size={18} aria-hidden="true" />
+                </button>
+                <Icon className="text-ember" size={26} aria-hidden="true" />
+                <h3 className="pr-8 font-display text-2xl uppercase">{title}</h3>
+                <p className="text-2xl font-bold text-ember">{price}</p>
+                <ul className="space-y-1 text-sm text-stone">{perks.map((perk) => <li key={perk}>• {perk}</li>)}</ul>
+                {url ? (
+                  <a href={url} target="_blank" rel="noopener noreferrer" onClick={onDismiss} className="flex items-center justify-center gap-2 rounded-xl bg-ember px-4 py-3 font-bold text-white transition hover:brightness-110">{t('Activer')}</a>
+                ) : (
+                  <Link to="/account" onClick={() => dialogRef.current?.close()} className="flex items-center justify-center gap-2 rounded-xl bg-ember px-4 py-3 font-bold text-white transition hover:brightness-110">Obtenir mon code</Link>
+                )}
+              </div>
+            );
+          })}
         </div>
-        <ul className="mx-auto max-w-sm space-y-3 text-left text-sm sm:text-base">
-          <li className="flex gap-3"><Star className="shrink-0 text-ember" size={20} aria-hidden="true" />{t('Annonces prioritaires dans les résultats')}</li>
-          <li className="flex gap-3"><TrendingUp className="shrink-0 text-ember" size={20} aria-hidden="true" />{t('Statistiques de vos annonces')}</li>
-          <li className="flex gap-3"><MessageSquare className="shrink-0 text-ember" size={20} aria-hidden="true" />{t('Support prioritaire')}</li>
-        </ul>
-        {contactUrl ? (
-          <a href={contactUrl} target="_blank" rel="noopener noreferrer" onClick={onDismiss} className="flex items-center justify-center gap-3 rounded-2xl bg-ember px-5 py-4 text-lg font-bold text-white transition hover:brightness-110"><Rocket size={22} aria-hidden="true" />{t('Activer mon Boost (99 DH/mois)')}</a>
-        ) : <p role="alert" className="text-sm text-red-400">{t('Numéro WhatsApp indisponible.')}</p>}
         <button type="button" autoFocus onClick={() => dialogRef.current?.close()} className="text-sm text-stone underline hover:text-white">{t('Plus tard')}</button>
       </div>
     </dialog>
