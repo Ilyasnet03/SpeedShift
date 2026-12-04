@@ -82,10 +82,12 @@ public class ListingController {
     }
 
     @PostMapping("/listings/{id}/boost-request")
-    public ResponseEntity<Void> requestBoost(@PathVariable Long id, @AuthenticationPrincipal User actor) {
-        listingService.requestBoost(id, actor);
+    public ResponseEntity<Void> requestBoost(@PathVariable Long id, @RequestBody(required = false) BoostRequest request, @AuthenticationPrincipal User actor) {
+        listingService.requestBoost(id, actor, request == null ? 7 : request.days());
         return ResponseEntity.noContent().build();
     }
+
+    public record BoostRequest(Integer days) {}
 
     @PutMapping("/listings/{id}")
     public ResponseEntity<ListingResponse> updateListing(

@@ -764,11 +764,39 @@ html[data-theme='light'] .bottom-navigation__item.is-publish .bottom-navigation_
   }
 }
 
+.admin-header__menu-language {
+  display: none;
+}
+
 @media (max-width: 767px) {
+  .admin-header .admin-header__language {
+    display: none;
+  }
+
+  .admin-header .admin-header__menu-language {
+    display: block;
+    align-self: flex-start;
+  }
+
+  .admin-header .admin-header__mobile-menu {
+    max-height: calc(100dvh - 70px);
+    overflow-y: auto;
+  }
+
   .admin-page,
+  .admin-page section,
   .admin-page article,
   .admin-page .truncate {
     min-width: 0;
+  }
+
+  .admin-page {
+    overflow-wrap: anywhere;
+  }
+
+  .admin-page button,
+  .admin-page select {
+    min-height: 44px;
   }
 
   .admin-responsive-table,

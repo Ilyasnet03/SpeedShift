@@ -395,13 +395,22 @@ public class ListingService {
     }
 
     @Transactional
-    public void requestBoost(Long id, User actor) {
+    public void requestBoost(Long id, User actor, Integer days) {
         Listing listing = listingRepository.findById(id)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Annonce introuvable."));
         if (!actor.getId().equals(listing.getSellerId())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Vous ne pouvez booster que vos propres annonces.");
         }
-        String message = actor.getFirstName() + " " + actor.getLastName() + " (" + actor.getPhone() + ") demande un Boost 20 DH pour l'annonce #" + id + " « " + listing.getTitle() + " ».";
+        if (days == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Durée de boost invalide.");
+        }
+        int price = switch (days) {
+            case 7 -> 20;
+            case 15 -> 30;
+            case 30 -> 40;
+            default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Durée de boost invalide.");
+        };
+        String message = actor.getFirstName() + " " + actor.getLastName() + " (" + actor.getPhone() + ") demande un Boost " + price + " DH pour " + days + " jours pour l'annonce #" + id + " « " + listing.getTitle() + " ».";
         userRepository.findByRoleOrderByCreatedAtDesc(User.Role.ADMIN).forEach(admin ->
             notificationService.createNotification(admin.getId(),
                 com.speedshift.api.entity.Notification.NotificationType.SYSTEM_ANNOUNCEMENT,

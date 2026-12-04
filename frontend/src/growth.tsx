@@ -220,7 +220,7 @@ export function AdminSubscriptionsTab() {
   const userMatches = (users.data ?? []).filter((u) => needle && `${u.firstName} ${u.lastName} ${u.email} ${u.phone ?? ''}`.toLowerCase().includes(needle)).slice(0, 6);
   const listingMatches = (listings.data ?? []).filter((l) => needle && `${l.id} ${l.title} ${l.sellerName ?? ''}`.toLowerCase().includes(needle)).slice(0, 6);
   const durations = plan === 'boost' ? [7, 15, 30] : [30, 90, 365];
-  const planLabel = plan === 'premium' ? 'Premium' : plan === 'pro' ? 'Pro (124 DH)' : 'Boost annonce (20 DH)';
+  const planLabel = plan === 'premium' ? 'Premium' : plan === 'pro' ? 'Pro (124 DH)' : 'Boost annonce';
   const changePlan = (next: Plan) => { setPlan(next); setSearch(''); setDays(next === 'boost' ? 7 : 30); setNotice(''); };
   const activateUser = (user: AdminUser) => run.mutate(() => plan === 'pro'
     ? setAdminUserPro(user.id, extendFrom(user.proUntil, days))

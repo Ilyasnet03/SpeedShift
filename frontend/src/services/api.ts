@@ -303,7 +303,9 @@ export type DealerStore = DealerStoreInput & { id: number; ownerId: number };
 export type ProStatus = { pro: boolean; proUntil: string | null; price: number; store: DealerStore | null };
 export type PublicStore = { store: DealerStore; pro: boolean; listings: any[] };
 
-export const requestListingBoost = (id: number) => request<void>(`/listings/${id}/boost-request`, { method: 'POST' });
+export type BoostDuration = 7 | 15 | 30;
+export const requestListingBoost = ({ id, days }: { id: number; days: BoostDuration }) =>
+  request<void>(`/listings/${id}/boost-request`, { method: 'POST', body: JSON.stringify({ days }) });
 export const requestProSubscription = () => request<void>('/pro/request', { method: 'POST' });
 export const setAdminListingBoost = (id: number, days: number) => request<void>(`/admin/listings/${id}/boost`, { method: 'PATCH', body: JSON.stringify({ days }) });
 export type ActiveBoost = { id: number; title: string; sellerId: number | null; boostedUntil: string };

@@ -86,6 +86,7 @@ import {
   type AdminActivityStats,
   type AdminOverview,
   type VisitorStats,
+  type BoostDuration,
   type CreateListingPayload
 } from './services/api';
 import { useAuthStore, type AuthUser } from './store/authStore';
@@ -97,7 +98,7 @@ import { setPageMeta, titleForPath } from './lib/seo';
 import { CityCombobox } from './CityCombobox';
 import { LoadingIndicator, MutationIndicator } from './LoadingIndicator';
 import { LoadingImage } from './LoadingImage';
-import { whatsappUrl } from './lib/whatsapp';
+import { SUPPORT_PHONE, whatsappUrl } from './lib/whatsapp';
 import { RentalCatalogPage, RentalStorePage, RentalDashboardPage } from './rentals';
 import { AdminAgenciesTab } from './AdminAgenciesTab';
 import { NotificationLink, NotificationsPage } from './Notifications';
@@ -179,6 +180,8 @@ const transmissionOptions = ['Manuelle', 'Automatique'];
 const dataUrlToBlob = async (dataUrl: string) => (await fetch(dataUrl)).blob();
 
 const BOOST_INTERVAL_MS = 60 * 60 * 1000;
+const BOOST_OPTIONS: BoostDuration[] = [7, 15, 30];
+const BOOST_PRICES: Record<BoostDuration, number> = { 7: 20, 15: 30, 30: 40 };
 const boostStorageKey = (user: AuthUser) => `speedshift-boost-last-shown:${encodeURIComponent(user.email.toLowerCase())}`;
 const isBoostDue = (user: AuthUser) => {
   const saved = localStorage.getItem(boostStorageKey(user));
@@ -342,6 +345,7 @@ function BottomNavigation() {
 
 function AccountOffers({ user }: { user: AuthUser }) {
   const trackRef = useRef<HTMLDivElement>(null);
+  const t = useT();
   const subscription = useQuery({ queryKey: ['subscription-info'], queryFn: getSubscriptionInfo });
   const pro = useQuery({ queryKey: ['pro-status'], queryFn: getProStatus });
   const scrollBy = (direction: 1 | -1) => {
@@ -379,6 +383,8 @@ function AccountOffers({ user }: { user: AuthUser }) {
               ) : null}
               {id === 'pro' && until ? (
                 <Link to="/ma-boutique" className="flex items-center justify-center rounded-xl border border-white/15 px-4 py-2.5 text-sm font-bold text-white">Gérer ma boutique</Link>
+              ) : id === 'single' ? (
+                <Link to="/my-listings" className="flex items-center justify-center rounded-xl bg-ember px-4 py-2.5 text-sm font-bold text-white hover:brightness-110">{t('Choisir une annonce')}</Link>
               ) : url ? (
                 <a href={url} target="_blank" rel="noopener noreferrer" className="flex items-center justify-center rounded-xl bg-ember px-4 py-2.5 text-sm font-bold text-white hover:brightness-110">{until ? 'Prolonger' : 'Activer'}</a>
               ) : (
@@ -493,7 +499,7 @@ function Header({ theme, onToggleTheme }: { theme: 'dark' | 'light'; onToggleThe
         </div>
 
         <div className="admin-header__mobile flex items-center gap-2 md:hidden">
-          <LanguageSwitcher />
+          <div className={isAdminPage ? 'admin-header__language' : undefined}><LanguageSwitcher /></div>
           <NotificationLink />
           <button type="button" onClick={onToggleTheme} aria-label={theme === 'dark' ? 'Activer le mode clair' : 'Activer le mode sombre'} className="rounded-full border border-white/10 p-2 text-stone">
             {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
@@ -508,6 +514,7 @@ function Header({ theme, onToggleTheme }: { theme: 'dark' | 'light'; onToggleThe
         {menuOpen && (
           <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="admin-header__mobile-menu border-t border-white/10 bg-carbon md:hidden">
             <nav aria-label="Navigation mobile" className="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-4">
+              {isAdminPage && <div className="admin-header__menu-language"><LanguageSwitcher /></div>}
               {navItems.map((item) => (
                 <NavLink key={item.to} to={item.to} end={item.to === '/'} className="rounded-xl px-3 py-2 text-sm text-stone hover:bg-white/5" onClick={() => { if (item.to === '/messages') enableMessageNotifications(); setMenuOpen(false); }}>
                   {navLabel(item)}
@@ -545,7 +552,7 @@ function Footer() {
   );
 }
 
-const CONTACT_PHONE = '0625963977';
+const CONTACT_PHONE = SUPPORT_PHONE;
 const CONTACT_EMAIL = 'productownerchip@gmail.com';
 
 function InfoPage({ eyebrow, title, children }: { eyebrow: string; title: string; children: ReactNode }) {
@@ -1014,6 +1021,7 @@ const ListingCard = memo(function ListingCard({ listing, compact = false }: { li
         </div>
         <Link to={`/listing/${listing.id}`} className={`flex flex-1 flex-col gap-2 p-3 sm:p-4${compact ? ' listing-card__content' : ''}`}>
           <h3 className={`line-clamp-1 font-semibold text-white ${compact ? 'text-sm sm:text-base' : 'text-base sm:text-lg'}`}>{heading}</h3>
+          <span className="text-xs text-stone">ID #{listing.id}</span>
           {!compact && listing.sellerCertified && <CertifiedBadge />}
           {listing.storeId && <StoreBadge />}
           {listing.availability && <AvailabilityBadge value={listing.availability} className="self-start" />}
@@ -1402,6 +1410,7 @@ function ListingDetailPage() {
             <div>
               <div className="text-[10px] uppercase tracking-[0.26em] text-ember">{data.category}</div>
               <h1 className="mt-2 break-words text-3xl uppercase text-white sm:text-5xl">{data.title}</h1>
+              <p className="mt-2 text-sm text-stone">ID #{data.id}</p>
             </div>
             <div className="rounded-full border border-white/10 bg-white/5 px-3 py-2 text-sm text-stone">{statusLabels[String(data.status).toLowerCase()] ?? data.status}</div>
           </div>
@@ -1725,6 +1734,7 @@ function SellPage() {
 
 function MyListingsPage() {
   const queryClient = useQueryClient();
+  const [boostDurations, setBoostDurations] = useState<Record<number, BoostDuration>>({});
   const listingsQuery = useQuery({ queryKey: ['my-listings'], queryFn: getMyListings });
   const expiredListingsQuery = useQuery({ queryKey: ['my-expired-listings'], queryFn: getExpiredListingsCount, refetchInterval: 60_000 });
   const t = useT();
@@ -1812,7 +1822,11 @@ function MyListingsPage() {
           </div>
         ) : (
           <div className="flex flex-col gap-3">
-            {listingsQuery.data.map((listing) => (
+            {listingsQuery.data.map((listing) => {
+              const days = boostDurations[listing.id] ?? 7;
+              const price = BOOST_PRICES[days];
+              const boostUrl = user ? whatsappUrl(CONTACT_PHONE, `Bonjour SpeedShift, je suis ${user.firstName} ${user.lastName} (${user.email}). Je souhaite booster mon annonce #${listing.id} « ${listing.title} » pour ${price} DH (${days} jours). Pouvez-vous m’indiquer les étapes de paiement ?`) : null;
+              return (
               <article key={listing.id} className="flex flex-col overflow-hidden rounded-[24px] border border-white/10 bg-[#121416] sm:flex-row sm:items-center">
                 {getListingFirstImage(listing.imageUrl) && <LoadingImage src={thumbUrl(getListingFirstImage(listing.imageUrl)!)} alt="" loading="lazy" className="h-48 w-full sm:h-40 sm:w-48 sm:shrink-0" />}
                 <div className="flex-1 space-y-2 p-4">
@@ -1820,6 +1834,7 @@ function MyListingsPage() {
                     <h2 className="font-display text-xl uppercase text-white">{listing.title}</h2>
                     <span className="shrink-0 rounded-full border border-white/10 px-3 py-1 text-xs text-stone">{statusLabels[String(listing.status).toLowerCase()] ?? listing.status}</span>
                   </div>
+                  <p className="text-xs text-stone">ID #{listing.id}</p>
                   <p className="text-sm text-stone">{[listing.brand, listing.model, listing.city].filter(Boolean).join(' · ')}</p>
                   {listing.sellerCertified && <CertifiedBadge />}
                   <p className="font-display text-2xl text-ember">{formatPrice(listing.price)}</p>
@@ -1858,13 +1873,24 @@ function MyListingsPage() {
                   )}
                   <Link to={`/listing/${listing.id}/edit`} className="block w-full rounded-full border border-white/10 bg-white/5 px-4 py-2 text-center text-sm text-white">Modifier mon annonce</Link>
                   {String(listing.status).toLowerCase() === 'published' && (
-                    <button type="button" disabled={boostMutation.isPending} onClick={() => {
-                      const url = whatsappUrl(CONTACT_PHONE, `Bonjour SpeedShift, je suis ${user?.firstName ?? ''} ${user?.lastName ?? ''} (${user?.email ?? ''}). Je souhaite booster mon annonce #${listing.id} « ${listing.title} » pour 20 DH (7 jours). Pouvez-vous m’indiquer les étapes de paiement ?`);
-                      boostMutation.mutate(listing.id);
-                      if (url) window.open(url, '_blank', 'noopener,noreferrer');
-                    }} className="w-full rounded-full border border-amber-400/50 bg-amber-400/10 px-4 py-2 text-sm text-amber-300 disabled:opacity-50">
-                      {boostMutation.isSuccess && boostMutation.variables === listing.id ? 'Demande envoyée ✓' : (listing as any).sellerPremium ? 'Annonce boostée 🚀' : 'Booster cette annonce — 20 DH'}
-                    </button>
+                    <>
+                      <label htmlFor={`boost-duration-${listing.id}`} className="block text-xs text-stone">{t('Durée du boost')}</label>
+                      <select id={`boost-duration-${listing.id}`} value={days} onChange={(event) => {
+                        const selected = BOOST_OPTIONS.find((option) => option === Number(event.target.value));
+                        if (selected) setBoostDurations((current) => ({ ...current, [listing.id]: selected }));
+                      }} className="w-full rounded-xl border border-white/10 bg-[#0d0f10] p-2 text-sm text-white">
+                        {BOOST_OPTIONS.map((option) => <option key={option} value={option}>{option} {t('jours')} — {BOOST_PRICES[option]} DH</option>)}
+                      </select>
+                      {boostUrl ? (
+                        <a href={boostUrl} target="_blank" rel="noopener noreferrer" aria-disabled={boostMutation.isPending} onClick={(event) => {
+                          if (boostMutation.isPending) event.preventDefault();
+                          else boostMutation.mutate({ id: listing.id, days });
+                        }} className="block w-full rounded-full border border-amber-400/50 bg-amber-400/10 px-4 py-2 text-center text-sm text-amber-300">
+                          Booster cette annonce — {price} DH
+                        </a>
+                      ) : <p role="alert" className="text-xs text-red-400">{user ? t('Numéro WhatsApp indisponible.') : 'Veuillez vous reconnecter pour demander un boost.'}</p>}
+                      {boostMutation.isError && boostMutation.variables?.id === listing.id && <p role="alert" className="text-xs text-red-400">Impossible de notifier l’administrateur. Vous pouvez envoyer votre demande sur WhatsApp.</p>}
+                    </>
                   )}
                   <button type="button" disabled={deleteMutation.isPending} onClick={() => {
                     if (window.confirm(`Supprimer définitivement votre annonce « ${listing.title} » ?`)) {
@@ -1875,7 +1901,8 @@ function MyListingsPage() {
                   </button>
                 </div>
               </article>
-            ))}
+              );
+            })}
           </div>
         )
       )}
@@ -1973,7 +2000,7 @@ function BoostOffer({ user, onDismiss }: { user: AuthUser; onDismiss: () => void
 const boostOffers = [
   { id: 'premium', title: 'Premium', price: '99 DH/mois', Icon: Star, perks: ['Toutes vos annonces en tête de liste', 'Statistiques de vos annonces', 'Support prioritaire'], message: 'activer l’offre Premium SpeedShift à 99 DH/mois' },
   { id: 'pro', title: 'Pro Concessionnaire', price: '124 DH/mois', Icon: Users, perks: ['Votre boutique en ligne', 'Annonces illimitées et boostées', 'Page dédiée à votre boutique'], message: 'activer l’abonnement Pro Concessionnaire SpeedShift à 124 DH/mois' },
-  { id: 'single', title: 'Boost d’une annonce', price: '20 DH', Icon: Rocket, perks: ['Une annonce en tête pendant 7 jours', 'Sans abonnement', 'Depuis « Mes annonces »'], message: 'booster une annonce SpeedShift (20 DH)' },
+  { id: 'single', title: 'Boost d’une annonce', price: `À partir de ${BOOST_PRICES[7]} DH`, Icon: Rocket, perks: [...BOOST_OPTIONS.map((days) => `${BOOST_PRICES[days]} DH — ${days} jours`), 'Sans abonnement', 'Depuis « Mes annonces »'], message: '' },
   { id: 'referral', title: 'Parrainage', price: 'Gratuit', Icon: TrendingUp, perks: ['Invitez un vendeur avec votre code', '7 jours de Premium pour vous deux', 'À sa 1re annonce publiée'], message: '' }
 ];
 
@@ -2026,7 +2053,9 @@ function BoostDialog({ user, onDismiss }: { user: AuthUser; onDismiss: () => voi
                 <h3 className="pr-8 font-display text-2xl uppercase">{title}</h3>
                 <p className="text-2xl font-bold text-ember">{price}</p>
                 <ul className="space-y-1 text-sm text-stone">{perks.map((perk) => <li key={perk}>• {perk}</li>)}</ul>
-                {url ? (
+                {id === 'single' ? (
+                  <Link to="/my-listings" onClick={() => dialogRef.current?.close()} className="flex items-center justify-center gap-2 rounded-xl bg-ember px-4 py-3 font-bold text-white transition hover:brightness-110">{t('Choisir une annonce')}</Link>
+                ) : url ? (
                   <a href={url} target="_blank" rel="noopener noreferrer" onClick={onDismiss} className="flex items-center justify-center gap-2 rounded-xl bg-ember px-4 py-3 font-bold text-white transition hover:brightness-110">{t('Activer')}</a>
                 ) : (
                   <Link to="/account" onClick={() => dialogRef.current?.close()} className="flex items-center justify-center gap-2 rounded-xl bg-ember px-4 py-3 font-bold text-white transition hover:brightness-110">Obtenir mon code</Link>
@@ -2465,7 +2494,7 @@ function DashboardOverview({ stats, overview, users, listings, views, visits, ac
               return (
                 <article key={label} className={`${card} min-w-0 border-t-2 border-t-ember/60 !p-3 sm:!p-5`}>
                   <h3 className="text-xs uppercase tracking-[0.12em] text-stone/70 sm:tracking-[0.2em]">{label}</h3>
-                  <p className="mt-2 break-words font-display text-3xl uppercase text-white sm:text-4xl">{value}</p>
+                  <p className="mt-2 break-words font-display text-2xl uppercase text-white sm:text-4xl">{value}</p>
                   <p className="mt-1 text-xs text-stone/70">{hint}</p>
                 </article>
               );
@@ -2779,6 +2808,19 @@ function AdminPage() {
     URL.revokeObjectURL(link.href);
   };
   const periodOptions: [Period, string][] = [['today', 'Aujourd\'hui'], ['last90', '90 derniers jours'], ['month', 'Ce mois-ci'], ['year', 'Cette année'], ['custom', 'Personnalisé']];
+  const sections: { id: typeof section; label: string }[] = [
+    { id: 'stats', label: 'Dashboard' },
+    { id: 'users', label: 'Utilisateurs' },
+    { id: 'agencies', label: 'Agences' },
+    { id: 'listings', label: 'Annonces' },
+    { id: 'subscriptions', label: 'Abonnements & Boosts' },
+    { id: 'views', label: 'Consultations' },
+    { id: 'visits', label: 'Visiteurs' },
+    { id: 'analytics', label: t('Analyses') },
+    { id: 'reports', label: t('Signalements') },
+    { id: 'audit', label: t("Journal d'audit") }
+  ];
+  const changeSection = (next: typeof section) => { setSection(next); setSearch(''); };
   const tabClass = (tab: typeof section) =>
     `rounded-full px-5 py-3 text-sm font-medium transition ${section === tab ? 'bg-ember text-white' : 'border border-white/10 bg-white/5 text-stone hover:text-white'}`;
 
@@ -2786,21 +2828,23 @@ function AdminPage() {
     <div className="admin-page space-y-6 sm:space-y-8">
       <div>
         <div className="text-[10px] uppercase tracking-[0.28em] text-ember">Espace sécurisé</div>
-        <h1 className="mt-2 font-display text-4xl uppercase text-white sm:text-5xl">Dashboard admin</h1>
-        <p className="mt-3 text-stone/75">Statistiques, comptes et annonces de la marketplace.</p>
+        <h1 className="mt-2 font-display text-3xl uppercase text-white sm:text-5xl">Dashboard admin</h1>
+        <p className="mt-2 text-sm text-stone/75 sm:mt-3 sm:text-base">Statistiques, comptes et annonces de la marketplace.</p>
       </div>
 
-      <nav aria-label="Sections du dashboard" className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:gap-3">
-        <button type="button" aria-pressed={section === 'stats'} className={tabClass('stats')} onClick={() => { setSection('stats'); setSearch(''); }}>Dashboard</button>
-        <button type="button" aria-pressed={section === 'users'} className={tabClass('users')} onClick={() => { setSection('users'); setSearch(''); }}>Utilisateurs</button>
-        <button type="button" aria-pressed={section === 'agencies'} className={tabClass('agencies')} onClick={() => { setSection('agencies'); setSearch(''); }}>Agences</button>
-        <button type="button" aria-pressed={section === 'listings'} className={tabClass('listings')} onClick={() => { setSection('listings'); setSearch(''); }}>Annonces</button>
-        <button type="button" aria-pressed={section === 'subscriptions'} className={tabClass('subscriptions')} onClick={() => { setSection('subscriptions'); setSearch(''); }}>Abonnements & Boosts</button>
-        <button type="button" aria-pressed={section === 'views'} className={tabClass('views')} onClick={() => { setSection('views'); setSearch(''); }}>Consultations</button>
-        <button type="button" aria-pressed={section === 'visits'} className={tabClass('visits')} onClick={() => { setSection('visits'); setSearch(''); }}>Visiteurs</button>
-        <button type="button" aria-pressed={section === 'analytics'} className={tabClass('analytics')} onClick={() => { setSection('analytics'); setSearch(''); }}>{t('Analyses')}</button>
-        <button type="button" aria-pressed={section === 'reports'} className={tabClass('reports')} onClick={() => { setSection('reports'); setSearch(''); }}>{t('Signalements')}</button>
-        <button type="button" aria-pressed={section === 'audit'} className={tabClass('audit')} onClick={() => { setSection('audit'); setSearch(''); }}>{t('Journal d\'audit')}</button>
+      <nav aria-label="Sections du dashboard">
+        <label className="block space-y-1.5 sm:hidden">
+          <span className="text-xs font-medium uppercase tracking-wider text-stone">{t('Section du dashboard')}</span>
+          <select value={section} onChange={(event) => {
+            const selected = sections.find((item) => item.id === event.target.value);
+            if (selected) changeSection(selected.id);
+          }} className="w-full rounded-xl border border-white/10 bg-[#121416] px-4 py-3 text-sm font-medium text-white">
+            {sections.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
+          </select>
+        </label>
+        <div className="hidden flex-wrap gap-3 sm:flex">
+          {sections.map((item) => <button key={item.id} type="button" aria-pressed={section === item.id} className={tabClass(item.id)} onClick={() => changeSection(item.id)}>{item.label}</button>)}
+        </div>
       </nav>
 
       {section === 'analytics' && <AdminAnalyticsTab />}
@@ -2812,12 +2856,21 @@ function AdminPage() {
       {(mutationError || deleteListingMutation.isError) && <p role="alert" className="text-sm text-red-400">Action impossible. {deleteListingMutation.error instanceof Error ? deleteListingMutation.error.message : 'Vérifiez les droits et réessayez.'}</p>}
 
       {section === 'stats' && (
-        <div className="space-y-4 rounded-[24px] border border-white/10 bg-[#121416] p-5 print:hidden">
+        <div className="space-y-4 rounded-[24px] border border-white/10 bg-[#121416] p-4 sm:p-5 print:hidden">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-            <h2 className="font-display text-3xl uppercase text-white">Tableau de bord - Vue d'ensemble</h2>
-            <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Période">
+            <h2 className="font-display text-2xl uppercase text-white sm:text-3xl">Tableau de bord - Vue d'ensemble</h2>
+            <label className="block space-y-1.5 sm:hidden">
+              <span className="text-xs font-medium uppercase tracking-wider text-stone">{t('Période')}</span>
+              <select value={period} onChange={(event) => {
+                const selected = periodOptions.find(([value]) => value === event.target.value);
+                if (selected) setPeriod(selected[0]);
+              }} className="w-full rounded-xl border border-white/10 bg-[#0d0f10] px-4 py-3 text-sm text-white">
+                {periodOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </select>
+            </label>
+            <div className="hidden flex-wrap items-center gap-2 sm:flex" role="group" aria-label="Période">
               {periodOptions.map(([value, label]) => (
-                <button key={value} type="button" onClick={() => setPeriod(value)} className={`rounded-full px-4 py-2 text-sm transition ${period === value ? 'bg-ember text-white' : 'border border-white/10 text-stone hover:text-white'}`}>{label}</button>
+                <button key={value} type="button" aria-pressed={period === value} onClick={() => setPeriod(value)} className={`rounded-full px-4 py-2 text-sm transition ${period === value ? 'bg-ember text-white' : 'border border-white/10 text-stone hover:text-white'}`}>{label}</button>
               ))}
             </div>
           </div>
@@ -2827,11 +2880,11 @@ function AdminPage() {
               <label className="flex items-center gap-2">Au <input type="date" value={customTo} min={customFrom || undefined} onChange={(event) => setCustomTo(event.target.value)} className="rounded-xl border border-white/10 bg-[#0d0f10] p-2 text-white" /></label>
             </div>
           )}
-          <div className="flex flex-wrap gap-3">
-            <button type="button" onClick={() => setSection('reports')} className="rounded-full bg-ember px-4 py-2 text-sm font-medium text-white">Signalements ouverts ({reportsCount})</button>
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:gap-3">
+            <button type="button" onClick={() => setSection('reports')} className="col-span-2 rounded-full bg-ember px-4 py-2 text-sm font-medium text-white">Signalements ouverts ({reportsCount})</button>
             <button type="button" onClick={exportCsv} className="rounded-full border border-white/10 px-4 py-2 text-sm text-white">Exporter CSV</button>
             <button type="button" onClick={() => window.print()} className="rounded-full border border-white/10 px-4 py-2 text-sm text-white">Exporter PDF</button>
-            <button type="button" onClick={() => setSection('reports')} className="rounded-full border border-white/10 px-4 py-2 text-sm text-white">Gérer les utilisateurs signalés</button>
+            <button type="button" onClick={() => setSection('reports')} className="col-span-2 rounded-full border border-white/10 px-4 py-2 text-sm text-white">Gérer les utilisateurs signalés</button>
           </div>
         </div>
       )}
