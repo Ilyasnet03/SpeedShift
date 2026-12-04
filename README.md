@@ -60,7 +60,7 @@ Le Blueprint conserve une base PostgreSQL Render de secours, mais l'API utilise 
 
 Les services web gratuits Render peuvent se mettre en veille après une période d'inactivité. Le premier appel à l'API peut donc prendre un moment. `FRONTEND_URL` dans `render.yaml` doit correspondre au domaine du site (`https://www.speedshift.ma`) pour que l'API accepte les requêtes du navigateur ; `VITE_API_BASE_URL` reste l'URL de l'API Render. Après un changement, redéployez les services concernés.
 
-La page d'accueil de l'API Render redirige vers `https://www.speedshift.ma` ; les routes `/api/` restent disponibles pour le site.
+La page d'accueil de l'API Render redirige vers `https://www.speedshift.ma` ; les routes `/api/` restent disponibles pour le site. Les pages de l'ancien frontend `speedshift-web.onrender.com` redirigent également vers le nouveau domaine en conservant le chemin et les paramètres ; cette redirection nécessite JavaScript.
 
 ## Fonctionnalités de démonstration incluses
 
