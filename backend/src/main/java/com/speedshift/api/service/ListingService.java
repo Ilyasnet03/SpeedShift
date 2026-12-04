@@ -271,7 +271,8 @@ public class ListingService {
             listing.getCreatedAt(),
             isPremium(seller, Instant.now()) || boostedNow(listing),
             seller != null && seller.isSpeedshiftCertified(),
-            storeIdFor(seller)
+            storeIdFor(seller),
+            seller != null ? seller.activeSubscription(Instant.now()) : null
         );
     }
 
@@ -361,7 +362,8 @@ public class ListingService {
             listing.getExpiresAt(),
             isPremium(seller, now) || boostedNow(listing),
             seller != null && seller.isSpeedshiftCertified(),
-            storeIdFor(seller)
+            storeIdFor(seller),
+            seller != null ? seller.activeSubscription(now) : null
         );
     }
 

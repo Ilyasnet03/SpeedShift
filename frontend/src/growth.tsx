@@ -5,6 +5,8 @@ import { assetUrl, getAdminBoosts, getAdminListings, getAdminUsers, getMyListing
 import { useAuthStore } from './store/authStore';
 import { SUPPORT_PHONE, whatsappUrl } from './lib/whatsapp';
 import { MOROCCAN_CITIES } from './lib/moroccoCities';
+import { proBenefits, SubscriptionBadge } from './lib/subscriptionOffers';
+import { useT } from './lib/i18n';
 
 const fieldClass = 'w-full rounded-xl border border-white/10 bg-[#0d0f10] p-3 text-white';
 const panelClass = 'rounded-[28px] border border-white/10 bg-[#121416] p-5 sm:p-6';
@@ -42,16 +44,20 @@ export function ReferralCard() {
 
 export function ProPlanCard() {
   const user = useAuthStore((state) => state.user);
-  const query = useQuery({ queryKey: ['pro-status'], queryFn: getProStatus });
-  const price = query.data?.price ?? 124;
+  const t = useT();
+  const query = useQuery({ queryKey: ['pro-status', user?.email], queryFn: getProStatus, enabled: Boolean(user) });
+  const request = useMutation({ mutationFn: requestProSubscription });
+  if (query.isLoading) return <p className="text-stone">{t('Chargement en cours…')}</p>;
+  if (query.isError || !query.data) return <p role="alert" className="text-red-400">{t('Impossible de charger ces données.')} <button type="button" className="underline" onClick={() => void query.refetch()}>{t('Réessayer')}</button></p>;
+  const price = query.data.price;
+  const name = user ? `${user.firstName} ${user.lastName}`.trim() : '';
+  const url = whatsappUrl(SUPPORT_PHONE, `Bonjour SpeedShift, je suis ${name || 'un concessionnaire'}${user?.email ? ` (${user.email})` : ''}. Je souhaite souscrire à l’abonnement Espace Pro (${price} DH/mois) pour avoir ma boutique et des annonces illimitées. Pouvez-vous m’indiquer les étapes ?`);
   return (
     <div className="space-y-3 rounded-2xl border border-amber-400/30 bg-amber-400/5 p-5">
       <h2 className="font-display text-2xl uppercase text-white">Abonnement Pro Concessionnaire</h2>
       <p className="text-2xl text-amber-400">{price} DH <span className="text-sm text-stone">/ mois</span></p>
       <ul className="list-disc space-y-1 pl-5 text-sm text-stone">
-        <li>Votre boutique en ligne avec page dédiée</li>
-        <li>Annonces illimitées</li>
-        <li>Toutes vos annonces boostées (affichées en premier)</li>
+        {proBenefits.map((benefit) => <li key={benefit}>{t(benefit)}</li>)}
       </ul>
       {query.data?.pro && query.data.proUntil ? (
         <>
@@ -59,13 +65,10 @@ export function ProPlanCard() {
           <Link to="/ma-boutique" className={`${buttonClass} inline-flex`}>Gérer ma boutique</Link>
         </>
       ) : (
-        <button type="button" className={`${buttonClass} inline-flex`} onClick={() => {
-          const name = user ? `${user.firstName} ${user.lastName}`.trim() : '';
-          const url = whatsappUrl(SUPPORT_PHONE, `Bonjour SpeedShift, je suis ${name || 'un concessionnaire'}${user?.email ? ` (${user.email})` : ''}. Je souhaite souscrire à l’abonnement Espace Pro (${price} DH/mois) pour avoir ma boutique et des annonces illimitées. Pouvez-vous m’indiquer les étapes ?`);
-          if (user) requestProSubscription().catch(() => undefined);
-          if (url) window.open(url, '_blank', 'noopener,noreferrer');
-        }}>Souscrire sur WhatsApp</button>
+        url ? <a href={url} target="_blank" rel="noopener noreferrer" className={`${buttonClass} inline-flex`} onClick={() => { if (user && !request.isPending) request.mutate(); }}>{t('Souscrire sur WhatsApp')}</a>
+          : <p role="alert" className="text-red-400">{t('Numéro WhatsApp indisponible.')}</p>
       )}
+      {request.isError && <p role="alert" className="text-sm text-red-400">{t('Impossible de notifier l’administrateur. Vous pouvez envoyer votre demande sur WhatsApp.')}</p>}
     </div>
   );
 }
@@ -74,9 +77,11 @@ const emptyStore: DealerStoreInput = { name: '', logo: '', phone: '', city: '', 
 
 export function DealerDashboardPage() {
   const client = useQueryClient();
-  const query = useQuery({ queryKey: ['pro-status'], queryFn: getProStatus });
-  const myListings = useQuery({ queryKey: ['my-listings'], queryFn: getMyListings });
-  const myStats = useQuery({ queryKey: ['my-listing-stats'], queryFn: getMyListingStats });
+  const user = useAuthStore((state) => state.user);
+  const t = useT();
+  const query = useQuery({ queryKey: ['pro-status', user?.email], queryFn: getProStatus, enabled: Boolean(user) });
+  const myListings = useQuery({ queryKey: ['my-listings', user?.email], queryFn: getMyListings, enabled: Boolean(query.data?.pro) });
+  const myStats = useQuery({ queryKey: ['my-listing-stats', user?.email], queryFn: getMyListingStats, enabled: Boolean(query.data?.pro) });
   const statsById = new Map((myStats.data ?? []).map((item) => [item.listingId, item]));
   const [draft, setDraft] = useState<DealerStoreInput | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -90,6 +95,15 @@ export function DealerDashboardPage() {
     return <section className="mx-auto max-w-2xl"><ProPlanCard /></section>;
   }
   const form = draft ?? query.data.store ?? emptyStore;
+  const totals = myStats.data?.reduce((sum, item) => ({
+    views: sum.views + item.views,
+    whatsapp: sum.whatsapp + item.whatsapp,
+    calls: sum.calls + item.calls,
+    shares: sum.shares + item.shares,
+    conversations: sum.conversations + item.messages
+  }), { views: 0, whatsapp: 0, calls: 0, shares: 0, conversations: 0 });
+  const storeUrl = query.data.store ? `${window.location.origin}/boutique/${query.data.store.id}` : null;
+  const supportUrl = user ? whatsappUrl(SUPPORT_PHONE, `Bonjour SpeedShift, je suis ${user.firstName} ${user.lastName} (${user.email}), abonné Pro. Je souhaite une assistance prioritaire.`) : null;
   const set = (patch: Partial<DealerStoreInput>) => setDraft({ ...form, ...patch });
   async function upload(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -102,26 +116,44 @@ export function DealerDashboardPage() {
       <div className={`${panelClass} flex flex-wrap items-center justify-between gap-3`}>
         <div>
           <h1 className="font-display text-3xl uppercase text-white">{query.data.store?.name ?? 'Ma boutique'}</h1>
-          <p className="text-sm text-stone">Pro actif jusqu’au {query.data.proUntil ? new Date(query.data.proUntil).toLocaleDateString('fr-MA') : ''} · annonces illimitées, badge « Boutique certifiée ».</p>
+          <div className="mt-1"><SubscriptionBadge plan="PRO" /></div>
+          <p className="text-sm text-stone">Pro actif jusqu’au {query.data.proUntil ? new Date(query.data.proUntil).toLocaleDateString('fr-MA') : ''} · annonces illimitées et mises en avant.</p>
         </div>
         <div className="flex flex-wrap gap-3">
           {query.data.store
             ? <Link to="/sell" className={buttonClass}>+ Ajouter une annonce à ma boutique</Link>
             : <span className="text-sm text-amber-300">Enregistrez d’abord votre boutique pour publier.</span>}
           {query.data.store && <Link to={`/boutique/${query.data.store.id}`} className="rounded-full border border-white/10 px-5 py-3 text-sm text-white">Voir ma boutique</Link>}
+          {storeUrl && <a href={`https://wa.me/?text=${encodeURIComponent(`Découvrez ma boutique ${query.data.store?.name} sur SpeedShift : ${storeUrl}`)}`} target="_blank" rel="noopener noreferrer" className="rounded-full border border-emerald-500/50 px-5 py-3 text-sm text-emerald-400">{t('Partager ma boutique sur WhatsApp')}</a>}
+          {supportUrl ? <a href={supportUrl} target="_blank" rel="noopener noreferrer" className="rounded-full border border-amber-400/50 px-5 py-3 text-sm text-amber-400">{t('Assistance prioritaire sur WhatsApp')}</a> : <p role="alert" className="text-sm text-red-400">{t('Numéro WhatsApp indisponible.')}</p>}
         </div>
       </div>
 
       <div className={`${panelClass} space-y-3`}>
-        <h2 className="font-display text-2xl uppercase text-white">Annonces de la boutique ({(myListings.data ?? []).length})</h2>
-        {(myListings.data ?? []).length === 0 ? <p className="text-sm text-stone">Aucune annonce pour le moment.</p> : (
+        <h2 className="font-display text-2xl uppercase text-white">{t('Statistiques globales des annonces')}</h2>
+        {myStats.isLoading ? <p>{t('Chargement en cours…')}</p> : myStats.isError || !totals ? (
+          <p role="alert" className="text-red-400">{t('Impossible de charger ces données.')} <button type="button" className="underline" onClick={() => void myStats.refetch()}>{t('Réessayer')}</button></p>
+        ) : (
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            {([['Vues', totals.views], ['WhatsApp', totals.whatsapp], ['Appels', totals.calls], ['Partages', totals.shares], ['Conversations', totals.conversations]] as [string, number][]).map(([label, count]) => (
+              <div key={label} className="rounded-xl border border-white/10 p-3"><p className="text-xs text-stone">{t(label)}</p><p className="text-xl font-semibold text-white">{count}</p></div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className={`${panelClass} space-y-3`}>
+        <h2 className="font-display text-2xl uppercase text-white">Annonces de la boutique{myListings.data && ` (${myListings.data.length})`}</h2>
+        {myListings.isLoading || myStats.isLoading ? <p>{t('Chargement en cours…')}</p> : myListings.isError || myStats.isError || !myListings.data || !myStats.data ? (
+          <p role="alert" className="text-red-400">{t('Impossible de charger ces données.')} <button type="button" className="underline" onClick={() => { if (myListings.isError) void myListings.refetch(); if (myStats.isError) void myStats.refetch(); }}>{t('Réessayer')}</button></p>
+        ) : myListings.data.length === 0 ? <p className="text-sm text-stone">Aucune annonce pour le moment.</p> : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm text-stone">
               <thead className="text-xs uppercase text-stone/70">
-                <tr><th className="py-2 pr-3">Annonce</th><th className="pr-3">Statut</th><th className="pr-3">Vues</th><th className="pr-3">WhatsApp</th><th className="pr-3">Appels</th><th className="pr-3">Messages</th><th /></tr>
+                <tr><th className="py-2 pr-3">Annonce</th><th className="pr-3">Statut</th><th className="pr-3">Vues</th><th className="pr-3">WhatsApp</th><th className="pr-3">Appels</th><th className="pr-3">Conversations</th><th /></tr>
               </thead>
               <tbody>
-                {(myListings.data ?? []).map((listing) => {
+                {myListings.data.map((listing) => {
                   const stats = statsById.get(listing.id);
                   return (
                     <tr key={listing.id} className="border-t border-white/10">
@@ -175,7 +207,7 @@ export function DealerStorePage({ renderListing }: { renderListing: (listing: an
       <div className={`${panelClass} flex flex-wrap items-center gap-4`}>
         {store.logo && <img src={assetUrl(store.logo)} alt={`Logo ${store.name}`} className="h-20 w-20 rounded-full object-cover" />}
         <div className="space-y-1">
-          <h1 className="font-display text-4xl text-white">{store.name} {pro && <span className="ml-2 align-middle text-xs uppercase text-amber-400">Pro</span>}</h1>
+          <h1 className="font-display text-4xl text-white">{store.name} {pro && <SubscriptionBadge plan="PRO" />}</h1>
           <p className="text-stone">{store.city}{store.address ? ` · ${store.address}` : ''}</p>
           <a className="text-sm text-ember" href={`tel:${store.phone}`}>{store.phone}</a>
         </div>

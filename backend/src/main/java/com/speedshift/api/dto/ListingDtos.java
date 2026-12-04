@@ -61,7 +61,8 @@ public class ListingDtos {
         java.time.LocalDateTime expiresAt,
         boolean sellerPremium,
         boolean sellerCertified,
-        Long storeId
+        Long storeId,
+        com.speedshift.api.entity.User.SubscriptionPlan sellerSubscription
     ) {}
 
     public record ListingStatusRequest(
@@ -110,7 +111,8 @@ public class ListingDtos {
         java.time.LocalDateTime createdAt,
         boolean sellerPremium,
         boolean sellerCertified,
-        Long storeId
+        Long storeId,
+        com.speedshift.api.entity.User.SubscriptionPlan sellerSubscription
     ) {}
 
 }

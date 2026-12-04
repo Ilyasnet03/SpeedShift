@@ -63,6 +63,19 @@ public class NotificationService {
     }
 
     @Transactional
+    public Notification notifySubscriptionExpiring(User user, String plan) {
+        return createNotification(
+            user.getId(),
+            NotificationType.SUBSCRIPTION_EXPIRING,
+            "Abonnement " + plan + " bientôt expiré",
+            "Votre abonnement " + plan + " expire dans moins de 3 jours. Contactez-nous pour le renouveler.",
+            null,
+            null,
+            "/subscription"
+        );
+    }
+
+    @Transactional
     public Notification notifySubscriptionPromotion(User user) {
         return createNotification(
             user.getId(),

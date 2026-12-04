@@ -10,6 +10,7 @@ import org.springframework.stereotype.Repository;
 
 import java.util.Optional;
 import java.util.List;
+import java.time.Instant;
 import com.speedshift.api.entity.User.Role;
 
 @Repository
@@ -21,6 +22,11 @@ public interface UserRepository extends JpaRepository<User, Long> {
     long countByReferredById(Long referredById);
     long countByRoleAndEnabled(Role role, boolean enabled);
     List<User> findByRoleOrderByCreatedAtDesc(Role role);
+
+    @Query("select u.id from User u where " +
+        "(u.premiumUntil > :now and u.premiumUntil <= :threshold and (u.premiumReminderFor is null or u.premiumReminderFor <> u.premiumUntil)) or " +
+        "(u.proUntil > :now and u.proUntil <= :threshold and (u.proReminderFor is null or u.proReminderFor <> u.proUntil)) order by u.id")
+    List<Long> findSubscriptionReminderCandidates(@Param("now") Instant now, @Param("threshold") Instant threshold);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select u from User u where u.id = :id")

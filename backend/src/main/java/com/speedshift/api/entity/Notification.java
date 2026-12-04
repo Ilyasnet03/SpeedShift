@@ -53,6 +53,7 @@ public class Notification {
         LISTING_SOLD,
         NEW_MESSAGE,
         SUBSCRIPTION_EXPIRED,
+        SUBSCRIPTION_EXPIRING,
         SUBSCRIPTION_PROMOTION,
         SYSTEM_ANNOUNCEMENT
     }

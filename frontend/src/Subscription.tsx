@@ -5,6 +5,7 @@ import { useAuthStore } from './store/authStore';
 import { useT } from './lib/i18n';
 import { ProPlanCard } from './growth';
 import { SUPPORT_PHONE, whatsappUrl } from './lib/whatsapp';
+import { premiumBenefits } from './lib/subscriptionOffers';
 
 export function SubscriptionPage() {
   const user = useAuthStore((state) => state.user);
@@ -20,6 +21,8 @@ export function SubscriptionPage() {
         <>
           <p className="text-white">{query.data.isPremium ? t('Premium actif') : t('Premium inactif')}</p>
           {query.data.isPremium && query.data.premiumUntil && <p className="text-sm text-stone">{t("Actif jusqu’au")} {new Date(query.data.premiumUntil).toLocaleDateString()}</p>}
+          <p className="text-xl font-bold text-ember">{query.data.pricePerMonth} DH / mois</p>
+          <ul className="list-disc space-y-1 pl-5 text-sm text-stone">{premiumBenefits.map((benefit) => <li key={benefit}>{t(benefit)}</li>)}</ul>
           <p className="text-sm text-stone">{t("Pour souscrire, contactez-nous. Après paiement externe, un administrateur activera votre abonnement.")}</p>
           {contactUrl ? <a href={contactUrl} target="_blank" rel="noopener noreferrer" className="inline-flex rounded-full bg-ember px-5 py-3 text-sm text-white">{t('Souscrire sur WhatsApp')}</a> : <Link to="/contact" className="inline-flex rounded-full bg-ember px-5 py-3 text-sm text-white">{t('Nous contacter')}</Link>}
         </>

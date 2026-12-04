@@ -75,6 +75,10 @@ public class User implements UserDetails {
 
     private Instant proUntil;
 
+    private Instant premiumReminderFor;
+
+    private Instant proReminderFor;
+
     @Column(length = 20, unique = true)
     private String referralCode;
 
@@ -84,7 +88,13 @@ public class User implements UserDetails {
     private boolean referralRewarded;
 
     public boolean boosted(Instant now) {
-        return (premiumUntil != null && premiumUntil.isAfter(now)) || (proUntil != null && proUntil.isAfter(now));
+        return activeSubscription(now) != null;
+    }
+
+    public SubscriptionPlan activeSubscription(Instant now) {
+        if (proUntil != null && proUntil.isAfter(now)) return SubscriptionPlan.PRO;
+        if (premiumUntil != null && premiumUntil.isAfter(now)) return SubscriptionPlan.PREMIUM;
+        return null;
     }
 
     @Column(nullable = false)
@@ -104,6 +114,11 @@ public class User implements UserDetails {
         CLIENT,
         AGENCY,
         ADMIN
+    }
+
+    public enum SubscriptionPlan {
+        PREMIUM,
+        PRO
     }
 
     @Override

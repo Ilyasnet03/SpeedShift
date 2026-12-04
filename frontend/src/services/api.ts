@@ -557,6 +557,7 @@ export type AdminListing = {
   transmission?: string | null;
   sellerId?: number | null;
   sellerCertified?: boolean;
+  sellerSubscription?: 'PREMIUM' | 'PRO' | null;
   showPhone?: boolean | null;
   expiresAt?: string | null;
 };

@@ -13,6 +13,7 @@ import com.speedshift.api.repository.VisitorActivityRepository;
 import com.speedshift.api.service.JwtService;
 import com.speedshift.api.service.NotificationService;
 import com.speedshift.api.service.SiteVisitCleanupJob;
+import com.speedshift.api.service.SubscriptionService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -57,6 +58,7 @@ class AdminPremiumIntegrationTest {
     @Autowired private SiteVisitCleanupJob cleanup;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private ListingRepository listings;
+    @Autowired private SubscriptionService subscriptions;
 
     @Test
     @Transactional
@@ -141,6 +143,48 @@ class AdminPremiumIntegrationTest {
         mvc.perform(get("/api/subscriptions/info").header("Authorization", "Bearer " + jwt.generateToken(client)))
             .andExpect(status().isOk()).andExpect(jsonPath("$.isPremium").value(false));
         assertEquals(null, users.findById(client.getId()).orElseThrow().getPremiumUntil());
+    }
+
+    @Test
+    @Transactional
+    void subscriptionRemindersAreSentOncePerPlanAndExpiry() {
+        User user = createUser("reminder@example.test", User.Role.CLIENT);
+        user.setPremiumUntil(Instant.now().plus(1, ChronoUnit.DAYS));
+        user.setProUntil(Instant.now().plus(2, ChronoUnit.DAYS));
+        users.saveAndFlush(user);
+
+        subscriptions.remindExpiringSubscriptions();
+        subscriptions.remindExpiringSubscriptions();
+        var first = notificationRepository.findByUserIdOrderByCreatedAtDesc(user.getId());
+        assertEquals(2, first.size());
+        assertEquals(2, first.stream().filter(n -> n.getType() == Notification.NotificationType.SUBSCRIPTION_EXPIRING).count());
+
+        user.setPremiumUntil(Instant.now().plus(2, ChronoUnit.DAYS));
+        users.saveAndFlush(user);
+        subscriptions.remindExpiringSubscriptions();
+        assertEquals(3, notificationRepository.findByUserIdOrderByCreatedAtDesc(user.getId()).size());
+        user.setPremiumUntil(Instant.now().minusSeconds(1));
+        user.setProUntil(Instant.now().plus(5, ChronoUnit.DAYS));
+        users.saveAndFlush(user);
+        subscriptions.remindExpiringSubscriptions();
+        assertEquals(3, notificationRepository.findByUserIdOrderByCreatedAtDesc(user.getId()).size());
+    }
+
+    @Test
+    void subscriptionReminderMigrationPreservesExistingUsers() throws Exception {
+        try (var connection = DriverManager.getConnection("jdbc:h2:mem:subscription_reminder_migration;MODE=PostgreSQL")) {
+            try (var statement = connection.createStatement()) {
+                statement.execute("CREATE TABLE users (id BIGINT PRIMARY KEY)");
+                statement.execute("INSERT INTO users (id) VALUES (1)");
+            }
+            new ResourceDatabasePopulator(new ClassPathResource("db/migration/V23__subscription_reminders.sql")).populate(connection);
+            try (var statement = connection.createStatement();
+                 var result = statement.executeQuery("SELECT premium_reminder_for, pro_reminder_for FROM users WHERE id = 1")) {
+                result.next();
+                assertEquals(null, result.getObject(1));
+                assertEquals(null, result.getObject(2));
+            }
+        }
     }
 
     @Test

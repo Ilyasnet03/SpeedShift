@@ -99,6 +99,7 @@ import { CityCombobox } from './CityCombobox';
 import { LoadingIndicator, MutationIndicator } from './LoadingIndicator';
 import { LoadingImage } from './LoadingImage';
 import { SUPPORT_PHONE, whatsappUrl } from './lib/whatsapp';
+import { premiumBenefits, proBenefits, SubscriptionBadge } from './lib/subscriptionOffers';
 import { RentalCatalogPage, RentalStorePage, RentalDashboardPage } from './rentals';
 import { AdminAgenciesTab } from './AdminAgenciesTab';
 import { NotificationLink, NotificationsPage } from './Notifications';
@@ -346,8 +347,8 @@ function BottomNavigation() {
 function AccountOffers({ user }: { user: AuthUser }) {
   const trackRef = useRef<HTMLDivElement>(null);
   const t = useT();
-  const subscription = useQuery({ queryKey: ['subscription-info'], queryFn: getSubscriptionInfo });
-  const pro = useQuery({ queryKey: ['pro-status'], queryFn: getProStatus });
+  const subscription = useQuery({ queryKey: ['subscription', user.email], queryFn: getSubscriptionInfo });
+  const pro = useQuery({ queryKey: ['pro-status', user.email], queryFn: getProStatus });
   const scrollBy = (direction: 1 | -1) => {
     const track = trackRef.current;
     if (!track) return;
@@ -377,7 +378,7 @@ function AccountOffers({ user }: { user: AuthUser }) {
               <Icon className="text-ember" size={26} aria-hidden="true" />
               <h3 className="font-display text-xl uppercase text-white">{title}</h3>
               <p className="text-xl font-bold text-ember">{price}</p>
-              <ul className="space-y-1 text-sm text-stone">{perks.map((perk) => <li key={perk}>• {perk}</li>)}</ul>
+              <ul className="space-y-1 text-sm text-stone">{perks.map((perk) => <li key={perk}>• {t(perk)}</li>)}</ul>
               {until ? (
                 <p className="text-xs text-stone">Jusqu’au {new Date(until).toLocaleDateString('fr-MA')}</p>
               ) : null}
@@ -402,6 +403,8 @@ function AccountPage() {
   const user = useAuthStore((state) => state.user);
   const logout = useAuthStore((state) => state.logout);
   const t = useT();
+  const subscription = useQuery({ queryKey: ['subscription', user?.email], queryFn: getSubscriptionInfo, enabled: Boolean(user) });
+  const pro = useQuery({ queryKey: ['pro-status', user?.email], queryFn: getProStatus, enabled: Boolean(user) });
   if (!user) return null;
 
   const linkClass = 'rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-center text-sm text-white transition hover:bg-white/10';
@@ -412,6 +415,8 @@ function AccountPage() {
         <div>
           <h1 className="text-3xl uppercase text-white">{user.firstName} {user.lastName}</h1>
           <p className="text-sm text-stone">{user.email}</p>
+          {pro.data?.pro ? <SubscriptionBadge plan="PRO" /> : pro.isSuccess && subscription.data?.isPremium ? <SubscriptionBadge plan="PREMIUM" /> : null}
+          {(pro.isError || subscription.isError) && <p role="alert" className="text-xs text-red-400">{t('Impossible de vérifier votre abonnement.')} <button type="button" className="underline" onClick={() => { if (pro.isError) void pro.refetch(); if (subscription.isError) void subscription.refetch(); }}>{t('Réessayer')}</button></p>}
         </div>
       </div>
       <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -946,6 +951,7 @@ function VehicleCategoryIcon({ type }: { type: 'moto' | 'quad' | 'jet' | 'buggy'
 }
 
 const ListingCard = memo(function ListingCard({ listing, compact = false }: { listing: any; compact?: boolean }) {
+  const t = useT();
   const [activeImage, setActiveImage] = useState(0);
   const userKey = useAuthStore((state) => state.user?.email) ?? 'guest';
   const liked = useFavoritesStore((state) => (state.byUser[userKey] ?? []).includes(listing.id));
@@ -972,7 +978,7 @@ const ListingCard = memo(function ListingCard({ listing, compact = false }: { li
       transition={{ duration: 0.5, ease: 'easeOut' }}
       className={`h-full${compact ? ' listing-card--compact' : ''}`}
     >
-      <div className="group flex h-full flex-col overflow-hidden rounded-xl border border-white/10 bg-[#121416] transition duration-300 hover:-translate-y-1 hover:border-ember/40 hover:shadow-soft">
+      <div className={`group flex h-full flex-col overflow-hidden rounded-xl border bg-[#121416] transition duration-300 hover:-translate-y-1 hover:shadow-soft ${listing.sellerPremium ? 'border-amber-400/60 hover:border-amber-400' : 'border-white/10 hover:border-ember/40'}`}>
         <div className="relative overflow-hidden">
           {images.length > 0 ? (
             <div
@@ -1006,6 +1012,7 @@ const ListingCard = memo(function ListingCard({ listing, compact = false }: { li
             </div>
           )}
           {compact && listing.sellerCertified && <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-md bg-emerald-700 px-2 py-1 text-[10px] font-semibold text-white"><ShieldCheck size={13} /> Certifié</span>}
+          {listing.sellerPremium && <span role="img" aria-label={t('Annonce mise en avant')} title={t('Annonce mise en avant')} className="absolute bottom-2 right-2 rounded-full bg-black/70 p-1 text-amber-400"><Star size={12} className="fill-current" aria-hidden="true" /></span>}
           {!compact && (!isPart || status === 'sold' || status === 'reserved') && (
             <span className={`absolute left-3 top-3 rounded-lg px-3 py-1 text-xs font-semibold text-white ${status === 'sold' ? 'bg-neutral-800' : status === 'reserved' ? 'bg-amber-500' : 'bg-emerald-600'}`}>{status === 'sold' ? 'Vendu' : status === 'reserved' ? 'Réservé' : 'Disponible'}</span>
           )}
@@ -1022,6 +1029,7 @@ const ListingCard = memo(function ListingCard({ listing, compact = false }: { li
         <Link to={`/listing/${listing.id}`} className={`flex flex-1 flex-col gap-2 p-3 sm:p-4${compact ? ' listing-card__content' : ''}`}>
           <h3 className={`line-clamp-1 font-semibold text-white ${compact ? 'text-sm sm:text-base' : 'text-base sm:text-lg'}`}>{heading}</h3>
           <span className="text-xs text-stone">ID #{listing.id}</span>
+          {listing.sellerSubscription && <SubscriptionBadge plan={listing.sellerSubscription} />}
           {!compact && listing.sellerCertified && <CertifiedBadge />}
           {listing.storeId && <StoreBadge />}
           {listing.availability && <AvailabilityBadge value={listing.availability} className="self-start" />}
@@ -1054,7 +1062,8 @@ function CatalogBanner() {
     queryFn: getSubscriptionInfo,
     enabled: Boolean(user)
   });
-  const showBoost = Boolean(user && subscription.data && !subscription.isFetching && !subscription.data.isPremium);
+  const pro = useQuery({ queryKey: ['pro-status', user?.email], queryFn: getProStatus, enabled: Boolean(user) });
+  const showBoost = Boolean(user && subscription.data && pro.data && !subscription.isFetching && !pro.isFetching && !subscription.data.isPremium && !pro.data.pro);
   const contactUrl = user ? boostContactUrl(user) : null;
 
   useEffect(() => {
@@ -1455,6 +1464,7 @@ function ListingDetailPage() {
               <span>Vendeur</span>
               <span className="flex flex-wrap items-center justify-end gap-2 text-white">{data.sellerName} {data.sellerCertified && <CertifiedBadge />}</span>
             </div>
+            {data.sellerSubscription && <div className="mt-3"><SubscriptionBadge plan={data.sellerSubscription} /></div>}
             {data.storeId && (
               <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
                 <StoreBadge />
@@ -1835,6 +1845,7 @@ function MyListingsPage() {
                     <span className="shrink-0 rounded-full border border-white/10 px-3 py-1 text-xs text-stone">{statusLabels[String(listing.status).toLowerCase()] ?? listing.status}</span>
                   </div>
                   <p className="text-xs text-stone">ID #{listing.id}</p>
+                  {listing.sellerSubscription && <SubscriptionBadge plan={listing.sellerSubscription} />}
                   <p className="text-sm text-stone">{[listing.brand, listing.model, listing.city].filter(Boolean).join(' · ')}</p>
                   {listing.sellerCertified && <CertifiedBadge />}
                   <p className="font-display text-2xl text-ember">{formatPrice(listing.price)}</p>
@@ -1951,10 +1962,16 @@ function BoostOffer({ user, onDismiss }: { user: AuthUser; onDismiss: () => void
     staleTime: 0,
     refetchOnMount: 'always'
   });
+  const pro = useQuery({
+    queryKey: ['pro-status', user.email],
+    queryFn: getProStatus,
+    staleTime: 0,
+    refetchOnMount: 'always'
+  });
 
   useEffect(() => {
-    if (subscription.isFetching || !subscription.data) return;
-    if (subscription.data.isPremium) {
+    if (subscription.isFetching || pro.isFetching || !subscription.data || !pro.data) return;
+    if (subscription.data.isPremium || pro.data.pro) {
       onDismiss();
       return;
     }
@@ -1972,9 +1989,9 @@ function BoostOffer({ user, onDismiss }: { user: AuthUser; onDismiss: () => void
       console.error("Impossible de mémoriser l'affichage de Boost", error);
       setStorageError(true);
     }
-  }, [subscription.isFetching, subscription.data, user, onDismiss, retry]);
+  }, [subscription.isFetching, subscription.data, pro.isFetching, pro.data, user, onDismiss, retry]);
 
-  if (subscription.isFetching || subscription.isPending) return null;
+  if (subscription.isFetching || subscription.isPending || pro.isFetching || pro.isPending) return null;
   if (storageError) {
     return (
       <div role="alert" className="mx-auto mt-4 flex max-w-3xl flex-wrap items-center gap-3 rounded-xl border border-red-500/40 bg-[#121416] p-4 text-sm text-white">
@@ -1984,22 +2001,22 @@ function BoostOffer({ user, onDismiss }: { user: AuthUser; onDismiss: () => void
       </div>
     );
   }
-  if (subscription.isError || !subscription.data) {
+  if (subscription.isError || !subscription.data || pro.isError || !pro.data) {
     return (
       <div role="alert" className="mx-auto mt-4 flex max-w-3xl flex-wrap items-center gap-3 rounded-xl border border-red-500/40 bg-[#121416] p-4 text-sm text-white">
         <span>{t("Impossible de vérifier l'offre Boost.")}</span>
-        <button type="button" className="underline" onClick={() => void subscription.refetch()}>{t('Réessayer')}</button>
+        <button type="button" className="underline" onClick={() => { if (subscription.isError) void subscription.refetch(); if (pro.isError) void pro.refetch(); }}>{t('Réessayer')}</button>
         <button type="button" className="underline" onClick={onDismiss}>{t('Plus tard')}</button>
       </div>
     );
   }
-  if (subscription.data.isPremium || !ready) return null;
+  if (subscription.data.isPremium || pro.data.pro || !ready) return null;
   return <BoostDialog user={user} onDismiss={onDismiss} />;
 }
 
 const boostOffers = [
-  { id: 'premium', title: 'Premium', price: '99 DH/mois', Icon: Star, perks: ['Toutes vos annonces en tête de liste', 'Statistiques de vos annonces', 'Support prioritaire'], message: 'activer l’offre Premium SpeedShift à 99 DH/mois' },
-  { id: 'pro', title: 'Pro Concessionnaire', price: '124 DH/mois', Icon: Users, perks: ['Votre boutique en ligne', 'Annonces illimitées et boostées', 'Page dédiée à votre boutique'], message: 'activer l’abonnement Pro Concessionnaire SpeedShift à 124 DH/mois' },
+  { id: 'premium', title: 'Premium', price: '99 DH/mois', Icon: Star, perks: premiumBenefits, message: 'activer l’offre Premium SpeedShift à 99 DH/mois' },
+  { id: 'pro', title: 'Pro Concessionnaire', price: '124 DH/mois', Icon: Users, perks: proBenefits, message: 'activer l’abonnement Pro Concessionnaire SpeedShift à 124 DH/mois' },
   { id: 'single', title: 'Boost d’une annonce', price: `À partir de ${BOOST_PRICES[7]} DH`, Icon: Rocket, perks: [...BOOST_OPTIONS.map((days) => `${BOOST_PRICES[days]} DH — ${days} jours`), 'Sans abonnement', 'Depuis « Mes annonces »'], message: '' },
   { id: 'referral', title: 'Parrainage', price: 'Gratuit', Icon: TrendingUp, perks: ['Invitez un vendeur avec votre code', '7 jours de Premium pour vous deux', 'À sa 1re annonce publiée'], message: '' }
 ];
@@ -2052,7 +2069,7 @@ function BoostDialog({ user, onDismiss }: { user: AuthUser; onDismiss: () => voi
                 <Icon className="text-ember" size={26} aria-hidden="true" />
                 <h3 className="pr-8 font-display text-2xl uppercase">{title}</h3>
                 <p className="text-2xl font-bold text-ember">{price}</p>
-                <ul className="space-y-1 text-sm text-stone">{perks.map((perk) => <li key={perk}>• {perk}</li>)}</ul>
+                <ul className="space-y-1 text-sm text-stone">{perks.map((perk) => <li key={perk}>• {t(perk)}</li>)}</ul>
                 {id === 'single' ? (
                   <Link to="/my-listings" onClick={() => dialogRef.current?.close()} className="flex items-center justify-center gap-2 rounded-xl bg-ember px-4 py-3 font-bold text-white transition hover:brightness-110">{t('Choisir une annonce')}</Link>
                 ) : url ? (

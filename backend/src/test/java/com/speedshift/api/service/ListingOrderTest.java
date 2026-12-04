@@ -42,6 +42,34 @@ class ListingOrderTest {
     }
 
     @Test
+    void subscriptionBadgeReflectsTheSellerNotAnIndividualBoost() {
+        ListingRepository repository = mock(ListingRepository.class);
+        UserRepository users = mock(UserRepository.class);
+        Listing item = listing(1L, 3L, 2024, 100, 1, false);
+        item.setBoostedUntil(Instant.now().plusSeconds(3600));
+        User seller = User.builder().id(3L).build();
+        when(repository.findById(1L)).thenReturn(Optional.of(item));
+        when(users.findById(3L)).thenReturn(Optional.of(seller));
+        when(repository.findAll()).thenReturn(List.of(item));
+        when(users.findAllById(any())).thenReturn(List.of(seller));
+        ListingService service = new ListingService(repository, users, mock(NotificationService.class));
+
+        assertEquals(true, service.getListingById(1L).sellerPremium());
+        assertEquals(null, service.getListingById(1L).sellerSubscription());
+        assertEquals(true, service.getListings(null, null, null, "newest").get(0).sellerPremium());
+        assertEquals(null, service.getListings(null, null, null, "newest").get(0).sellerSubscription());
+        seller.setPremiumUntil(Instant.now().plusSeconds(3600));
+        assertEquals(User.SubscriptionPlan.PREMIUM, service.getListingById(1L).sellerSubscription());
+        assertEquals(User.SubscriptionPlan.PREMIUM, service.getListings(null, null, null, "newest").get(0).sellerSubscription());
+        seller.setProUntil(Instant.now().plusSeconds(3600));
+        assertEquals(User.SubscriptionPlan.PRO, service.getListingById(1L).sellerSubscription());
+        assertEquals(User.SubscriptionPlan.PRO, service.getListings(null, null, null, "newest").get(0).sellerSubscription());
+        seller.setProUntil(Instant.now().minusSeconds(1));
+        seller.setPremiumUntil(Instant.now().minusSeconds(1));
+        assertEquals(null, service.getListingById(1L).sellerSubscription());
+    }
+
+    @Test
     void premiumSellersComeFirstForEverySortAndExpiredPremiumDoesNot() {
         ListingRepository repository = mock(ListingRepository.class);
         UserRepository users = mock(UserRepository.class);
