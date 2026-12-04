@@ -59,6 +59,8 @@ public class SecurityConfig {
             .exceptionHandling(handling -> handling.authenticationEntryPoint(new org.springframework.security.web.authentication.HttpStatusEntryPoint(org.springframework.http.HttpStatus.UNAUTHORIZED)))
             .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
             .authorizeHttpRequests(auth -> auth
+                .requestMatchers(org.springframework.http.HttpMethod.GET, "/").permitAll()
+                .requestMatchers(org.springframework.http.HttpMethod.HEAD, "/").permitAll()
                 .requestMatchers(
                     "/api/health",
                     "/ping",

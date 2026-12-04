@@ -26,6 +26,7 @@ import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest(properties = {
@@ -41,6 +42,19 @@ class RentalIntegrationTest {
     @Autowired private JwtService jwt;
     private final ObjectMapper json = new ObjectMapper();
     @MockitoBean private EmailService emailService;
+
+    @Test
+    void rootRedirectsWithoutChangingApiAccess() throws Exception {
+        mvc.perform(get("/"))
+            .andExpect(status().isMovedPermanently())
+            .andExpect(header().string("Location", "https://www.speedshift.ma"));
+        mvc.perform(head("/"))
+            .andExpect(status().isMovedPermanently())
+            .andExpect(header().string("Location", "https://www.speedshift.ma"));
+        mvc.perform(post("/")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/health")).andExpect(status().isOk());
+        mvc.perform(get("/api/agency")).andExpect(status().isUnauthorized());
+    }
 
     @Test
     void registrationOnlyAssignsAgencyRoleWhenRequested() throws Exception {
