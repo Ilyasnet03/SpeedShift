@@ -62,28 +62,20 @@ class AdminPremiumIntegrationTest {
 
     @Test
     @Transactional
-    void bulkRenewalCountsAndRenewsOnlyTheOwnersEligibleExpiredListings() throws Exception {
+    void legacyRenewalEndpointsCannotReenableExpiry() throws Exception {
         User owner = createUser("bulk-owner@example.test", User.Role.CLIENT);
-        User other = createUser("bulk-other@example.test", User.Role.CLIENT);
         LocalDateTime now = LocalDateTime.now();
         Listing first = listings.save(testListing(owner.getId(), "published", now.minusDays(1)));
-        Listing second = listings.save(testListing(owner.getId(), "reserved", now.minusDays(2)));
-        Listing active = listings.save(testListing(owner.getId(), "published", now.plusDays(2)));
-        Listing pending = listings.save(testListing(owner.getId(), "pending", now.minusDays(1)));
-        Listing someoneElse = listings.save(testListing(other.getId(), "published", now.minusDays(1)));
         String token = "Bearer " + jwt.generateToken(owner);
         mvc.perform(get("/api/listings/renew-all")).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/listings/renew-all").header("Authorization", token))
-            .andExpect(status().isOk()).andExpect(jsonPath("$.expiredCount").value(2));
-        mvc.perform(post("/api/listings/renew-all").header("Authorization", token))
-            .andExpect(status().isOk()).andExpect(jsonPath("$.renewedCount").value(2));
-        mvc.perform(get("/api/listings/renew-all").header("Authorization", token))
             .andExpect(status().isOk()).andExpect(jsonPath("$.expiredCount").value(0));
-        assertEquals(1, listings.findById(first.getId()).orElseThrow().getRenewalCount());
-        assertEquals(1, listings.findById(second.getId()).orElseThrow().getRenewalCount());
-        assertEquals(0, listings.findById(active.getId()).orElseThrow().getRenewalCount());
-        assertEquals(0, listings.findById(pending.getId()).orElseThrow().getRenewalCount());
-        assertEquals(0, listings.findById(someoneElse.getId()).orElseThrow().getRenewalCount());
+        mvc.perform(post("/api/listings/renew-all").header("Authorization", token))
+            .andExpect(status().isGone());
+        mvc.perform(post("/api/listings/{id}/renew", first.getId()).header("Authorization", token))
+            .andExpect(status().isGone());
+        assertEquals(now.minusDays(1), listings.findById(first.getId()).orElseThrow().getExpiresAt());
+        assertEquals(0, listings.findById(first.getId()).orElseThrow().getRenewalCount());
     }
 
     private Listing testListing(Long sellerId, String status, LocalDateTime expiresAt) {

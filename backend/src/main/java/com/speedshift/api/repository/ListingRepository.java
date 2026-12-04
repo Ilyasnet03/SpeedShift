@@ -8,7 +8,6 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
 import java.util.List;
 
 @Repository
@@ -26,11 +25,4 @@ public interface ListingRepository extends JpaRepository<Listing, Long> {
     @Query("update Listing l set l.views = coalesce(l.views, 0) + 1 where l.id = :id")
     void incrementViews(@Param("id") Long id);
 
-    @Query("""
-        select l from Listing l
-        where l.expiresAt between :from and :to
-          and l.sellerId is not null
-          and (l.expiryReminderSent is null or l.expiryReminderSent = false)
-        """)
-    List<Listing> findExpiringWithoutReminder(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
 }

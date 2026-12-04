@@ -63,8 +63,6 @@ export const markNotificationRead = (id: number) => request<void>(`/notification
 export const markAllNotificationsRead = () => request<void>('/notifications/read-all', { method: 'PATCH' });
 export const getSubscriptionInfo = () => request<SubscriptionInfo>('/subscriptions/info');
 export const getVisitorStats = () => request<VisitorStats>('/admin/visitors/stats?days=90');
-export const getExpiredListingsCount = () => request<{ expiredCount: number }>('/listings/renew-all');
-export const renewAllListings = () => request<{ renewedCount: number }>('/listings/renew-all', { method: 'POST' });
 
 export async function loginUser(email: string, password: string) {
   return request<any>('/auth/login', {
@@ -584,7 +582,6 @@ export function recordListingEvent(id: number, type: 'WHATSAPP' | 'CALL' | 'SHAR
 
 export type ListingStats = { listingId: number; views: number; whatsapp: number; calls: number; shares: number; messages: number };
 export const getMyListingStats = () => request<ListingStats[]>('/listings/mine/stats');
-export const renewListing = (id: number) => request<AdminListing>(`/listings/${id}/renew`, { method: 'POST' });
 
 export type ConversationSummary = {
   id: number; listingId: number; listingTitle: string; otherUserName: string; lastMessage: string; lastMessageAt: string; unreadCount: number;

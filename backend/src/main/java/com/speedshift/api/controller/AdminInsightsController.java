@@ -86,7 +86,7 @@ public class AdminInsightsController {
         String body = listingRepository.findAll().stream()
             .sorted(Comparator.comparing(Listing::getId))
             .map(item -> csvRow(item.getId(), item.getTitle(), item.getCategory(), item.getBrand(), item.getModel(), item.getYear(),
-                item.getCity(), item.getPrice(), item.getStatus(), item.getSellerName(), item.getViews(), item.getCreatedAt(), item.getExpiresAt()))
+                item.getCity(), item.getPrice(), item.getStatus(), item.getSellerName(), item.getViews(), item.getCreatedAt(), null))
             .collect(Collectors.joining("\n"));
         auditService.log(admin, "EXPORT_LISTINGS", "LISTING", null, null);
         return csv("speedshift-annonces.csv", header, body);

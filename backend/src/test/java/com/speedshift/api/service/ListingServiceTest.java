@@ -16,12 +16,12 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
@@ -58,25 +58,7 @@ class ListingServiceTest {
         ArgumentCaptor<Listing> listing = ArgumentCaptor.forClass(Listing.class);
         verify(listingRepository).save(listing.capture());
         assertEquals(0, listing.getValue().getRenewalCount());
-    }
-
-    @Test
-    void bulkRenewalOnlyRenewsExpiredPublicListings() {
-        User seller = user(7L, Role.CLIENT);
-        Listing expired = Listing.builder().id(1L).sellerId(7L).title("Moto").status("published")
-            .expiresAt(LocalDateTime.now().minusDays(1)).build();
-        Listing active = Listing.builder().id(2L).sellerId(7L).status("published")
-            .expiresAt(LocalDateTime.now().plusDays(1)).build();
-        Listing pending = Listing.builder().id(3L).sellerId(7L).status("pending")
-            .expiresAt(LocalDateTime.now().minusDays(1)).build();
-        when(listingRepository.findBySellerIdOrderByCreatedAtDesc(7L)).thenReturn(List.of(expired, active, pending));
-
-        assertEquals(1, listingService.renewAllExpiredListings(seller));
-        assertEquals(1, expired.getRenewalCount());
-        assertEquals(0, active.getRenewalCount());
-        assertEquals(0, pending.getRenewalCount());
-        verify(notificationService).createNotification(eq(7L), eq(NotificationType.LISTING_RENEWED),
-            any(), any(), eq(1L), isNull(), eq("/listing/1"));
+        assertNull(listing.getValue().getExpiresAt());
     }
 
     @Test

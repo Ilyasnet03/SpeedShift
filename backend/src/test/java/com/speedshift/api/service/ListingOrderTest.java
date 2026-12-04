@@ -13,9 +13,41 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.*;
 
 class ListingOrderTest {
+    @Test
+    void pastExpiryDoesNotHidePublicListingsOrExposeModeratedOnes() {
+        ListingRepository repository = mock(ListingRepository.class);
+        UserRepository users = mock(UserRepository.class);
+        Listing published = listing(1L, 3L, 2024, 100, 1, true);
+        Listing reserved = listing(2L, 3L, 2023, 100, 1, false);
+        Listing sold = listing(3L, 3L, 2022, 100, 1, false);
+        Listing pending = listing(4L, 3L, 2021, 100, 1, false);
+        Listing archived = listing(5L, 3L, 2020, 100, 1, false);
+        reserved.setStatus("reserved");
+        sold.setStatus("sold");
+        pending.setStatus("pending");
+        archived.setStatus("archived");
+        List<Listing> all = List.of(published, reserved, sold, pending, archived);
+        all.forEach(item -> item.setExpiresAt(LocalDateTime.now().minusDays(1)));
+        when(repository.findAll()).thenReturn(all);
+        when(repository.findById(1L)).thenReturn(Optional.of(published));
+        when(repository.findById(4L)).thenReturn(Optional.of(pending));
+        when(repository.findBySellerIdOrderByCreatedAtDesc(3L)).thenReturn(all);
+        ListingService service = new ListingService(repository, users, mock(NotificationService.class));
+
+        assertEquals(List.of(1L, 2L, 3L), service.getListings(null, null, null, "newest").stream().map(item -> item.id()).toList());
+        assertEquals(List.of(1L, 2L, 3L), service.getHomePage().latest().stream().map(item -> item.id()).toList());
+        assertEquals(List.of(1L), service.getHomePage().featured().stream().map(item -> item.id()).toList());
+        assertEquals(List.of(1L, 2L, 3L), service.publicListingsBySeller(3L).stream().map(item -> item.id()).toList());
+        assertNull(service.getListings(null, null, null, "newest").get(0).expiresAt());
+        assertEquals(1L, service.getListingById(1L).id());
+        assertThrows(IllegalArgumentException.class, () -> service.getListingById(4L));
+    }
+
     @Test
     void newestSortOrdersAllVisibleListingsByCreationDate() {
         ListingRepository repository = mock(ListingRepository.class);

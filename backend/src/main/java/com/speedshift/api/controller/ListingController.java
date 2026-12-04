@@ -13,6 +13,8 @@ import com.speedshift.api.repository.ListingViewRepository;
 import jakarta.validation.Valid;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.security.access.prepost.PreAuthorize;
 
@@ -119,18 +121,17 @@ public class ListingController {
 
     @PostMapping("/listings/{id}/renew")
     public ResponseEntity<ListingResponse> renewListing(@PathVariable Long id, @AuthenticationPrincipal User actor) {
-        return ResponseEntity.ok(listingService.renewListing(id, actor));
+        throw new ResponseStatusException(HttpStatus.GONE, "L'expiration des annonces est désactivée.");
     }
 
     @PostMapping("/listings/renew-all")
     public ResponseEntity<RenewAllResponse> renewAllExpiredListings(@AuthenticationPrincipal User seller) {
-        int renewed = listingService.renewAllExpiredListings(seller);
-        return ResponseEntity.ok(new RenewAllResponse(renewed));
+        throw new ResponseStatusException(HttpStatus.GONE, "L'expiration des annonces est désactivée.");
     }
 
     @GetMapping("/listings/renew-all")
     public ResponseEntity<ExpiredListingsResponse> countExpiredListings(@AuthenticationPrincipal User seller) {
-        return ResponseEntity.ok(new ExpiredListingsResponse(listingService.countExpiredListings(seller)));
+        return ResponseEntity.ok(new ExpiredListingsResponse(0));
     }
 
     public record RenewAllResponse(int renewedCount) {}

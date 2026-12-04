@@ -54,15 +54,12 @@ public class AdminOverviewService {
             .limit(5)
             .map(entry -> new SellerCount(entry.getKey(), entry.getValue()))
             .toList();
-        List<Listing> live = listings.stream().filter(listing -> hasStatus(listing, "published")).toList();
-
         return new AdminOverview(
             count(listings, "reserved"),
             count(listings, "sold"),
             count(listings, "archived"),
-            live.stream().filter(listing -> listing.getExpiresAt() != null && listing.getExpiresAt().isBefore(now)).count(),
-            live.stream().filter(listing -> listing.getExpiresAt() != null && listing.getExpiresAt().isAfter(now)
-                && listing.getExpiresAt().isBefore(now.plusDays(3))).count(),
+            0,
+            0,
             listings.stream().filter(listing -> listing.getCreatedAt() != null && listing.getCreatedAt().isAfter(weekAgo)).count(),
             userRepository.findAll().stream().filter(user -> user.getCreatedAt() != null && user.getCreatedAt().isAfter(weekAgo)).count(),
             reportRepository.findAll().stream().filter(report -> "OPEN".equalsIgnoreCase(report.getStatus())).count(),

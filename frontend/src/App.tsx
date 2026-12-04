@@ -56,9 +56,6 @@ import {
   getMyListings,
   getMyListingStats,
   recordListingEvent,
-  renewListing,
-  getExpiredListingsCount,
-  renewAllListings,
   getVisitorStats,
   getAdminListingStats,
   getProStatus,
@@ -1746,41 +1743,16 @@ function MyListingsPage() {
   const queryClient = useQueryClient();
   const [boostDurations, setBoostDurations] = useState<Record<number, BoostDuration>>({});
   const listingsQuery = useQuery({ queryKey: ['my-listings'], queryFn: getMyListings });
-  const expiredListingsQuery = useQuery({ queryKey: ['my-expired-listings'], queryFn: getExpiredListingsCount, refetchInterval: 60_000 });
   const t = useT();
   const user = useAuthStore((state) => state.user);
   const statsQuery = useQuery({ queryKey: ['my-listing-stats'], queryFn: getMyListingStats });
   const statsById = new Map((statsQuery.data ?? []).map((item) => [item.listingId, item]));
-  const renewMutation = useMutation({
-    mutationFn: renewListing,
-    onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['my-listings'] }),
-        queryClient.invalidateQueries({ queryKey: ['my-expired-listings'] }),
-        queryClient.invalidateQueries({ queryKey: ['listings'] }),
-        queryClient.invalidateQueries({ queryKey: ['home'] })
-      ]);
-    }
-  });
-  const renewAllMutation = useMutation({
-    mutationFn: renewAllListings,
-    onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['my-listings'] }),
-        queryClient.invalidateQueries({ queryKey: ['my-expired-listings'] }),
-        queryClient.invalidateQueries({ queryKey: ['listings'] }),
-        queryClient.invalidateQueries({ queryKey: ['home'] })
-      ]);
-    }
-  });
   const boostMutation = useMutation({ mutationFn: requestListingBoost });
-  const daysLeft = (value?: string | null) => (value ? Math.ceil((new Date(value).getTime() - Date.now()) / 86400000) : null);
   const deleteMutation = useMutation({
     mutationFn: deleteMyListing,
     onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['my-listings'] }),
-        queryClient.invalidateQueries({ queryKey: ['my-expired-listings'] }),
         queryClient.invalidateQueries({ queryKey: ['admin', 'stats'] }),
         queryClient.invalidateQueries({ queryKey: ['admin', 'listings'] }),
         queryClient.invalidateQueries({ queryKey: ['home'] }),
@@ -1794,7 +1766,6 @@ function MyListingsPage() {
     onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['my-listings'] }),
-        queryClient.invalidateQueries({ queryKey: ['my-expired-listings'] }),
         queryClient.invalidateQueries({ queryKey: ['home'] }),
         queryClient.invalidateQueries({ queryKey: ['listings'] }),
         queryClient.invalidateQueries({ queryKey: ['listing'] })
@@ -1810,18 +1781,6 @@ function MyListingsPage() {
         <p className="mt-2 text-stone/75">Consultez le statut de vos annonces ou supprimez celles dont vous n’avez plus besoin.</p>
       </div>
       {deleteMutation.isError && <p role="alert" className="text-sm text-red-400">Suppression impossible : {deleteMutation.error.message}</p>}
-      {(renewMutation.isError || renewAllMutation.isError) && <p role="alert" className="text-sm text-red-400">{t('Renouvellement impossible. Réessayez.')}</p>}
-      {renewAllMutation.isSuccess && <p role="status" className="text-sm text-emerald-400">{renewAllMutation.data.renewedCount} {t('annonce(s) renouvelée(s).')}</p>}
-      {listingsQuery.data && (
-        <div className="flex flex-wrap items-center gap-3 rounded-[24px] border border-white/10 bg-[#121416] p-4">
-          <button type="button" disabled={!expiredListingsQuery.data?.expiredCount || renewMutation.isPending || renewAllMutation.isPending} onClick={() => renewAllMutation.mutate()} className="rounded-full bg-ember px-5 py-3 text-sm text-white disabled:opacity-50">
-            {renewAllMutation.isPending ? t('Renouvellement en cours…') : t('Renouveler toutes les annonces expirées')}{expiredListingsQuery.data && ` (${expiredListingsQuery.data.expiredCount})`}
-          </button>
-          <p className="text-sm text-stone">{t('Vos annonces publiées, réservées ou vendues expirées uniquement.')}</p>
-          {expiredListingsQuery.isLoading && <LoadingIndicator />}
-          {expiredListingsQuery.isError && <p role="alert" className="text-sm text-red-400">{t('Impossible de charger le nombre d’annonces expirées.')} <button type="button" onClick={() => void expiredListingsQuery.refetch()} className="underline">{t('Réessayer')}</button></p>}
-        </div>
-      )}
       {statsQuery.isLoading && <LoadingIndicator />}
       {statsQuery.isError && <p role="alert" className="text-sm text-red-400">Impossible de charger les statistiques. <button type="button" onClick={() => void statsQuery.refetch()} className="underline">{t('Réessayer')}</button></p>}
       {listingsQuery.isLoading ? <LoadingPanel /> : listingsQuery.isError ? <ErrorPanel error={listingsQuery.error} onRetry={() => listingsQuery.refetch()} /> : !listingsQuery.data ? <ErrorPanel /> : (
@@ -1852,7 +1811,6 @@ function MyListingsPage() {
                   <AvailabilityBadge value={listing.availability} />
                   {(() => {
                     const stats = statsById.get(listing.id);
-                    const left = daysLeft(listing.expiresAt);
                     return (<>
                       {stats && (
                         <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-stone">
@@ -1863,18 +1821,10 @@ function MyListingsPage() {
                           <span>{t('Messages')}: <b className="text-white">{stats.messages}</b></span>
                         </div>
                       )}
-                      {left !== null && (
-                        <p className={`text-xs ${left <= 3 ? 'text-red-400' : 'text-stone'}`}>
-                          {left > 0 ? `Expire dans ${left} jour${left > 1 ? 's' : ''}` : 'Expirée'}
-                        </p>
-                      )}
                     </>);
                   })()}
                 </div>
                 <div className="space-y-2 p-4 sm:w-60 sm:shrink-0">
-                  {listing.expiresAt && (
-                    <button type="button" disabled={renewMutation.isPending || renewAllMutation.isPending} onClick={() => renewMutation.mutate(listing.id)} className="w-full rounded-full bg-ember px-3 py-2 text-xs text-white disabled:opacity-50">{t('Renouveler')}</button>
-                  )}
                   {['published', 'reserved', 'sold'].includes(String(listing.status).toLowerCase()) && (
                     <div className="grid grid-cols-1 gap-2">
                       {String(listing.status).toLowerCase() !== 'published' && <button type="button" disabled={statusMutation.isPending} onClick={() => statusMutation.mutate({ id: listing.id, status: 'PUBLISHED' })} className="rounded-full border border-emerald-500/40 px-3 py-2 text-xs text-emerald-500 disabled:opacity-50">Remettre en vente</button>}
@@ -2483,7 +2433,6 @@ function DashboardOverview({ stats, overview, users, listings, views, visits, ac
     ['Nouveaux (30 j)', stats.newUsersLast30Days, `${overview?.newUsersLast7Days ?? 0} sur les 7 derniers jours`],
     ['Annonces', stats.totalListings, `${stats.publishedListings} publiées · ${overview?.newListingsLast7Days ?? 0} nouvelles (7 j)`],
     ['Réservées / Vendues', `${overview?.reservedListings ?? 0} / ${overview?.soldListings ?? 0}`, `${overview?.archivedListings ?? 0} archivées`],
-    ['Expiration', overview?.expiringSoonListings ?? 0, `expirent sous 3 j · ${overview?.expiredListings ?? 0} expirées`],
     ['Signalements ouverts', overview?.openReports ?? 0, `${overview?.totalReports ?? 0} au total`],
     ['Conversations', overview?.conversations ?? 0, `${overview?.messages ?? 0} messages échangés`],
     ['Prix moyen', formatPrice(stats.averagePublishedPrice), 'Annonces publiées'],
@@ -2502,7 +2451,7 @@ function DashboardOverview({ stats, overview, users, listings, views, visits, ac
 
   return (
     <section aria-label="Dashboard" className="space-y-8">
-      {([['Communauté', [0, 1, 6, 5]], ['Annonces', [2, 3, 4, 7]], ['Audience', [8, 9, 10, 11]]] as [string, number[]][]).map(([group, indexes]) => (
+      {([['Communauté', [0, 1, 5, 4]], ['Annonces', [2, 3, 6]], ['Audience', [7, 8, 9, 10]]] as [string, number[]][]).map(([group, indexes]) => (
         <div key={group} className="space-y-3">
           <h2 className="text-xs uppercase tracking-[0.28em] text-ember">{group}</h2>
           <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
@@ -2537,8 +2486,7 @@ function DashboardOverview({ stats, overview, users, listings, views, visits, ac
         <article className={card}>
           <h2 className="font-display text-2xl uppercase text-white">Statut des annonces</h2>
           <div className="mt-5"><DonutChart centerLabel="annonces" data={[
-            ['En ligne', Math.max(stats.publishedListings - (overview?.expiredListings ?? 0), 0)],
-            ['Expirées', overview?.expiredListings ?? 0],
+            ['En ligne', stats.publishedListings],
             ['Réservées', overview?.reservedListings ?? 0],
             ['Vendues', overview?.soldListings ?? 0],
             ['Archivées', overview?.archivedListings ?? 0],

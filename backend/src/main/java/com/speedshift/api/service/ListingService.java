@@ -30,8 +30,6 @@ import java.util.stream.Collectors;
 @Service
 public class ListingService {
 
-    public static final long LISTING_LIFETIME_DAYS = 90;
-
     private final ListingRepository listingRepository;
     private final UserRepository userRepository;
     private final NotificationService notificationService;
@@ -125,7 +123,6 @@ public class ListingService {
             .sellerRating(BigDecimal.ZERO)
             .views(0)
             .featured(false)
-            .expiresAt(now.plusDays(LISTING_LIFETIME_DAYS))
             .expiryReminderSent(false)
             .showPhone(request.showPhone() == null || request.showPhone())
             .description(request.description())
@@ -191,26 +188,7 @@ public class ListingService {
     }
 
     private boolean isVisible(Listing listing) {
-        return isPublic(listing.getStatus())
-            && (listing.getExpiresAt() == null || listing.getExpiresAt().isAfter(LocalDateTime.now()));
-    }
-
-    @Transactional
-    public ListingResponse renewListing(Long id, User actor) {
-        Listing listing = listingRepository.findById(id)
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Annonce introuvable."));
-        if (actor.getRole() != User.Role.ADMIN && !actor.getId().equals(listing.getSellerId())) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Vous ne pouvez renouveler que vos propres annonces.");
-        }
-        if (!isPublic(listing.getStatus())) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Cette annonce ne peut pas être renouvelée.");
-        }
-        listing.setExpiresAt(LocalDateTime.now().plusDays(LISTING_LIFETIME_DAYS));
-        listing.setExpiryReminderSent(false);
-        listing.setRenewalCount(listing.getRenewalCount() + 1);
-        listing.setUpdatedAt(LocalDateTime.now());
-        notifyRenewal(listing);
-        return toResponse(listingRepository.save(listing));
+        return isPublic(listing.getStatus());
     }
 
     public List<ListingResponse> getPendingListings() {
@@ -359,7 +337,7 @@ public class ListingService {
             listing.getDescription(),
             listing.getSellerId(),
             listing.getShowPhone(),
-            listing.getExpiresAt(),
+            null,
             isPremium(seller, now) || boostedNow(listing),
             seller != null && seller.isSpeedshiftCertified(),
             storeIdFor(seller),
@@ -501,41 +479,4 @@ public class ListingService {
         if (value != null && !value.isBlank()) map.put(key, value);
     }
 
-    @Transactional
-    public int renewAllExpiredListings(User seller) {
-        LocalDateTime now = LocalDateTime.now();
-        List<Listing> expiredListings = expiredListings(seller, now);
-        for (Listing listing : expiredListings) {
-            listing.setExpiresAt(now.plusDays(LISTING_LIFETIME_DAYS));
-            listing.setExpiryReminderSent(false);
-            listing.setRenewalCount(listing.getRenewalCount() + 1);
-            listing.setUpdatedAt(now);
-            notifyRenewal(listing);
-        }
-
-        listingRepository.saveAll(expiredListings);
-        return expiredListings.size();
-    }
-
-    @Transactional
-    public int countExpiredListings(User seller) {
-        return expiredListings(seller, LocalDateTime.now()).size();
-    }
-
-    private List<Listing> expiredListings(User seller, LocalDateTime now) {
-        return listingRepository.findBySellerIdOrderByCreatedAtDesc(seller.getId()).stream()
-            .filter(listing -> isPublic(listing.getStatus()) &&
-                listing.getExpiresAt() != null &&
-                !listing.getExpiresAt().isAfter(now))
-            .toList();
-    }
-
-    private void notifyRenewal(Listing listing) {
-        if (listing.getSellerId() != null) {
-            notificationService.createNotification(listing.getSellerId(),
-                com.speedshift.api.entity.Notification.NotificationType.LISTING_RENEWED,
-                "Annonce renouvelée", "Votre annonce \"" + listing.getTitle() + "\" a été renouvelée.",
-                listing.getId(), null, "/listing/" + listing.getId());
-        }
-    }
 }
