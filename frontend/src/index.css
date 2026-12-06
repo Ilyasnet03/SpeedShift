@@ -607,11 +607,12 @@ html[data-theme='light'] .chat-listing-info span, html[data-theme='light'] .chat
   position: fixed;
   z-index: 50;
   bottom: calc(12px + env(safe-area-inset-bottom, 0px));
-  left: 50%;
+  right: 8px;
+  left: 8px;
   display: flex;
-  width: min(520px, calc(100% - 16px));
+  max-width: 520px;
   height: 68px;
-  transform: translateX(-50%);
+  margin-inline: auto;
   border: 1px solid #25262a;
   border-radius: 36px;
   background: #101113;
@@ -677,11 +678,7 @@ html[data-theme='light'] .chat-listing-info span, html[data-theme='light'] .chat
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: transform 200ms ease, box-shadow 200ms ease;
-}
-
-.bottom-navigation__item.is-active:not(.is-publish) .bottom-navigation__icon {
-  transform: translateY(-2px);
+  transition: box-shadow 200ms ease;
 }
 
 .bottom-navigation__item.is-publish .bottom-navigation__icon {
@@ -696,17 +693,9 @@ html[data-theme='light'] .chat-listing-info span, html[data-theme='light'] .chat
 }
 
 @media (hover: hover) {
-  .bottom-navigation .bottom-navigation__item:hover .bottom-navigation__icon {
-    transform: translateY(-3px) scale(1.08);
-  }
-
   .bottom-navigation__item.is-publish:hover .bottom-navigation__icon {
     box-shadow: 0 0 0 4px rgba(237, 0, 24, 0.2);
   }
-}
-
-.bottom-navigation .bottom-navigation__item:active .bottom-navigation__icon {
-  transform: scale(0.9);
 }
 
 .bottom-navigation__badge {
@@ -756,12 +745,6 @@ html[data-theme='light'] .bottom-navigation__item.is-publish .bottom-navigation_
   .bottom-navigation__item::after,
   .bottom-navigation__icon {
     transition: none;
-  }
-
-  .bottom-navigation .bottom-navigation__item.is-active:not(.is-publish) .bottom-navigation__icon,
-  .bottom-navigation .bottom-navigation__item:hover .bottom-navigation__icon,
-  .bottom-navigation .bottom-navigation__item:active .bottom-navigation__icon {
-    transform: none;
   }
 }
 
@@ -823,7 +806,10 @@ html[data-theme='light'] .bottom-navigation__item.is-publish .bottom-navigation_
   }
 
   .admin-responsive-table td {
+    max-width: none;
+    overflow: visible;
     padding: 8px 0;
+    text-overflow: clip;
     white-space: normal;
     overflow-wrap: anywhere;
   }

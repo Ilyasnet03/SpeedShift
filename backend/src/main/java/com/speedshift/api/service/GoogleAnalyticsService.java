@@ -266,20 +266,26 @@ public class GoogleAnalyticsService {
             .toList();
     }
 
-    private List<GoogleAnalyticsFunnelStep> funnelSteps(RunFunnelReportResponse response) {
-        var report = response.getFunnelVisualization();
+    static List<GoogleAnalyticsFunnelStep> funnelSteps(RunFunnelReportResponse response) {
+        var report = response.getFunnelTable();
+        if (report.getRowsCount() == 0) return List.of();
         Map<String, Integer> metricIndices = new HashMap<>();
         for (int index = 0; index < report.getMetricHeadersCount(); index++) {
             metricIndices.put(report.getMetricHeaders(index).getName(), index);
         }
-        int usersIndex = metricIndices.getOrDefault("activeUsers", 0);
+        Integer usersIndex = metricIndices.get("activeUsers");
         Integer completionIndex = metricIndices.get("funnelStepCompletionRate");
+        if (usersIndex == null || completionIndex == null) {
+            throw new IllegalStateException("Le rapport d'entonnoir Google Analytics ne contient pas les métriques attendues.");
+        }
         List<GoogleAnalyticsFunnelStep> steps = new ArrayList<>();
         for (int index = 0; index < report.getRowsCount(); index++) {
             var row = report.getRows(index);
+            if (row.getDimensionValuesCount() == 0 || row.getMetricValuesCount() <= Math.max(usersIndex, completionIndex)) {
+                throw new IllegalStateException("Une ligne du rapport d'entonnoir Google Analytics est incomplète.");
+            }
             long users = Long.parseLong(row.getMetricValues(usersIndex).getValue());
-            double completionRate = completionIndex == null ? 0
-                : Double.parseDouble(row.getMetricValues(completionIndex).getValue());
+            double completionRate = Double.parseDouble(row.getMetricValues(completionIndex).getValue());
             steps.add(new GoogleAnalyticsFunnelStep(row.getDimensionValues(0).getValue(), users, completionRate));
         }
         return steps;
