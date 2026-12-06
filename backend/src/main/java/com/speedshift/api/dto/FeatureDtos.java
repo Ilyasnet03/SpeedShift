@@ -103,6 +103,14 @@ public final class FeatureDtos {
 
     public record GoogleAnalyticsSource(String source, long visitors) {}
 
+    public record GoogleAnalyticsLandingPage(String page, long sessions, long visitors) {}
+
+    public record GoogleAnalyticsConversionSource(String source, long signups, long contacts) {}
+
+    public record GoogleAnalyticsSourceDay(String date, String source, long sessions) {}
+
+    public record GoogleAnalyticsFunnelStep(String step, long users, double completionRate) {}
+
     public record GoogleAnalyticsResponse(
         boolean configured,
         int days,
@@ -110,6 +118,16 @@ public final class FeatureDtos {
         long sessions,
         long views,
         List<GoogleAnalyticsDay> dailyData,
-        List<GoogleAnalyticsSource> visitorSources
+        List<GoogleAnalyticsSource> visitorSources,
+        List<LabelCount> deviceCategories,
+        List<LabelCount> countries,
+        List<LabelCount> cities,
+        List<GoogleAnalyticsLandingPage> landingPages,
+        List<LabelCount> newVsReturning,
+        long signups,
+        long contacts,
+        List<GoogleAnalyticsConversionSource> conversionsBySource,
+        List<GoogleAnalyticsSourceDay> sourceTrends,
+        List<GoogleAnalyticsFunnelStep> funnel
     ) {}
 }

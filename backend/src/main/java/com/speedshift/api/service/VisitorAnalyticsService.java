@@ -59,29 +59,28 @@ public class VisitorAnalyticsService {
     private List<VisitorAnalyticsDtos.DailyVisitorCount> getDailyVisitorCounts(LocalDateTime startDate, LocalDateTime endDate) {
         List<Object[]> results = siteVisitRepository.countVisitorsByDay(startDate, endDate);
 
-        Map<LocalDate, Long> dailyMap = new LinkedHashMap<>();
+        Map<LocalDate, VisitorAnalyticsDtos.DailyVisitorCount> dailyMap = new LinkedHashMap<>();
 
-        // Initialize all dates in range with 0
         LocalDate current = startDate.toLocalDate();
         LocalDate end = endDate.toLocalDate();
         while (!current.isAfter(end)) {
-            dailyMap.put(current, 0L);
+            dailyMap.put(current, new VisitorAnalyticsDtos.DailyVisitorCount(current, 0, 0, 0));
             current = current.plusDays(1);
         }
 
-        // Fill in actual data
         for (Object[] row : results) {
-            if (row[0] != null && row[1] != null) {
+            if (row[0] != null) {
                 LocalDate date = row[0] instanceof java.sql.Date sqlDate ? sqlDate.toLocalDate() : (LocalDate) row[0];
-                long count = ((Number) row[1]).longValue();
-                dailyMap.put(date, count);
+                long visitors = ((Number) row[1]).longValue();
+                long registered = ((Number) row[2]).longValue();
+                long anonymous = ((Number) row[3]).longValue();
+                dailyMap.put(date, new VisitorAnalyticsDtos.DailyVisitorCount(date, visitors, registered, anonymous));
             }
         }
 
-        // Convert to list sorted by date
         return dailyMap.entrySet().stream()
             .sorted(Map.Entry.comparingByKey())
-            .map(e -> new VisitorAnalyticsDtos.DailyVisitorCount(e.getKey(), e.getValue()))
+            .map(Map.Entry::getValue)
             .collect(Collectors.toCollection(ArrayList::new));
     }
 }

@@ -109,10 +109,17 @@ public final class AdminDtos {
         Long activeDays
     ) {}
 
+    public record AnonymousVisitorActivity(
+        String visitorId,
+        Long totalSeconds,
+        Long activeDays
+    ) {}
+
     public record ActivityStats(
         long visitors,
         long averageSecondsPerVisitor,
-        List<UserActivity> users
+        List<UserActivity> users,
+        List<AnonymousVisitorActivity> anonymousVisitors
     ) {}
 
     public record EnabledUpdate(@NotNull Boolean enabled) {}

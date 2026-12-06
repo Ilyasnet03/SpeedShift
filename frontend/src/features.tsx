@@ -6,10 +6,12 @@ import {
   assetUrl,
   deleteSellerReview,
   downloadAdminCsv,
+  getAdminActivity,
   getAdminAnalytics,
   getAdminAudit,
   getAdminGoogleAnalytics,
   getAdminReports,
+  getVisitorStats,
   getConversation,
   getConversations,
   getListing,
@@ -51,6 +53,16 @@ const firstImage = (value?: string | null) => {
 
 const formatMoney = (value: number | string) =>
   `${new Intl.NumberFormat('fr-FR').format(Number(value))} MAD`;
+
+const localDateString = (date: Date) =>
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+
+const formatAnalyticsDuration = (seconds: number) => {
+  const total = Math.max(0, Math.floor(seconds));
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  return hours > 0 ? `${hours} h ${minutes} min` : `${minutes} min ${total % 60} s`;
+};
 
 export function LanguageSwitcher() {
   const { lang, setLang } = useLangStore();
@@ -674,6 +686,22 @@ export function AdminAnalyticsTab() {
   const t = useT();
   const { data, isLoading, isError, refetch } = useQuery({ queryKey: ['admin-analytics'], queryFn: () => getAdminAnalytics(30) });
   const [googleDays, setGoogleDays] = useState(30);
+  const audienceRange = useMemo(() => {
+    const to = new Date();
+    const from = new Date(to);
+    from.setDate(from.getDate() - 89);
+    return { from: localDateString(from), to: localDateString(to) };
+  }, []);
+  const audience = useQuery({
+    queryKey: ['admin-analytics-audience', audienceRange.from, audienceRange.to],
+    queryFn: async () => {
+      const [visitors, activity] = await Promise.all([
+        getVisitorStats(90),
+        getAdminActivity(audienceRange.from, audienceRange.to)
+      ]);
+      return { visitors, activity };
+    }
+  });
   const googleAnalytics = useQuery({
     queryKey: ['admin-google-analytics', googleDays],
     queryFn: () => getAdminGoogleAnalytics(googleDays)
@@ -703,6 +731,90 @@ export function AdminAnalyticsTab() {
         <Distribution title="Statut" data={data.listingsByStatus} />
       </div>
       <section className={`${card} space-y-4`}>
+        <div>
+          <h3 className="text-xl uppercase text-white">{t('Audience SpeedShift')}</h3>
+          <p className="mt-1 text-sm text-stone">{t('Visiteurs suivis par la plateforme, indépendamment des rapports GA4.')}</p>
+        </div>
+        {audience.isLoading && <LoadingIndicator />}
+        {audience.isError && <LoadingError onRetry={() => void audience.refetch()} />}
+        {audience.data && (
+          <>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className={card}>
+                <div className="text-xs uppercase text-stone">{t('Visiteurs uniques (90 jours)')}</div>
+                <div className="font-display text-4xl text-white">{audience.data.visitors.periodUniqueVisitors}</div>
+              </div>
+              <div className={card}>
+                <div className="text-xs uppercase text-stone">{t('Temps visible moyen / visiteur')}</div>
+                <div className="font-display text-4xl text-white">{formatAnalyticsDuration(audience.data.activity.averageSecondsPerVisitor)}</div>
+              </div>
+            </div>
+            <div>
+              <h4 className="mb-2 text-sm font-semibold text-white">{t('Visiteurs uniques par jour : inscrits et anonymes')}</h4>
+              <div className="max-h-80 overflow-auto">
+                <table className="w-full min-w-[560px] text-left text-sm">
+                  <thead className="text-xs uppercase text-stone"><tr>
+                    <th className="p-3">{t('Date')}</th>
+                    <th className="p-3">{t('Visiteurs uniques')}</th>
+                    <th className="p-3">{t('Inscrits')}</th>
+                    <th className="p-3">{t('Anonymes')}</th>
+                  </tr></thead>
+                  <tbody>{audience.data.visitors.dailyData.map((day) => (
+                    <tr key={day.date} className="border-t border-white/5">
+                      <td className="p-3">{day.date}</td>
+                      <td className="p-3">{day.visitorCount}</td>
+                      <td className="p-3">{day.registeredVisitors}</td>
+                      <td className="p-3">{day.anonymousVisitors}</td>
+                    </tr>
+                  ))}</tbody>
+                </table>
+              </div>
+            </div>
+            <div>
+              <h4 className="mb-2 text-sm font-semibold text-white">{t('Temps actif par utilisateur inscrit (90 jours)')}</h4>
+              <div className="max-h-80 overflow-auto">
+                <table className="w-full min-w-[560px] text-left text-sm">
+                  <thead className="text-xs uppercase text-stone"><tr>
+                    <th className="p-3">{t('Utilisateur')}</th>
+                    <th className="p-3">{t('Temps actif')}</th>
+                    <th className="p-3">{t('Jours actifs')}</th>
+                  </tr></thead>
+                  <tbody>{audience.data.activity.users.map((user) => (
+                    <tr key={user.userId} className="border-t border-white/5">
+                      <td className="p-3"><span className="text-white">{user.firstName} {user.lastName}</span><span className="block text-xs text-stone">{user.email}</span></td>
+                      <td className="p-3">{formatAnalyticsDuration(user.totalSeconds)}</td>
+                      <td className="p-3">{user.activeDays}</td>
+                    </tr>
+                  ))}</tbody>
+                </table>
+                {audience.data.activity.users.length === 0 && <p className="p-3 text-sm text-stone">{t('Aucune activité enregistrée pour cette période.')}</p>}
+              </div>
+            </div>
+            <div>
+              <h4 className="mb-2 text-sm font-semibold text-white">{t('Temps actif par visiteur anonyme (90 jours)')}</h4>
+              <div className="max-h-80 overflow-auto">
+                <table className="w-full min-w-[420px] text-left text-sm">
+                  <thead className="text-xs uppercase text-stone"><tr>
+                    <th className="p-3">{t('Visiteur')}</th>
+                    <th className="p-3">{t('Temps actif')}</th>
+                    <th className="p-3">{t('Jours actifs')}</th>
+                  </tr></thead>
+                  <tbody>{audience.data.activity.anonymousVisitors.map((visitor) => (
+                    <tr key={visitor.visitorId} className="border-t border-white/5">
+                      <td className="p-3">{t('Anonyme')} #{visitor.visitorId.slice(0, 8)}</td>
+                      <td className="p-3">{formatAnalyticsDuration(visitor.totalSeconds)}</td>
+                      <td className="p-3">{visitor.activeDays}</td>
+                    </tr>
+                  ))}</tbody>
+                </table>
+                {audience.data.activity.anonymousVisitors.length === 0 && <p className="p-3 text-sm text-stone">{t('Aucune activité enregistrée pour cette période.')}</p>}
+              </div>
+            </div>
+            <p className="text-xs text-stone/70">{t('Le temps est estimé lorsque l’onglet est visible. Un visiteur unique correspond à un navigateur; s’il se connecte au moins une fois dans la journée, il est compté comme inscrit.')}</p>
+          </>
+        )}
+      </section>
+      <section className={`${card} space-y-4`}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 className="text-xl uppercase text-white">{t('Google Analytics 4')}</h3>
@@ -726,11 +838,13 @@ export function AdminAnalyticsTab() {
         )}
         {googleAnalytics.data?.configured && (
           <>
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-5">
               {[
                 [t('Visiteurs actifs'), googleAnalytics.data.activeUsers],
                 [t('Sessions'), googleAnalytics.data.sessions],
-                [t('Pages vues'), googleAnalytics.data.views]
+                [t('Pages vues'), googleAnalytics.data.views],
+                [t('Inscriptions confirmées'), googleAnalytics.data.signups],
+                [t('Contacts annonce'), googleAnalytics.data.contacts]
               ].map(([label, value]) => (
                 <div key={label} className={card}>
                   <div className="text-xs uppercase text-stone">{label}</div>
@@ -743,6 +857,79 @@ export function AdminAnalyticsTab() {
               <BarChart title={t('Sessions / jour (GA4)')} data={googleAnalytics.data.dailyData.map((item) => ({ date: item.date, count: item.sessions }))} />
               <BarChart title={t('Pages vues / jour (GA4)')} data={googleAnalytics.data.dailyData.map((item) => ({ date: item.date, count: item.views }))} />
               <Distribution title={t('Sources des visiteurs')} data={googleAnalytics.data.visitorSources.map((item) => ({ label: item.source, count: item.visitors }))} />
+            </div>
+            <div className="grid gap-4 lg:grid-cols-2">
+              <Distribution title={t('Nouveaux et visiteurs récurrents')} data={googleAnalytics.data.newVsReturning} />
+              <Distribution title={t('Appareils')} data={googleAnalytics.data.deviceCategories} />
+              <Distribution title={t('Pays')} data={googleAnalytics.data.countries} />
+              <Distribution title={t('Villes')} data={googleAnalytics.data.cities} />
+            </div>
+            <div className="grid gap-4 lg:grid-cols-2">
+              <div className={`${card} space-y-3`}>
+                <h4 className="text-xl uppercase text-white">{t('Pages d’arrivée')}</h4>
+                <div className="max-h-80 overflow-auto">
+                  <table className="w-full min-w-[440px] text-left text-sm">
+                    <thead className="text-xs uppercase text-stone"><tr>
+                      <th className="p-3">{t('Page')}</th><th className="p-3">{t('Sessions')}</th><th className="p-3">{t('Visiteurs actifs')}</th>
+                    </tr></thead>
+                    <tbody>{googleAnalytics.data.landingPages.map((page) => (
+                      <tr key={page.page} className="border-t border-white/5">
+                        <td className="max-w-[360px] truncate p-3" title={page.page}>{page.page}</td>
+                        <td className="p-3">{page.sessions}</td>
+                        <td className="p-3">{page.visitors}</td>
+                      </tr>
+                    ))}</tbody>
+                  </table>
+                </div>
+              </div>
+              <div className={`${card} space-y-3`}>
+                <h4 className="text-xl uppercase text-white">{t('Entonnoir de conversion')}</h4>
+                <p className="text-xs text-stone">{t('Étapes : session démarrée, inscription vérifiée, contact sur une annonce.')}</p>
+                <table className="w-full text-left text-sm">
+                  <thead className="text-xs uppercase text-stone"><tr>
+                    <th className="p-3">{t('Étape')}</th><th className="p-3">{t('Utilisateurs')}</th><th className="p-3">{t('Taux de passage')}</th>
+                  </tr></thead>
+                  <tbody>{googleAnalytics.data.funnel.map((step) => (
+                    <tr key={step.step} className="border-t border-white/5">
+                      <td className="p-3">{step.step}</td>
+                      <td className="p-3">{step.users}</td>
+                      <td className="p-3">{(step.completionRate * 100).toLocaleString('fr-FR', { maximumFractionDigits: 1 })}%</td>
+                    </tr>
+                  ))}</tbody>
+                </table>
+              </div>
+            </div>
+            <div className="grid gap-4 lg:grid-cols-2">
+              <div className={`${card} space-y-3`}>
+                <h4 className="text-xl uppercase text-white">{t('Inscriptions et contacts par source')}</h4>
+                <div className="max-h-80 overflow-auto">
+                  <table className="w-full min-w-[440px] text-left text-sm">
+                    <thead className="text-xs uppercase text-stone"><tr>
+                      <th className="p-3">{t('Source / support')}</th><th className="p-3">{t('Inscriptions')}</th><th className="p-3">{t('Contacts')}</th>
+                    </tr></thead>
+                    <tbody>{googleAnalytics.data.conversionsBySource.map((item) => (
+                      <tr key={item.source} className="border-t border-white/5">
+                        <td className="p-3">{item.source}</td><td className="p-3">{item.signups}</td><td className="p-3">{item.contacts}</td>
+                      </tr>
+                    ))}</tbody>
+                  </table>
+                </div>
+              </div>
+              <div className={`${card} space-y-3`}>
+                <h4 className="text-xl uppercase text-white">{t('Sessions par source et par jour')}</h4>
+                <div className="max-h-80 overflow-auto">
+                  <table className="w-full min-w-[360px] text-left text-sm">
+                    <thead className="text-xs uppercase text-stone"><tr>
+                      <th className="p-3">{t('Date')}</th><th className="p-3">{t('Source / support')}</th><th className="p-3">{t('Sessions')}</th>
+                    </tr></thead>
+                    <tbody>{googleAnalytics.data.sourceTrends.map((item, index) => (
+                      <tr key={`${item.date}-${item.source}-${index}`} className="border-t border-white/5">
+                        <td className="p-3">{item.date}</td><td className="p-3">{item.source}</td><td className="p-3">{item.sessions}</td>
+                      </tr>
+                    ))}</tbody>
+                  </table>
+                </div>
+              </div>
             </div>
           </>
         )}

@@ -7,7 +7,9 @@ public class VisitorAnalyticsDtos {
 
     public record DailyVisitorCount(
         LocalDate date,
-        long visitorCount
+        long visitorCount,
+        long registeredVisitors,
+        long anonymousVisitors
     ) {}
 
     public record VisitorStatsResponse(

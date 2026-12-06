@@ -83,13 +83,14 @@ public class AdminController {
         LocalDate oldest = LocalDate.now().minusDays(SiteVisitCleanupJob.RETENTION_DAYS - 1L);
         LocalDate start = from.isBefore(oldest) ? oldest : from;
         if (start.isAfter(to)) {
-            return new ActivityStats(0, 0, List.of());
+            return new ActivityStats(0, 0, List.of(), List.of());
         }
         var visitStart = start.atStartOfDay();
         var visitEnd = to.plusDays(1).atStartOfDay();
         long visitors = siteVisitRepository.countUniqueVisitors(visitStart, visitEnd);
         long average = visitors == 0 ? 0 : activityRepository.totalSecondsForVisitors(start, to, visitStart, visitEnd) / visitors;
-        return new ActivityStats(visitors, average, activityRepository.perUser(start, to));
+        return new ActivityStats(visitors, average, activityRepository.perUser(start, to),
+            activityRepository.perAnonymousVisitor(start, to, visitStart, visitEnd));
     }
 
     @GetMapping("/visits")

@@ -90,7 +90,7 @@ import { useAuthStore, type AuthUser } from './store/authStore';
 import { useFavoritesStore } from './store/favoritesStore';
 import { useCompareStore } from './store/compareStore';
 import { useT } from './lib/i18n';
-import { trackPageView } from './lib/analytics';
+import { trackEvent, trackPageView } from './lib/analytics';
 import { setPageMeta, titleForPath } from './lib/seo';
 import { CityCombobox } from './CityCombobox';
 import { LoadingIndicator, MutationIndicator } from './LoadingIndicator';
@@ -2132,7 +2132,9 @@ function LoginPage() {
     if (!pendingEmail || !beginRequest()) return;
     setError(null);
     try {
-      finishLogin(await verifyEmail(pendingEmail, code.trim()));
+      const verified = await verifyEmail(pendingEmail, code.trim());
+      trackEvent('sign_up', { method: 'email' });
+      finishLogin(verified);
     } catch (e) {
       const status = e instanceof ApiError ? e.status : 0;
       setError(
@@ -2662,7 +2664,7 @@ function AdminPage() {
   const queryClient = useQueryClient();
   const [section, setSection] = useState<'stats' | 'users' | 'agencies' | 'listings' | 'subscriptions' | 'views' | 'visits' | 'reports' | 'analytics' | 'audit'>('stats');
   const visitsQuery = useQuery({ queryKey: ['admin', 'visits'], queryFn: getAdminSiteVisits, enabled: section === 'visits' || section === 'stats' });
-  const visitorStatsQuery = useQuery({ queryKey: ['admin', 'visitor-stats'], queryFn: getVisitorStats, enabled: section === 'visits' || section === 'stats' });
+  const visitorStatsQuery = useQuery({ queryKey: ['admin', 'visitor-stats'], queryFn: () => getVisitorStats(), enabled: section === 'visits' || section === 'stats' });
   const [search, setSearch] = useState('');
   const [selectedUserId, setSelectedUserId] = useState<number | null>(null);
   const selectedUserHeadingRef = useRef<HTMLHeadingElement>(null);

@@ -31,13 +31,22 @@ public interface SiteVisitRepository extends JpaRepository<SiteVisit, Long> {
     @Query("SELECT COUNT(DISTINCT v.visitorId) FROM SiteVisit v")
     long countAllUniqueVisitors();
 
-    @Query("""
-        SELECT CAST(v.visitedAt AS date) as visitDate, COUNT(DISTINCT v.visitorId) as visitorCount
-        FROM SiteVisit v
-        WHERE v.visitedAt >= :startDate AND v.visitedAt < :endDate
-        GROUP BY CAST(v.visitedAt AS date)
-        ORDER BY visitDate DESC
-        """)
+    @Query(value = """
+        SELECT daily.visit_date,
+               COUNT(*) AS visitor_count,
+               SUM(daily.is_registered) AS registered_visitors,
+               SUM(1 - daily.is_registered) AS anonymous_visitors
+        FROM (
+            SELECT CAST(v.visited_at AS DATE) AS visit_date,
+                   v.visitor_id,
+                   MAX(CASE WHEN v.user_id IS NULL THEN 0 ELSE 1 END) AS is_registered
+            FROM site_visits v
+            WHERE v.visited_at >= :startDate AND v.visited_at < :endDate
+            GROUP BY CAST(v.visited_at AS DATE), v.visitor_id
+        ) daily
+        GROUP BY daily.visit_date
+        ORDER BY daily.visit_date
+        """, nativeQuery = true)
     List<Object[]> countVisitorsByDay(@Param("startDate") LocalDateTime startDate, @Param("endDate") LocalDateTime endDate);
 
     @Modifying

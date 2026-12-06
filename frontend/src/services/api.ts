@@ -49,12 +49,18 @@ export type SubscriptionInfo = {
   benefits: string[];
 };
 
+export type DailyVisitorCount = {
+  date: string;
+  visitorCount: number;
+  registeredVisitors: number;
+  anonymousVisitors: number;
+};
 export type VisitorStats = {
   periodUniqueVisitors: number;
   allTimeUniqueVisitors: number;
   todayVisitors: number;
   thisMonthVisitors: number;
-  dailyData: { date: string; visitorCount: number }[];
+  dailyData: DailyVisitorCount[];
 };
 
 export const getNotifications = () => request<AppNotification[]>('/notifications');
@@ -62,7 +68,7 @@ export const getNotificationCount = () => request<{ unreadCount: number }>('/not
 export const markNotificationRead = (id: number) => request<void>(`/notifications/${id}/read`, { method: 'PATCH' });
 export const markAllNotificationsRead = () => request<void>('/notifications/read-all', { method: 'PATCH' });
 export const getSubscriptionInfo = () => request<SubscriptionInfo>('/subscriptions/info');
-export const getVisitorStats = () => request<VisitorStats>('/admin/visitors/stats?days=90');
+export const getVisitorStats = (days = 90) => request<VisitorStats>(`/admin/visitors/stats?days=${days}`);
 
 export async function loginUser(email: string, password: string) {
   return request<any>('/auth/login', {
@@ -407,10 +413,17 @@ export type AdminUserActivity = {
   activeDays: number;
 };
 
+export type AdminAnonymousVisitorActivity = {
+  visitorId: string;
+  totalSeconds: number;
+  activeDays: number;
+};
+
 export type AdminActivityStats = {
   visitors: number;
   averageSecondsPerVisitor: number;
   users: AdminUserActivity[];
+  anonymousVisitors: AdminAnonymousVisitorActivity[];
 };
 
 export async function getAdminActivity(from: string, to: string) {
@@ -576,7 +589,7 @@ export function listingShareUrl(id: number) {
 }
 
 export function recordListingEvent(id: number, type: 'WHATSAPP' | 'CALL' | 'SHARE') {
-  trackEvent('listing_contact', { listing_id: id, method: type });
+  trackEvent(type === 'SHARE' ? 'listing_share' : 'listing_contact', { listing_id: id, method: type });
   void request<void>(`/listings/${id}/events`, { method: 'POST', body: JSON.stringify({ type }) }).catch(() => undefined);
 }
 
@@ -595,8 +608,14 @@ export const getConversation = (id: number) => request<ConversationDetail>(`/con
 export const getUnreadCount = () => request<{ count: number }>('/conversations/unread-count');
 export const sendMessage = (id: number, body: string) =>
   request<ConversationDetail>(`/conversations/${id}/messages`, { method: 'POST', body: JSON.stringify({ body }) });
-export const startConversation = (listingId: number, body: string) =>
-  request<ConversationDetail>(`/listings/${listingId}/conversations`, { method: 'POST', body: JSON.stringify({ body }) });
+export async function startConversation(listingId: number, body: string) {
+  const conversation = await request<ConversationDetail>(`/listings/${listingId}/conversations`, {
+    method: 'POST',
+    body: JSON.stringify({ body })
+  });
+  trackEvent('listing_contact', { listing_id: listingId, method: 'message' });
+  return conversation;
+}
 
 export type AdminReport = {
   id: number; listingId: number; listingTitle: string; listingStatus: string | null; reporterEmail: string | null;
@@ -611,9 +630,17 @@ export type AdminAnalytics = {
 };
 export type GoogleAnalyticsDay = { date: string; activeUsers: number; sessions: number; views: number };
 export type GoogleAnalyticsSource = { source: string; visitors: number };
+export type GoogleAnalyticsLandingPage = { page: string; sessions: number; visitors: number };
+export type GoogleAnalyticsConversionSource = { source: string; signups: number; contacts: number };
+export type GoogleAnalyticsSourceDay = { date: string; source: string; sessions: number };
+export type GoogleAnalyticsFunnelStep = { step: string; users: number; completionRate: number };
 export type GoogleAnalyticsReport = {
   configured: boolean; days: number; activeUsers: number; sessions: number; views: number;
   dailyData: GoogleAnalyticsDay[]; visitorSources: GoogleAnalyticsSource[];
+  deviceCategories: LabelCount[]; countries: LabelCount[]; cities: LabelCount[];
+  landingPages: GoogleAnalyticsLandingPage[]; newVsReturning: LabelCount[];
+  signups: number; contacts: number; conversionsBySource: GoogleAnalyticsConversionSource[];
+  sourceTrends: GoogleAnalyticsSourceDay[]; funnel: GoogleAnalyticsFunnelStep[];
 };
 export type AdminAuditEntry = {
   id: number; adminEmail: string | null; action: string; targetType: string | null; targetId: number | null; details: string | null; createdAt: string;

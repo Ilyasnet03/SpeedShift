@@ -103,9 +103,14 @@ class AdminPremiumIntegrationTest {
         for (int i = 0; i < 501; i++) {
             visits.save(new SiteVisit("visitor-active", null, "/catalog", null));
         }
+        visits.save(new SiteVisit("visitor-active", admin.getId(), "/catalog", null));
+        visits.save(new SiteVisit("visitor-guest", null, "/catalog", null));
         VisitorActivity measured = new VisitorActivity("visitor-active", null, LocalDate.now());
         measured.addSeconds(30, null);
         activity.save(measured);
+        VisitorActivity anonymous = new VisitorActivity("visitor-guest", null, LocalDate.now());
+        anonymous.addSeconds(42, null);
+        activity.save(anonymous);
         VisitorActivity orphan = new VisitorActivity("deleted-visitor", null, LocalDate.now());
         orphan.addSeconds(600, null);
         activity.save(orphan);
@@ -115,12 +120,18 @@ class AdminPremiumIntegrationTest {
         String to = LocalDate.now().toString();
         mvc.perform(get("/api/admin/activity").param("from", from).param("to", to).header("Authorization", token))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.visitors").value(2))
-            .andExpect(jsonPath("$.averageSecondsPerVisitor").value(15));
+            .andExpect(jsonPath("$.visitors").value(3))
+            .andExpect(jsonPath("$.averageSecondsPerVisitor").value(24))
+            .andExpect(jsonPath("$.anonymousVisitors.length()").value(1))
+            .andExpect(jsonPath("$.anonymousVisitors[0].visitorId").value("visitor-guest"))
+            .andExpect(jsonPath("$.anonymousVisitors[0].totalSeconds").value(42));
         mvc.perform(get("/api/admin/visitors/stats").param("days", "90").header("Authorization", token))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.periodUniqueVisitors").value(2))
-            .andExpect(jsonPath("$.dailyData.length()").value(90));
+            .andExpect(jsonPath("$.periodUniqueVisitors").value(3))
+            .andExpect(jsonPath("$.dailyData.length()").value(90))
+            .andExpect(jsonPath("$.dailyData[89].visitorCount").value(2))
+            .andExpect(jsonPath("$.dailyData[89].registeredVisitors").value(1))
+            .andExpect(jsonPath("$.dailyData[89].anonymousVisitors").value(1));
         mvc.perform(get("/api/admin/activity").param("from", to).param("to", from).header("Authorization", token))
             .andExpect(status().isBadRequest());
     }
