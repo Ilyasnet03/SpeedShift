@@ -885,6 +885,11 @@ export function AdminAnalyticsTab() {
               <div className={`${card} space-y-3`}>
                 <h4 className="text-xl uppercase text-white">{t('Entonnoir de conversion')}</h4>
                 <p className="text-xs text-stone">{t('Étapes : session démarrée, inscription vérifiée, contact sur une annonce.')}</p>
+                {googleAnalytics.data.funnel === null ? (
+                  <p role="alert" className="text-sm text-red-400">{t('Entonnoir indisponible : réponse Google Analytics incomplète.')}</p>
+                ) : googleAnalytics.data.funnel.length === 0 ? (
+                  <p className="text-sm text-stone">{t('Aucune donnée pour cette période.')}</p>
+                ) : (
                 <table className="admin-responsive-table w-full text-left text-sm">
                   <thead className="text-xs uppercase text-stone"><tr>
                     <th className="p-3">{t('Étape')}</th><th className="p-3">{t('Utilisateurs')}</th><th className="p-3">{t('Taux de passage')}</th>
@@ -892,11 +897,12 @@ export function AdminAnalyticsTab() {
                   <tbody>{googleAnalytics.data.funnel.map((step) => (
                     <tr key={step.step} className="border-t border-white/5">
                       <td data-label={t('Étape')} className="p-3">{step.step}</td>
-                      <td data-label={t('Utilisateurs')} className="p-3">{step.users}</td>
-                      <td data-label={t('Taux de passage')} className="p-3">{(step.completionRate * 100).toLocaleString('fr-FR', { maximumFractionDigits: 1 })}%</td>
+                      <td data-label={t('Utilisateurs')} className="p-3">{step.users ?? t('Indisponible')}</td>
+                      <td data-label={t('Taux de passage')} className="p-3">{step.completionRate == null ? t('Indisponible') : `${(step.completionRate * 100).toLocaleString('fr-FR', { maximumFractionDigits: 1 })}%`}</td>
                     </tr>
                   ))}</tbody>
                 </table>
+                )}
               </div>
             </div>
             <div className="grid gap-4 lg:grid-cols-2">

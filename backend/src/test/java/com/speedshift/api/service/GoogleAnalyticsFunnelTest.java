@@ -9,7 +9,7 @@ import com.google.analytics.data.v1alpha.RunFunnelReportResponse;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class GoogleAnalyticsFunnelTest {
@@ -37,8 +37,8 @@ class GoogleAnalyticsFunnelTest {
 
         assertEquals(1, steps.size());
         assertEquals("1. Visites", steps.get(0).step());
-        assertEquals(40, steps.get(0).users());
-        assertEquals(0.25, steps.get(0).completionRate());
+        assertEquals(Long.valueOf(40), steps.get(0).users());
+        assertEquals(Double.valueOf(0.25), steps.get(0).completionRate());
     }
 
     @Test
@@ -47,7 +47,7 @@ class GoogleAnalyticsFunnelTest {
     }
 
     @Test
-    void rejectsIncompleteMetricRows() {
+    void preservesAvailableValuesWhenMetricsAreMissing() {
         var table = FunnelSubReport.newBuilder()
             .addMetricHeaders(MetricHeader.newBuilder().setName("activeUsers"))
             .addMetricHeaders(MetricHeader.newBuilder().setName("funnelStepCompletionRate"))
@@ -56,6 +56,34 @@ class GoogleAnalyticsFunnelTest {
                 .addMetricValues(MetricValue.newBuilder().setValue("40")));
         var response = RunFunnelReportResponse.newBuilder().setFunnelTable(table).build();
 
-        assertThrows(IllegalStateException.class, () -> GoogleAnalyticsService.funnelSteps(response));
+        var steps = GoogleAnalyticsService.funnelSteps(response);
+
+        assertEquals(Long.valueOf(40), steps.get(0).users());
+        assertNull(steps.get(0).completionRate());
+    }
+
+    @Test
+    void marksMissingMetricHeaderAsUnavailable() {
+        var table = FunnelSubReport.newBuilder()
+            .addMetricHeaders(MetricHeader.newBuilder().setName("funnelStepCompletionRate"))
+            .addRows(Row.newBuilder()
+                .addDimensionValues(DimensionValue.newBuilder().setValue("1. Visites"))
+                .addMetricValues(MetricValue.newBuilder().setValue("0.5")));
+        var response = RunFunnelReportResponse.newBuilder().setFunnelTable(table).build();
+
+        var steps = GoogleAnalyticsService.funnelSteps(response);
+
+        assertNull(steps.get(0).users());
+        assertEquals(Double.valueOf(0.5), steps.get(0).completionRate());
+    }
+
+    @Test
+    void marksFunnelUnavailableWhenStepNameIsMissing() {
+        var table = FunnelSubReport.newBuilder()
+            .addMetricHeaders(MetricHeader.newBuilder().setName("activeUsers"))
+            .addRows(Row.newBuilder().addMetricValues(MetricValue.newBuilder().setValue("40")));
+        var response = RunFunnelReportResponse.newBuilder().setFunnelTable(table).build();
+
+        assertNull(GoogleAnalyticsService.funnelSteps(response));
     }
 }

@@ -27,6 +27,8 @@ import com.speedshift.api.dto.FeatureDtos.GoogleAnalyticsResponse;
 import com.speedshift.api.dto.FeatureDtos.GoogleAnalyticsSource;
 import com.speedshift.api.dto.FeatureDtos.GoogleAnalyticsSourceDay;
 import com.speedshift.api.dto.FeatureDtos.LabelCount;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -46,6 +48,7 @@ import java.util.stream.IntStream;
 @Service
 public class GoogleAnalyticsService {
 
+    private static final Logger log = LoggerFactory.getLogger(GoogleAnalyticsService.class);
     private static final String ANALYTICS_READONLY_SCOPE = "https://www.googleapis.com/auth/analytics.readonly";
     private static final DateTimeFormatter GA_DATE_FORMAT = DateTimeFormatter.BASIC_ISO_DATE;
     private static final List<String> CONVERSION_EVENTS = List.of("sign_up", "listing_contact");
@@ -275,17 +278,25 @@ public class GoogleAnalyticsService {
         }
         Integer usersIndex = metricIndices.get("activeUsers");
         Integer completionIndex = metricIndices.get("funnelStepCompletionRate");
-        if (usersIndex == null || completionIndex == null) {
-            throw new IllegalStateException("Le rapport d'entonnoir Google Analytics ne contient pas les métriques attendues.");
-        }
         List<GoogleAnalyticsFunnelStep> steps = new ArrayList<>();
         for (int index = 0; index < report.getRowsCount(); index++) {
             var row = report.getRows(index);
-            if (row.getDimensionValuesCount() == 0 || row.getMetricValuesCount() <= Math.max(usersIndex, completionIndex)) {
-                throw new IllegalStateException("Une ligne du rapport d'entonnoir Google Analytics est incomplète.");
+            if (row.getDimensionValuesCount() == 0 || row.getDimensionValues(0).getValue().isBlank()) {
+                log.warn("Rapport d'entonnoir GA4 invalide : nom de l'étape absent à la ligne {}.", index);
+                return null;
             }
-            long users = Long.parseLong(row.getMetricValues(usersIndex).getValue());
-            double completionRate = Double.parseDouble(row.getMetricValues(completionIndex).getValue());
+            Long users = null;
+            Double completionRate = null;
+            if (usersIndex != null && usersIndex < row.getMetricValuesCount() && !row.getMetricValues(usersIndex).getValue().isBlank()) {
+                users = Long.parseLong(row.getMetricValues(usersIndex).getValue());
+            }
+            if (completionIndex != null && completionIndex < row.getMetricValuesCount() && !row.getMetricValues(completionIndex).getValue().isBlank()) {
+                completionRate = Double.parseDouble(row.getMetricValues(completionIndex).getValue());
+            }
+            if (users == null || completionRate == null) {
+                log.warn("Rapport d'entonnoir GA4 incomplet à la ligne {} : {} métriques, indices utilisateurs={} et taux={}.",
+                    index, row.getMetricValuesCount(), usersIndex, completionIndex);
+            }
             steps.add(new GoogleAnalyticsFunnelStep(row.getDimensionValues(0).getValue(), users, completionRate));
         }
         return steps;

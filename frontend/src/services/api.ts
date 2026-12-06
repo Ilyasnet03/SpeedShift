@@ -633,14 +633,14 @@ export type GoogleAnalyticsSource = { source: string; visitors: number };
 export type GoogleAnalyticsLandingPage = { page: string; sessions: number; visitors: number };
 export type GoogleAnalyticsConversionSource = { source: string; signups: number; contacts: number };
 export type GoogleAnalyticsSourceDay = { date: string; source: string; sessions: number };
-export type GoogleAnalyticsFunnelStep = { step: string; users: number; completionRate: number };
+export type GoogleAnalyticsFunnelStep = { step: string; users: number | null; completionRate: number | null };
 export type GoogleAnalyticsReport = {
   configured: boolean; days: number; activeUsers: number; sessions: number; views: number;
   dailyData: GoogleAnalyticsDay[]; visitorSources: GoogleAnalyticsSource[];
   deviceCategories: LabelCount[]; countries: LabelCount[]; cities: LabelCount[];
   landingPages: GoogleAnalyticsLandingPage[]; newVsReturning: LabelCount[];
   signups: number; contacts: number; conversionsBySource: GoogleAnalyticsConversionSource[];
-  sourceTrends: GoogleAnalyticsSourceDay[]; funnel: GoogleAnalyticsFunnelStep[];
+  sourceTrends: GoogleAnalyticsSourceDay[]; funnel: GoogleAnalyticsFunnelStep[] | null;
 };
 export type AdminAuditEntry = {
   id: number; adminEmail: string | null; action: string; targetType: string | null; targetId: number | null; details: string | null; createdAt: string;

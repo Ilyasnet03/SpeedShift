@@ -109,7 +109,7 @@ public final class FeatureDtos {
 
     public record GoogleAnalyticsSourceDay(String date, String source, long sessions) {}
 
-    public record GoogleAnalyticsFunnelStep(String step, long users, double completionRate) {}
+    public record GoogleAnalyticsFunnelStep(String step, Long users, Double completionRate) {}
 
     public record GoogleAnalyticsResponse(
         boolean configured,
