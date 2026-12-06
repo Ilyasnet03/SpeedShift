@@ -609,6 +609,12 @@ export type AdminAnalytics = {
   listingsByCategory: LabelCount[]; listingsByStatus: LabelCount[];
   totalViews: number; totalContacts: number; openReports: number; totalConversations: number;
 };
+export type GoogleAnalyticsDay = { date: string; activeUsers: number; sessions: number; views: number };
+export type GoogleAnalyticsSource = { source: string; visitors: number };
+export type GoogleAnalyticsReport = {
+  configured: boolean; days: number; activeUsers: number; sessions: number; views: number;
+  dailyData: GoogleAnalyticsDay[]; visitorSources: GoogleAnalyticsSource[];
+};
 export type AdminAuditEntry = {
   id: number; adminEmail: string | null; action: string; targetType: string | null; targetId: number | null; details: string | null; createdAt: string;
 };
@@ -617,6 +623,7 @@ export const getAdminReports = () => request<AdminReport[]>('/admin/reports');
 export const resolveAdminReport = (id: number, status: 'RESOLVED' | 'DISMISSED', archiveListing: boolean) =>
   request<AdminReport>(`/admin/reports/${id}`, { method: 'PATCH', body: JSON.stringify({ status, archiveListing }) });
 export const getAdminAnalytics = (days = 30) => request<AdminAnalytics>(`/admin/analytics?days=${days}`);
+export const getAdminGoogleAnalytics = (days = 30) => request<GoogleAnalyticsReport>(`/admin/analytics/google?days=${days}`);
 export const getAdminAudit = () => request<AdminAuditEntry[]>('/admin/audit?limit=200');
 
 export async function downloadAdminCsv(kind: 'users' | 'listings') {

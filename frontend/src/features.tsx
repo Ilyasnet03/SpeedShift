@@ -8,6 +8,7 @@ import {
   downloadAdminCsv,
   getAdminAnalytics,
   getAdminAudit,
+  getAdminGoogleAnalytics,
   getAdminReports,
   getConversation,
   getConversations,
@@ -672,6 +673,11 @@ function Distribution({ title, data }: { title: string; data: LabelCount[] }) {
 export function AdminAnalyticsTab() {
   const t = useT();
   const { data, isLoading, isError, refetch } = useQuery({ queryKey: ['admin-analytics'], queryFn: () => getAdminAnalytics(30) });
+  const [googleDays, setGoogleDays] = useState(30);
+  const googleAnalytics = useQuery({
+    queryKey: ['admin-google-analytics', googleDays],
+    queryFn: () => getAdminGoogleAnalytics(googleDays)
+  });
   if (isLoading) return <LoadingIndicator panel />;
   if (isError || !data) return <LoadingError onRetry={() => void refetch()} />;
   const totals: [string, number][] = [
@@ -696,6 +702,51 @@ export function AdminAnalyticsTab() {
         <Distribution title={t('Catégorie')} data={data.listingsByCategory} />
         <Distribution title="Statut" data={data.listingsByStatus} />
       </div>
+      <section className={`${card} space-y-4`}>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="text-xl uppercase text-white">{t('Google Analytics 4')}</h3>
+            <p className="mt-1 text-sm text-stone">{t('Données d’acquisition et de fréquentation de Google Analytics.')}</p>
+          </div>
+          <label className="flex items-center gap-2 text-sm text-stone">
+            {t('Période')}
+            <select value={googleDays} onChange={(event) => setGoogleDays(Number(event.target.value))} className="rounded-xl border border-white/10 bg-[#0d0f10] px-3 py-2 text-white">
+              <option value={7}>{t('7 derniers jours')}</option>
+              <option value={30}>{t('30 derniers jours')}</option>
+              <option value={90}>{t('90 derniers jours')}</option>
+            </select>
+          </label>
+        </div>
+        {googleAnalytics.isLoading && <LoadingIndicator />}
+        {googleAnalytics.isError && <LoadingError onRetry={() => void googleAnalytics.refetch()} />}
+        {googleAnalytics.data && !googleAnalytics.data.configured && (
+          <p role="status" className="rounded-2xl border border-amber-400/20 bg-amber-400/5 p-4 text-sm text-amber-200">
+            {t('Google Analytics n’est pas configuré. Ajoutez GOOGLE_ANALYTICS_PROPERTY_ID et GOOGLE_ANALYTICS_CREDENTIALS_JSON au backend.')}
+          </p>
+        )}
+        {googleAnalytics.data?.configured && (
+          <>
+            <div className="grid gap-3 sm:grid-cols-3">
+              {[
+                [t('Visiteurs actifs'), googleAnalytics.data.activeUsers],
+                [t('Sessions'), googleAnalytics.data.sessions],
+                [t('Pages vues'), googleAnalytics.data.views]
+              ].map(([label, value]) => (
+                <div key={label} className={card}>
+                  <div className="text-xs uppercase text-stone">{label}</div>
+                  <div className="font-display text-4xl text-white">{value}</div>
+                </div>
+              ))}
+            </div>
+            <div className="grid gap-4 lg:grid-cols-2">
+              <BarChart title={t('Visiteurs actifs / jour (GA4)')} data={googleAnalytics.data.dailyData.map((item) => ({ date: item.date, count: item.activeUsers }))} />
+              <BarChart title={t('Sessions / jour (GA4)')} data={googleAnalytics.data.dailyData.map((item) => ({ date: item.date, count: item.sessions }))} />
+              <BarChart title={t('Pages vues / jour (GA4)')} data={googleAnalytics.data.dailyData.map((item) => ({ date: item.date, count: item.views }))} />
+              <Distribution title={t('Sources des visiteurs')} data={googleAnalytics.data.visitorSources.map((item) => ({ label: item.source, count: item.visitors }))} />
+            </div>
+          </>
+        )}
+      </section>
       <div className="flex flex-wrap gap-2">
         <button type="button" onClick={() => downloadAdminCsv('users')} className={ghostBtn}>{t('Exporter les utilisateurs (CSV)')}</button>
         <button type="button" onClick={() => downloadAdminCsv('listings')} className={ghostBtn}>{t('Exporter les annonces (CSV)')}</button>

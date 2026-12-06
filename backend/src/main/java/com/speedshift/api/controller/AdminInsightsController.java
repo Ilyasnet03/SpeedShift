@@ -2,6 +2,7 @@ package com.speedshift.api.controller;
 
 import com.speedshift.api.dto.FeatureDtos.AnalyticsResponse;
 import com.speedshift.api.dto.FeatureDtos.AuditEntry;
+import com.speedshift.api.dto.FeatureDtos.GoogleAnalyticsResponse;
 import com.speedshift.api.dto.FeatureDtos.ReportResolution;
 import com.speedshift.api.dto.FeatureDtos.ReportSummary;
 import com.speedshift.api.entity.Listing;
@@ -10,6 +11,7 @@ import com.speedshift.api.repository.ListingRepository;
 import com.speedshift.api.repository.UserRepository;
 import com.speedshift.api.service.AnalyticsService;
 import com.speedshift.api.service.AuditService;
+import com.speedshift.api.service.GoogleAnalyticsService;
 import com.speedshift.api.service.ReportService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpHeaders;
@@ -32,14 +34,16 @@ public class AdminInsightsController {
 
     private final ReportService reportService;
     private final AnalyticsService analyticsService;
+    private final GoogleAnalyticsService googleAnalyticsService;
     private final AuditService auditService;
     private final UserRepository userRepository;
     private final ListingRepository listingRepository;
 
-    public AdminInsightsController(ReportService reportService, AnalyticsService analyticsService, AuditService auditService,
+    public AdminInsightsController(ReportService reportService, AnalyticsService analyticsService, GoogleAnalyticsService googleAnalyticsService, AuditService auditService,
                                    UserRepository userRepository, ListingRepository listingRepository) {
         this.reportService = reportService;
         this.analyticsService = analyticsService;
+        this.googleAnalyticsService = googleAnalyticsService;
         this.auditService = auditService;
         this.userRepository = userRepository;
         this.listingRepository = listingRepository;
@@ -61,6 +65,11 @@ public class AdminInsightsController {
     @GetMapping("/analytics")
     public AnalyticsResponse analytics(@RequestParam(defaultValue = "30") int days) {
         return analyticsService.analytics(days);
+    }
+
+    @GetMapping("/analytics/google")
+    public GoogleAnalyticsResponse googleAnalytics(@RequestParam(defaultValue = "30") int days) {
+        return googleAnalyticsService.report(days);
     }
 
     @GetMapping("/audit")

@@ -57,6 +57,10 @@ services:
         sync: false
       - key: CLOUDINARY_API_SECRET
         sync: false
+      - key: GOOGLE_ANALYTICS_PROPERTY_ID
+        sync: false
+      - key: GOOGLE_ANALYTICS_CREDENTIALS_JSON
+        sync: false
       - key: JWT_SECRET
         generateValue: true
       - key: FRONTEND_URL

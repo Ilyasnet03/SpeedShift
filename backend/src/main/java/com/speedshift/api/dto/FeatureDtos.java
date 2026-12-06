@@ -98,4 +98,18 @@ public final class FeatureDtos {
         long openReports,
         long totalConversations
     ) {}
+
+    public record GoogleAnalyticsDay(String date, long activeUsers, long sessions, long views) {}
+
+    public record GoogleAnalyticsSource(String source, long visitors) {}
+
+    public record GoogleAnalyticsResponse(
+        boolean configured,
+        int days,
+        long activeUsers,
+        long sessions,
+        long views,
+        List<GoogleAnalyticsDay> dailyData,
+        List<GoogleAnalyticsSource> visitorSources
+    ) {}
 }
