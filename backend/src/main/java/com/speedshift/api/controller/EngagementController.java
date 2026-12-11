@@ -6,12 +6,15 @@ import com.speedshift.api.dto.FeatureDtos.EventRequest;
 import com.speedshift.api.dto.FeatureDtos.ListingStats;
 import com.speedshift.api.dto.AdminDtos.AdminListingStats;
 import com.speedshift.api.dto.AdminDtos.ViewAdjustmentRequest;
+import com.speedshift.api.dto.AdminDtos.ViewScheduleRequest;
+import com.speedshift.api.dto.AdminDtos.ViewScheduleState;
 import com.speedshift.api.dto.FeatureDtos.MessageRequest;
 import com.speedshift.api.dto.FeatureDtos.ReportRequest;
 import com.speedshift.api.dto.FeatureDtos.ReviewRequest;
 import com.speedshift.api.dto.FeatureDtos.ReviewsResponse;
 import com.speedshift.api.entity.User;
 import com.speedshift.api.service.ListingEventService;
+import com.speedshift.api.service.ListingViewScheduleService;
 import com.speedshift.api.service.MessagingService;
 import com.speedshift.api.service.ReportService;
 import com.speedshift.api.service.ReviewService;
@@ -31,13 +34,16 @@ public class EngagementController {
     private final ReportService reportService;
     private final ListingEventService eventService;
     private final MessagingService messagingService;
+    private final ListingViewScheduleService viewScheduleService;
 
     public EngagementController(ReviewService reviewService, ReportService reportService,
-                                ListingEventService eventService, MessagingService messagingService) {
+                                ListingEventService eventService, MessagingService messagingService,
+                                ListingViewScheduleService viewScheduleService) {
         this.reviewService = reviewService;
         this.reportService = reportService;
         this.eventService = eventService;
         this.messagingService = messagingService;
+        this.viewScheduleService = viewScheduleService;
     }
 
     @GetMapping("/sellers/{sellerId}/reviews")
@@ -83,6 +89,27 @@ public class EngagementController {
     public ResponseEntity<Void> addViewAdjustment(@PathVariable Long id, @Valid @RequestBody ViewAdjustmentRequest request,
                                                    @AuthenticationPrincipal User actor) {
         eventService.addViewAdjustment(id, request.amount(), actor);
+        return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/admin/listings/{id}/view-schedule")
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('ADMIN')")
+    public ViewScheduleState viewSchedule(@PathVariable Long id) {
+        return viewScheduleService.get(id);
+    }
+
+    @PutMapping("/admin/listings/{id}/view-schedule")
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Void> scheduleViews(@PathVariable Long id, @Valid @RequestBody ViewScheduleRequest request,
+                                              @AuthenticationPrincipal User actor) {
+        viewScheduleService.start(id, request.target(), request.durationHours(), actor);
+        return ResponseEntity.noContent().build();
+    }
+
+    @DeleteMapping("/admin/listings/{id}/view-schedule")
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Void> cancelViewSchedule(@PathVariable Long id, @AuthenticationPrincipal User actor) {
+        viewScheduleService.cancel(id, actor);
         return ResponseEntity.noContent().build();
     }
 

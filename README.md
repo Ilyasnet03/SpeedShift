@@ -105,7 +105,11 @@ Dans **Administration → Visiteurs**, les visites brutes sont conservées penda
 
 Dans **Administration → Consultations**, un administrateur peut ajouter un ajustement aux vues affichées au propriétaire d'une annonce dont l'abonnement Premium est actif. Cet ajustement persiste après expiration, est enregistré dans le journal d'audit et reste distinct des consultations réelles et des statistiques globales. Les compteurs ne sont pas exposés dans les réponses publiques des annonces. La migration Flyway `V24` initialise les ajustements à zéro.
 
+L'administrateur peut aussi programmer un total cible et une durée de 1 à 8 760 heures. L'ajout nécessaire est calculé au démarrage puis réparti progressivement, avec une vérification environ chaque minute. Les nouvelles vues réelles s'y ajoutent et peuvent porter le total final au-dessus de l'objectif. Une programmation se poursuit après expiration du Premium ; elle peut être remplacée ou arrêtée depuis la même page. Après une interruption du serveur, la progression est rattrapée au prochain passage. Les programmations et arrêts sont journalisés et la migration `V25` conserve leur progression.
+
 Les statistiques d'une annonce comptent aussi ses consultations par les visiteurs non connectés. Chaque chargement de la fiche compte comme une vue, sauf lorsque le propriétaire connecté consulte sa propre annonce. La liste nominative des consultations dans l'administration ne comprend que les utilisateurs connectés.
+
+Pour un vendeur sans abonnement Premium ni Pro actif, les statistiques affichées multiplient par trois toutes les vues réelles, anciennes comme nouvelles ; les ajustements administratifs sont ajoutés sans multiplication. Le coefficient s'adapte au statut actuel de l'abonnement. Les vues réelles restent distinctes dans l'administration et les statistiques globales.
 
 ## Location et agences
 

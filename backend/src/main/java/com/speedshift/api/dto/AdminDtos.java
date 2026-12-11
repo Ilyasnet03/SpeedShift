@@ -132,7 +132,14 @@ public final class AdminDtos {
 
     public record ViewAdjustmentRequest(@NotNull @Min(1) @jakarta.validation.constraints.Max(1000000) Integer amount) {}
 
-    public record AdminListingStats(Long listingId, long views, long realViews, long adjustment,
+    public record ViewScheduleRequest(@NotNull @Min(1) @jakarta.validation.constraints.Max(2147483647) Long target,
+                                      @NotNull @Min(1) @jakarta.validation.constraints.Max(8760) Integer durationHours) {}
+
+    public record ViewSchedule(Long target, Long amount, Long added, Instant startedAt, Instant endsAt) {}
+
+    public record ViewScheduleState(ViewSchedule schedule) {}
+
+    public record AdminListingStats(Long listingId, long views, long realViews, int viewMultiplier, long adjustment,
                                     long whatsapp, long calls, long shares, long messages) {}
 
     public record AgencyVehicleSummary(Long id, String title, String status, BigDecimal dailyPrice) {}

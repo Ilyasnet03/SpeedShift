@@ -6,6 +6,7 @@ import com.speedshift.api.entity.SiteVisit;
 import com.speedshift.api.entity.VisitorActivity;
 import com.speedshift.api.entity.Listing;
 import com.speedshift.api.repository.ListingRepository;
+import com.speedshift.api.repository.ListingViewScheduleRepository;
 import com.speedshift.api.repository.NotificationRepository;
 import com.speedshift.api.repository.SiteVisitRepository;
 import com.speedshift.api.repository.UserRepository;
@@ -14,6 +15,8 @@ import com.speedshift.api.service.JwtService;
 import com.speedshift.api.service.NotificationService;
 import com.speedshift.api.service.SiteVisitCleanupJob;
 import com.speedshift.api.service.SubscriptionService;
+import com.speedshift.api.service.ListingViewScheduleService;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -37,6 +40,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -59,6 +64,89 @@ class AdminPremiumIntegrationTest {
     @Autowired private JdbcTemplate jdbc;
     @Autowired private ListingRepository listings;
     @Autowired private SubscriptionService subscriptions;
+    @Autowired private ListingViewScheduleService viewSchedules;
+    @Autowired private ListingViewScheduleRepository scheduleRepository;
+    @Autowired private EntityManager entityManager;
+
+    @Test
+    @Transactional
+    void replacingAndCancellingSchedulePreservesAccruedViews() throws Exception {
+        User owner = createUser("replace-schedule-owner@example.test", User.Role.CLIENT);
+        owner.setPremiumUntil(Instant.now().plusSeconds(3600));
+        users.saveAndFlush(owner);
+        User admin = createUser("replace-schedule-admin@example.test", User.Role.ADMIN);
+        Long id = listings.saveAndFlush(testListing(owner.getId(), "published", null)).getId();
+        String adminToken = "Bearer " + jwt.generateToken(admin);
+        String path = "/api/admin/listings/" + id + "/view-schedule";
+
+        mvc.perform(put(path).header("Authorization", adminToken).contentType(MediaType.APPLICATION_JSON)
+            .content("{\"target\":10,\"durationHours\":2}")).andExpect(status().isNoContent());
+        var schedule = scheduleRepository.findById(id).orElseThrow();
+        Instant now = Instant.now();
+        schedule.setStartedAt(now.minusSeconds(3600));
+        schedule.setEndsAt(now.plusSeconds(3600));
+        scheduleRepository.saveAndFlush(schedule);
+        mvc.perform(put(path).header("Authorization", adminToken).contentType(MediaType.APPLICATION_JSON)
+            .content("{\"target\":20,\"durationHours\":4}")).andExpect(status().isNoContent());
+        entityManager.flush();
+        entityManager.clear();
+        mvc.perform(get(path).header("Authorization", adminToken)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.schedule.target").value(20)).andExpect(jsonPath("$.schedule.amount").value(15))
+            .andExpect(jsonPath("$.schedule.added").value(0));
+        mvc.perform(delete(path).header("Authorization", adminToken)).andExpect(status().isNoContent());
+        viewSchedules.advance(id, now.plusSeconds(86400));
+        entityManager.flush();
+        entityManager.clear();
+        mvc.perform(get("/api/admin/listings/{id}/stats", id).header("Authorization", adminToken))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.adjustment").value(5));
+    }
+
+    @Test
+    @Transactional
+    void scheduledViewsProgressOnceEvenWithRealViewsAndPremiumExpiration() throws Exception {
+        User owner = createUser("schedule-owner@example.test", User.Role.CLIENT);
+        owner.setPremiumUntil(Instant.now().plusSeconds(3600));
+        users.saveAndFlush(owner);
+        User admin = createUser("schedule-admin@example.test", User.Role.ADMIN);
+        Listing listing = listings.saveAndFlush(testListing(owner.getId(), "published", null));
+        Long id = listing.getId();
+        String adminToken = "Bearer " + jwt.generateToken(admin);
+        String ownerToken = "Bearer " + jwt.generateToken(owner);
+        String path = "/api/admin/listings/" + id + "/view-schedule";
+
+        mvc.perform(put(path).header("Authorization", ownerToken).contentType(MediaType.APPLICATION_JSON)
+            .content("{\"target\":10,\"durationHours\":2}")).andExpect(status().isForbidden());
+        mvc.perform(put(path).header("Authorization", adminToken).contentType(MediaType.APPLICATION_JSON)
+            .content("{\"target\":10,\"durationHours\":0}")).andExpect(status().isBadRequest());
+        mvc.perform(put(path).header("Authorization", adminToken).contentType(MediaType.APPLICATION_JSON)
+            .content("{\"target\":10,\"durationHours\":2}")).andExpect(status().isNoContent());
+        Instant start = scheduleRepository.findById(id).orElseThrow().getStartedAt();
+
+        owner.setPremiumUntil(Instant.now().minusSeconds(1));
+        users.saveAndFlush(owner);
+        mvc.perform(get("/api/listings/{id}", id)).andExpect(status().isOk());
+        viewSchedules.advance(id, start.plusSeconds(3600));
+        viewSchedules.advance(id, start.plusSeconds(3600));
+        entityManager.flush();
+        entityManager.clear();
+        mvc.perform(get("/api/admin/listings/{id}/stats", id).header("Authorization", adminToken))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.realViews").value(1))
+            .andExpect(jsonPath("$.adjustment").value(5)).andExpect(jsonPath("$.views").value(8));
+
+        viewSchedules.advance(id, scheduleRepository.findById(id).orElseThrow().getEndsAt());
+        entityManager.flush();
+        entityManager.clear();
+        mvc.perform(get(path).header("Authorization", adminToken)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.schedule.added").value(10));
+        mvc.perform(get("/api/listings/mine/stats").header("Authorization", ownerToken))
+            .andExpect(status().isOk()).andExpect(jsonPath("$[0].views").value(13));
+        mvc.perform(delete(path).header("Authorization", adminToken)).andExpect(status().isNoContent());
+        viewSchedules.advance(id, start.plusSeconds(10800));
+        entityManager.flush();
+        entityManager.clear();
+        mvc.perform(get("/api/admin/listings/{id}/stats", id).header("Authorization", adminToken))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.views").value(13));
+    }
 
     @Test
     @Transactional
@@ -72,11 +160,26 @@ class AdminPremiumIntegrationTest {
         mvc.perform(get("/api/listings/{id}", listing.getId())
             .header("Authorization", "Bearer " + jwt.generateToken(owner))).andExpect(status().isOk());
 
-        mvc.perform(get("/api/listings/mine/stats").header("Authorization", "Bearer " + jwt.generateToken(owner)))
-            .andExpect(status().isOk()).andExpect(jsonPath("$[0].views").value(2));
+        String ownerToken = "Bearer " + jwt.generateToken(owner);
+        mvc.perform(get("/api/listings/mine/stats").header("Authorization", ownerToken))
+            .andExpect(status().isOk()).andExpect(jsonPath("$[0].views").value(6));
         mvc.perform(get("/api/admin/listings/{id}/stats", listing.getId())
             .header("Authorization", "Bearer " + jwt.generateToken(admin)))
-            .andExpect(status().isOk()).andExpect(jsonPath("$.realViews").value(2));
+            .andExpect(status().isOk()).andExpect(jsonPath("$.realViews").value(2))
+            .andExpect(jsonPath("$.viewMultiplier").value(3)).andExpect(jsonPath("$.views").value(6));
+        owner.setPremiumUntil(Instant.now().plusSeconds(3600));
+        users.saveAndFlush(owner);
+        mvc.perform(get("/api/listings/mine/stats").header("Authorization", ownerToken))
+            .andExpect(status().isOk()).andExpect(jsonPath("$[0].views").value(2));
+        owner.setPremiumUntil(Instant.now().minusSeconds(1));
+        owner.setProUntil(Instant.now().plusSeconds(3600));
+        users.saveAndFlush(owner);
+        mvc.perform(get("/api/listings/mine/stats").header("Authorization", ownerToken))
+            .andExpect(status().isOk()).andExpect(jsonPath("$[0].views").value(2));
+        owner.setProUntil(Instant.now().minusSeconds(1));
+        users.saveAndFlush(owner);
+        mvc.perform(get("/api/listings/mine/stats").header("Authorization", ownerToken))
+            .andExpect(status().isOk()).andExpect(jsonPath("$[0].views").value(6));
     }
 
     @Test

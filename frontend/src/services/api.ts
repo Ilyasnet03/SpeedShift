@@ -313,10 +313,16 @@ export const requestListingBoost = ({ id, days }: { id: number; days: BoostDurat
 export const requestProSubscription = () => request<void>('/pro/request', { method: 'POST' });
 export const setAdminListingBoost = (id: number, days: number) => request<void>(`/admin/listings/${id}/boost`, { method: 'PATCH', body: JSON.stringify({ days }) });
 export type ActiveBoost = { id: number; title: string; sellerId: number | null; boostedUntil: string };
-export type AdminListingStats = ListingStats & { realViews: number; adjustment: number };
+export type AdminListingStats = ListingStats & { realViews: number; viewMultiplier: number; adjustment: number };
 export const getAdminListingStats = (id: number) => request<AdminListingStats>(`/admin/listings/${id}/stats`);
 export const addAdminListingViews = (id: number, amount: number) =>
   request<void>(`/admin/listings/${id}/view-adjustments`, { method: 'POST', body: JSON.stringify({ amount }) });
+export type ViewSchedule = { target: number; amount: number; added: number; startedAt: string; endsAt: string };
+export const getAdminViewSchedule = (id: number) => request<{ schedule: ViewSchedule | null }>(`/admin/listings/${id}/view-schedule`);
+export const setAdminViewSchedule = (id: number, target: number, durationHours: number) =>
+  request<void>(`/admin/listings/${id}/view-schedule`, { method: 'PUT', body: JSON.stringify({ target, durationHours }) });
+export const cancelAdminViewSchedule = (id: number) =>
+  request<void>(`/admin/listings/${id}/view-schedule`, { method: 'DELETE' });
 export const getAdminBoosts = () => request<ActiveBoost[]>('/admin/boosts');
 export const getReferral = () => request<ReferralInfo>('/referral');
 export const getProStatus = () => request<ProStatus>('/pro');

@@ -4,16 +4,23 @@ import com.speedshift.api.entity.Listing;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.Lock;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public interface ListingRepository extends JpaRepository<Listing, Long> {
     List<Listing> findByBoostedUntilAfterOrderByBoostedUntilAsc(java.time.Instant now);
     List<Listing> findBySellerIdOrderByCreatedAtDesc(Long sellerId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select l from Listing l where l.id = :id")
+    Optional<Listing> findLockedById(@Param("id") Long id);
 
     List<Listing> findTop5000ByStatusIgnoreCaseOrderByUpdatedAtDesc(String status);
 

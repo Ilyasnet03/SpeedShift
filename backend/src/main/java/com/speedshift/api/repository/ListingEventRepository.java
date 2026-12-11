@@ -13,6 +13,8 @@ import java.util.List;
 @Repository
 public interface ListingEventRepository extends JpaRepository<ListingEvent, Long> {
 
+    long countByListingIdAndEventType(Long listingId, String eventType);
+
     @Query("select e.listingId, e.eventType, count(e) from ListingEvent e where e.listingId in :ids group by e.listingId, e.eventType")
     List<Object[]> countByListingAndType(@Param("ids") Collection<Long> ids);
 
