@@ -130,6 +130,11 @@ public final class AdminDtos {
 
     public record RentalVehicleLimitUpdate(@NotNull @Min(1) Integer limit) {}
 
+    public record ViewAdjustmentRequest(@NotNull @Min(1) @jakarta.validation.constraints.Max(1000000) Integer amount) {}
+
+    public record AdminListingStats(Long listingId, long views, long realViews, long adjustment,
+                                    long whatsapp, long calls, long shares, long messages) {}
+
     public record AgencyVehicleSummary(Long id, String title, String status, BigDecimal dailyPrice) {}
 
     public record AgencySummary(

@@ -1,0 +1,1 @@
+ALTER TABLE listings ADD COLUMN view_adjustment BIGINT NOT NULL DEFAULT 0;

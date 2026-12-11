@@ -4,6 +4,8 @@ import com.speedshift.api.dto.FeatureDtos.ConversationDetail;
 import com.speedshift.api.dto.FeatureDtos.ConversationSummary;
 import com.speedshift.api.dto.FeatureDtos.EventRequest;
 import com.speedshift.api.dto.FeatureDtos.ListingStats;
+import com.speedshift.api.dto.AdminDtos.AdminListingStats;
+import com.speedshift.api.dto.AdminDtos.ViewAdjustmentRequest;
 import com.speedshift.api.dto.FeatureDtos.MessageRequest;
 import com.speedshift.api.dto.FeatureDtos.ReportRequest;
 import com.speedshift.api.dto.FeatureDtos.ReviewRequest;
@@ -72,8 +74,16 @@ public class EngagementController {
 
     @GetMapping("/admin/listings/{id}/stats")
     @org.springframework.security.access.prepost.PreAuthorize("hasRole('ADMIN')")
-    public ListingStats adminListingStats(@PathVariable Long id) {
+    public AdminListingStats adminListingStats(@PathVariable Long id) {
         return eventService.statsForListing(id);
+    }
+
+    @PostMapping("/admin/listings/{id}/view-adjustments")
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Void> addViewAdjustment(@PathVariable Long id, @Valid @RequestBody ViewAdjustmentRequest request,
+                                                   @AuthenticationPrincipal User actor) {
+        eventService.addViewAdjustment(id, request.amount(), actor);
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/conversations")

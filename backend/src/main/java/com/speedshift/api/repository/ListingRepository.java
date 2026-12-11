@@ -25,4 +25,8 @@ public interface ListingRepository extends JpaRepository<Listing, Long> {
     @Query("update Listing l set l.views = coalesce(l.views, 0) + 1 where l.id = :id")
     void incrementViews(@Param("id") Long id);
 
+    @Modifying
+    @Query("update Listing l set l.viewAdjustment = l.viewAdjustment + :amount where l.id = :id and l.viewAdjustment <= :maxBefore")
+    int addViewAdjustment(@Param("id") Long id, @Param("amount") long amount, @Param("maxBefore") long maxBefore);
+
 }

@@ -57,6 +57,9 @@ public class Listing {
     private Boolean verified;
     private BigDecimal sellerRating;
     private Integer views;
+    @Builder.Default
+    @Column(nullable = false)
+    private long viewAdjustment = 0;
     private Boolean featured;
     private LocalDateTime expiresAt;
     private java.time.Instant boostedUntil;

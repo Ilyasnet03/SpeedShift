@@ -58,6 +58,7 @@ import {
   recordListingEvent,
   getVisitorStats,
   getAdminListingStats,
+  addAdminListingViews,
   getProStatus,
   getSubscriptionInfo,
   loginUser,
@@ -1349,14 +1350,16 @@ function AdminListingPanel({ id }: { id: number }) {
   return (
     <section className="space-y-3 rounded-2xl border border-amber-400/30 bg-amber-400/5 p-4">
       <h2 className="text-sm font-semibold uppercase tracking-wide text-amber-300">Espace admin</h2>
+      {stats.isError && <p role="alert" className="text-sm text-red-400">Impossible de charger les statistiques.</p>}
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
         {items.map(([label, value]) => (
           <div key={label} className="rounded-xl border border-white/10 bg-[#0d0f10] p-3 text-center">
-            <p className="text-xl font-bold text-white">{stats.isLoading ? '…' : value ?? 0}</p>
+            <p className="text-xl font-bold text-white">{stats.isLoading ? '…' : stats.isError ? '—' : value ?? 0}</p>
             <p className="text-xs text-stone">{label}</p>
           </div>
         ))}
       </div>
+      {stats.data && <p className="text-xs text-stone">Vues réelles : {stats.data.realViews} · Ajustement : +{stats.data.adjustment}</p>}
       <div className="flex flex-wrap items-center gap-2">
         {[7, 15, 30].map((days) => (
           <button key={days} type="button" disabled={boost.isPending} onClick={() => boost.mutate(days)} className="rounded-full border border-amber-400/50 px-4 py-2 text-sm text-amber-300 disabled:opacity-50">Booster +{days} j</button>
@@ -1369,12 +1372,46 @@ function AdminListingPanel({ id }: { id: number }) {
   );
 }
 
+function AdminViewAdjustment({ id }: { id: number }) {
+  const client = useQueryClient();
+  const [amount, setAmount] = useState('');
+  const stats = useQuery({ queryKey: ['admin', 'listing-stats', id], queryFn: () => getAdminListingStats(id) });
+  const adjustment = useMutation({
+    mutationFn: (value: number) => addAdminListingViews(id, value),
+    onSuccess: async () => {
+      setAmount('');
+      await Promise.all([
+        client.invalidateQueries({ queryKey: ['admin', 'listing-stats', id] }),
+        client.invalidateQueries({ queryKey: ['my-listing-stats'] })
+      ]);
+    }
+  });
+  const value = Number(amount);
+  return (
+    <form className="space-y-3" onSubmit={(event) => {
+      event.preventDefault();
+      if (Number.isInteger(value) && value >= 1 && value <= 1000000) adjustment.mutate(value);
+    }}>
+      {stats.isLoading ? <p className="text-sm text-stone">Chargement des statistiques…</p> : stats.isError || !stats.data
+        ? <p role="alert" className="text-sm text-red-400">Impossible de charger les statistiques.</p>
+        : <p className="text-sm text-stone">Vues réelles : {stats.data.realViews} · Ajustement : +{stats.data.adjustment} · Total affiché : {stats.data.views}</p>}
+      <div className="flex flex-wrap gap-2">
+        <input aria-label="Nombre de vues à ajouter" type="number" min="1" max="1000000" step="1" required value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="Nombre à ajouter" className="rounded-xl border border-white/10 bg-[#0d0f10] p-3 text-sm text-white" />
+        <button type="submit" disabled={adjustment.isPending || !Number.isInteger(value) || value < 1 || value > 1000000} className="rounded-xl border border-amber-400/40 px-4 py-2 text-sm text-white disabled:opacity-50">Ajouter des vues</button>
+      </div>
+      <p className="text-xs text-stone">Réservé aux vendeurs avec un abonnement Premium actif. Les ajustements sont enregistrés dans le journal d'audit.</p>
+      {adjustment.isSuccess && <p role="status" className="text-sm text-emerald-400">Ajustement enregistré.</p>}
+      {adjustment.isError && <p role="alert" className="text-sm text-red-400">Ajustement impossible. Vérifiez l'abonnement Premium et la limite autorisée.</p>}
+    </form>
+  );
+}
+
 function ListingDetailPage() {
   const { id } = useParams();
   const isAdmin = useAuthStore((state) => state.user?.role === 'ADMIN');
   const navigate = useNavigate();
   const [activeImage, setActiveImage] = useState(0);
-  const { data, isLoading, isError } = useQuery({ queryKey: ['listing', id], queryFn: () => getListing(Number(id)) });
+  const { data, isLoading, isError } = useQuery({ queryKey: ['listing', id], queryFn: () => getListing(Number(id)), staleTime: 0 });
   useEffect(() => {
     if (data?.title) setPageMeta(`${data.title}${data.city ? ` - ${data.city}` : ''}`, `${data.title}${data.city ? ` à ${data.city}` : ''} — annonce sur SpeedShift`);
   }, [data?.title, data?.city]);
@@ -1742,10 +1779,10 @@ function SellPage() {
 function MyListingsPage() {
   const queryClient = useQueryClient();
   const [boostDurations, setBoostDurations] = useState<Record<number, BoostDuration>>({});
-  const listingsQuery = useQuery({ queryKey: ['my-listings'], queryFn: getMyListings });
   const t = useT();
   const user = useAuthStore((state) => state.user);
-  const statsQuery = useQuery({ queryKey: ['my-listing-stats'], queryFn: getMyListingStats });
+  const listingsQuery = useQuery({ queryKey: ['my-listings', user?.email], queryFn: getMyListings, enabled: Boolean(user) });
+  const statsQuery = useQuery({ queryKey: ['my-listing-stats', user?.email], queryFn: getMyListingStats, enabled: Boolean(user), staleTime: 0 });
   const statsById = new Map((statsQuery.data ?? []).map((item) => [item.listingId, item]));
   const boostMutation = useMutation({ mutationFn: requestListingBoost });
   const deleteMutation = useMutation({
@@ -2667,6 +2704,7 @@ function AdminPage() {
   const visitorStatsQuery = useQuery({ queryKey: ['admin', 'visitor-stats'], queryFn: () => getVisitorStats(), enabled: section === 'visits' || section === 'stats' });
   const [search, setSearch] = useState('');
   const [selectedUserId, setSelectedUserId] = useState<number | null>(null);
+  const [adjustListingId, setAdjustListingId] = useState('');
   const selectedUserHeadingRef = useRef<HTMLHeadingElement>(null);
   const userSearchRef = useRef<HTMLInputElement>(null);
   const returningToUsersRef = useRef(false);
@@ -2674,7 +2712,7 @@ function AdminPage() {
   const viewsQuery = useQuery({ queryKey: ['admin', 'views'], queryFn: getAdminListingViews, enabled: section === 'views' || section === 'stats' });
   const statsQuery = useQuery({ queryKey: ['admin', 'stats'], queryFn: getAdminStats, enabled: section === 'stats' });
   const usersQuery = useQuery({ queryKey: ['admin', 'users'], queryFn: getAdminUsers, enabled: section === 'users' || section === 'stats' });
-  const listingsQuery = useQuery({ queryKey: ['admin', 'listings'], queryFn: getAdminListings, enabled: section === 'listings' || section === 'stats' });
+  const listingsQuery = useQuery({ queryKey: ['admin', 'listings'], queryFn: getAdminListings, enabled: section === 'listings' || section === 'stats' || section === 'views' });
   const [period, setPeriod] = useState<Period>('last90');
   const overviewQuery = useQuery({ queryKey: ['admin', 'overview'], queryFn: getAdminOverview, enabled: section === 'stats' });
   const [customFrom, setCustomFrom] = useState('');
@@ -2934,6 +2972,18 @@ function AdminPage() {
           <div className="rounded-[24px] border border-white/10 bg-[#121416] p-5">
             <h2 className="font-display text-3xl uppercase text-white">Consultations d'annonces</h2>
             <p className="text-sm text-stone/70">Qui a consulté quelle annonce (500 dernières).</p>
+          </div>
+          <div className="space-y-3 rounded-[24px] border border-white/10 bg-[#121416] p-5">
+            <h3 className="text-lg font-semibold text-white">Ajuster les vues d'une annonce</h3>
+            {listingsQuery.isLoading ? <LoadingPanel /> : listingsQuery.isError || !listingsQuery.data ? <ErrorPanel error={listingsQuery.error} onRetry={() => listingsQuery.refetch()} /> : (
+              <>
+                <select aria-label="Annonce à ajuster" value={adjustListingId} onChange={(event) => setAdjustListingId(event.target.value)} className="w-full rounded-xl border border-white/10 bg-[#0d0f10] p-3 text-sm text-white">
+                  <option value="">Choisir une annonce</option>
+                  {listingsQuery.data.map((listing) => <option key={listing.id} value={listing.id}>#{listing.id} — {listing.title} — {listing.sellerName}</option>)}
+                </select>
+                {adjustListingId && <AdminViewAdjustment key={adjustListingId} id={Number(adjustListingId)} />}
+              </>
+            )}
           </div>
           {viewsQuery.isLoading ? <LoadingPanel /> : viewsQuery.isError || !viewsQuery.data ? <ErrorPanel error={viewsQuery.error} onRetry={() => viewsQuery.refetch()} /> : (
             <div className="overflow-x-auto rounded-[24px] border border-white/10 bg-[#121416]">

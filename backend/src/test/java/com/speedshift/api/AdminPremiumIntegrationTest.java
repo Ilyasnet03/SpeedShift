@@ -62,6 +62,25 @@ class AdminPremiumIntegrationTest {
 
     @Test
     @Transactional
+    void anonymousListingVisitsAppearInSellerAndAdminStats() throws Exception {
+        User owner = createUser("anonymous-views-owner@example.test", User.Role.CLIENT);
+        User admin = createUser("anonymous-views-admin@example.test", User.Role.ADMIN);
+        Listing listing = listings.saveAndFlush(testListing(owner.getId(), "published", null));
+
+        mvc.perform(get("/api/listings/{id}", listing.getId())).andExpect(status().isOk());
+        mvc.perform(get("/api/listings/{id}", listing.getId())).andExpect(status().isOk());
+        mvc.perform(get("/api/listings/{id}", listing.getId())
+            .header("Authorization", "Bearer " + jwt.generateToken(owner))).andExpect(status().isOk());
+
+        mvc.perform(get("/api/listings/mine/stats").header("Authorization", "Bearer " + jwt.generateToken(owner)))
+            .andExpect(status().isOk()).andExpect(jsonPath("$[0].views").value(2));
+        mvc.perform(get("/api/admin/listings/{id}/stats", listing.getId())
+            .header("Authorization", "Bearer " + jwt.generateToken(admin)))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.realViews").value(2));
+    }
+
+    @Test
+    @Transactional
     void legacyRenewalEndpointsCannotReenableExpiry() throws Exception {
         User owner = createUser("bulk-owner@example.test", User.Role.CLIENT);
         LocalDateTime now = LocalDateTime.now();

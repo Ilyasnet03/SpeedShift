@@ -81,7 +81,7 @@ export function DealerDashboardPage() {
   const t = useT();
   const query = useQuery({ queryKey: ['pro-status', user?.email], queryFn: getProStatus, enabled: Boolean(user) });
   const myListings = useQuery({ queryKey: ['my-listings', user?.email], queryFn: getMyListings, enabled: Boolean(query.data?.pro) });
-  const myStats = useQuery({ queryKey: ['my-listing-stats', user?.email], queryFn: getMyListingStats, enabled: Boolean(query.data?.pro) });
+  const myStats = useQuery({ queryKey: ['my-listing-stats', user?.email], queryFn: getMyListingStats, enabled: Boolean(query.data?.pro), staleTime: 0 });
   const statsById = new Map((myStats.data ?? []).map((item) => [item.listingId, item]));
   const [draft, setDraft] = useState<DealerStoreInput | null>(null);
   const [uploading, setUploading] = useState(false);
