@@ -14,6 +14,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.web.server.ResponseStatusException;
+import jakarta.persistence.EntityManager;
 
 import java.time.Instant;
 import java.util.List;
@@ -31,6 +32,8 @@ class ListingEventServiceTest {
     @Mock UserRepository users;
     @Mock AuditService audit;
     @Mock ListingViewScheduleRepository schedules;
+    @Mock ListingViewScheduleService scheduleService;
+    @Mock EntityManager entityManager;
     @InjectMocks ListingEventService service;
 
     @Test
@@ -53,26 +56,21 @@ class ListingEventServiceTest {
     }
 
     @Test
-    void adminAdjustmentRequiresActivePremiumAndWritesAudit() {
+    void adminCanAdjustViewsWithoutPremiumAndWritesAudit() {
         User admin = User.builder().id(2L).role(User.Role.ADMIN).build();
-        User seller = User.builder().id(1L).premiumUntil(Instant.now().plusSeconds(3600)).build();
         when(listings.findLockedById(10L)).thenReturn(Optional.of(Listing.builder().id(10L).sellerId(1L).build()));
-        when(users.findById(1L)).thenReturn(Optional.of(seller));
         when(listings.addViewAdjustment(10L, 20, Integer.MAX_VALUE - 20L)).thenReturn(1);
 
         service.addViewAdjustment(10L, 20, admin);
         verify(audit).log(admin, "LISTING_VIEWS_ADJUSTED", "LISTING", 10L, "Ajustement : +20");
 
-        seller.setPremiumUntil(Instant.now().minusSeconds(1));
-        assertEquals(400, assertThrows(ResponseStatusException.class, () -> service.addViewAdjustment(10L, 20, admin)).getStatusCode().value());
+        verifyNoInteractions(users);
         verify(listings, times(1)).addViewAdjustment(anyLong(), anyLong(), anyLong());
     }
 
     @Test
     void manualAdjustmentReservesSpaceForScheduledViews() {
-        User seller = User.builder().id(1L).premiumUntil(Instant.now().plusSeconds(3600)).build();
         when(listings.findLockedById(10L)).thenReturn(Optional.of(Listing.builder().id(10L).sellerId(1L).build()));
-        when(users.findById(1L)).thenReturn(Optional.of(seller));
         when(schedules.findById(10L)).thenReturn(Optional.of(ListingViewSchedule.builder().amount(100).added(20).build()));
         when(listings.addViewAdjustment(10L, 20, Integer.MAX_VALUE - 100L)).thenReturn(1);
 

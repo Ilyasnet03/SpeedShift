@@ -12,6 +12,7 @@ import com.speedshift.api.repository.ListingRepository;
 import com.speedshift.api.repository.ListingViewScheduleRepository;
 import com.speedshift.api.repository.UserRepository;
 import jakarta.transaction.Transactional;
+import jakarta.persistence.EntityManager;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
@@ -29,15 +30,20 @@ public class ListingEventService {
     private final UserRepository userRepository;
     private final AuditService auditService;
     private final ListingViewScheduleRepository schedules;
+    private final ListingViewScheduleService scheduleService;
+    private final EntityManager entityManager;
 
     public ListingEventService(ListingEventRepository eventRepository, ListingRepository listingRepository, ConversationRepository conversationRepository,
-                               UserRepository userRepository, AuditService auditService, ListingViewScheduleRepository schedules) {
+                               UserRepository userRepository, AuditService auditService, ListingViewScheduleRepository schedules,
+                               ListingViewScheduleService scheduleService, EntityManager entityManager) {
         this.eventRepository = eventRepository;
         this.listingRepository = listingRepository;
         this.conversationRepository = conversationRepository;
         this.userRepository = userRepository;
         this.auditService = auditService;
         this.schedules = schedules;
+        this.scheduleService = scheduleService;
+        this.entityManager = entityManager;
     }
 
     @Transactional
@@ -55,6 +61,10 @@ public class ListingEventService {
     }
 
     public List<ListingStats> statsFor(User seller) {
+        Instant now = Instant.now();
+        for (Long listingId : schedules.findActiveListingIdsBySeller(seller.getId())) {
+            scheduleService.advance(listingId, now);
+        }
         List<Listing> listings = listingRepository.findBySellerIdOrderByCreatedAtDesc(seller.getId());
         List<Long> ids = listings.stream().map(Listing::getId).toList();
         if (ids.isEmpty()) return List.of();
@@ -66,7 +76,7 @@ public class ListingEventService {
         for (Conversation conversation : conversationRepository.findByBuyerIdOrSellerIdOrderByLastMessageAtDesc(-1L, seller.getId())) {
             conversations.merge(conversation.getListingId(), 1L, Long::sum);
         }
-        int multiplier = viewMultiplier(seller, Instant.now());
+        int multiplier = viewMultiplier(seller, now);
         return listings.stream().map(listing -> {
             Long id = listing.getId();
             Map<String, Long> byType = counts.getOrDefault(id, Map.of());
@@ -76,6 +86,7 @@ public class ListingEventService {
     }
 
     public AdminListingStats statsForListing(Long listingId) {
+        scheduleService.advance(listingId, Instant.now());
         Listing listing = listingRepository.findById(listingId)
             .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND, "Annonce introuvable."));
         Map<String, Long> byType = new HashMap<>();
@@ -92,7 +103,7 @@ public class ListingEventService {
             byType.getOrDefault("CALL", 0L), byType.getOrDefault("SHARE", 0L), conversations);
     }
 
-    private int viewMultiplier(User seller, Instant now) {
+    static int viewMultiplier(User seller, Instant now) {
         return seller != null && !seller.boosted(now) ? 3 : 1;
     }
 
@@ -103,14 +114,11 @@ public class ListingEventService {
         }
         Listing listing = listingRepository.findLockedById(listingId)
             .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND, "Annonce introuvable."));
-        User seller = listing.getSellerId() == null ? null : userRepository.findById(listing.getSellerId()).orElse(null);
-        if (seller == null || seller.getPremiumUntil() == null || !seller.getPremiumUntil().isAfter(Instant.now())) {
-            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "Le vendeur doit disposer d'un abonnement Premium actif.");
-        }
         long reserved = schedules.findById(listingId).map(schedule -> schedule.getAmount() - schedule.getAdded()).orElse(0L);
         if (listingRepository.addViewAdjustment(listingId, amount, Integer.MAX_VALUE - (long) amount - reserved) != 1) {
             throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "La limite d'ajustement est atteinte.");
         }
+        entityManager.refresh(listing);
         auditService.log(actor, "LISTING_VIEWS_ADJUSTED", "LISTING", listingId, "Ajustement : +" + amount);
     }
 

@@ -1404,6 +1404,12 @@ function AdminViewAdjustment({ id }: { id: number }) {
   const value = Number(amount);
   const targetValue = Number(target);
   const hours = Number(durationHours);
+  const activeSchedule = schedule.data?.schedule;
+  const nextViewAt = activeSchedule && activeSchedule.added < activeSchedule.amount
+    ? new Date(new Date(activeSchedule.startedAt).getTime() + Math.ceil(
+      (new Date(activeSchedule.endsAt).getTime() - new Date(activeSchedule.startedAt).getTime())
+      * (activeSchedule.added + 1) / activeSchedule.amount))
+    : null;
   const validPlan = Number.isInteger(targetValue) && targetValue > (stats.data?.views ?? 0) && targetValue <= 2147483647
     && Number.isInteger(hours) && hours >= 1 && hours <= 8760;
   const busy = adjustment.isPending || plan.isPending || cancel.isPending;
@@ -1419,9 +1425,9 @@ function AdminViewAdjustment({ id }: { id: number }) {
         <input aria-label="Nombre de vues à ajouter" type="number" min="1" max="1000000" step="1" required value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="Nombre à ajouter" className="rounded-xl border border-white/10 bg-[#0d0f10] p-3 text-sm text-white" />
         <button type="submit" disabled={busy || !Number.isInteger(value) || value < 1 || value > 1000000} className="rounded-xl border border-amber-400/40 px-4 py-2 text-sm text-white disabled:opacity-50">Ajouter des vues</button>
       </form>
-      <p className="text-xs text-stone">Réservé aux vendeurs avec un abonnement Premium actif. Les ajustements sont enregistrés dans le journal d'audit.</p>
+      <p className="text-xs text-stone">Les ajustements sont enregistrés dans le journal d'audit.</p>
       {adjustment.isSuccess && <p role="status" className="text-sm text-emerald-400">Ajustement enregistré.</p>}
-      {adjustment.isError && <p role="alert" className="text-sm text-red-400">Ajustement impossible. Vérifiez l'abonnement Premium et la limite autorisée.</p>}
+      {adjustment.isError && <p role="alert" className="text-sm text-red-400">Ajustement impossible. Vérifiez la limite autorisée et réessayez.</p>}
       <div className="space-y-3 border-t border-white/10 pt-4">
         <h4 className="font-semibold text-white">Progression automatique</h4>
         {schedule.isLoading ? <p className="text-sm text-stone">Chargement de la progression…</p> : schedule.isError
@@ -1431,6 +1437,7 @@ function AdminViewAdjustment({ id }: { id: number }) {
               Objectif initial : {schedule.data.schedule.target} · Ajouté : {schedule.data.schedule.added} / {schedule.data.schedule.amount} · Fin : {new Date(schedule.data.schedule.endsAt).toLocaleString('fr-MA')}
             </p>
           )}
+        {nextViewAt && <p className="text-xs text-stone">Prochaine vue prévue vers : {nextViewAt.toLocaleString('fr-MA')}</p>}
         <form className="flex flex-wrap gap-2" onSubmit={(event) => { event.preventDefault(); if (validPlan && stats.data) { cancel.reset(); plan.mutate(); } }}>
           <input aria-label="Total de vues visé" type="number" min="1" max="2147483647" step="1" required value={target} onChange={(event) => setTarget(event.target.value)} placeholder="Total de vues visé" className="rounded-xl border border-white/10 bg-[#0d0f10] p-3 text-sm text-white" />
           <label className="flex items-center gap-2 text-sm text-stone">Durée (heures)
@@ -1439,9 +1446,9 @@ function AdminViewAdjustment({ id }: { id: number }) {
           <button type="submit" disabled={busy || !stats.data || schedule.isLoading || schedule.isError || !validPlan} className="rounded-xl border border-amber-400/40 px-4 py-2 text-sm text-white disabled:opacity-50">Programmer</button>
           {schedule.data?.schedule && <button type="button" disabled={busy} onClick={() => { plan.reset(); cancel.mutate(); }} className="rounded-xl border border-white/10 px-4 py-2 text-sm text-white disabled:opacity-50">Arrêter la progression</button>}
         </form>
-        <p className="text-xs text-stone">Les ajouts sont répartis sur la durée. Les nouvelles vues réelles s'y ajoutent : le total final peut dépasser l'objectif. Une nouvelle programmation remplace l'ancienne.</p>
+        <p className="text-xs text-stone">Les ajouts sont répartis sur la durée et arrondis à la vue entière : la première vue peut prendre du temps. Les nouvelles vues réelles s'y ajoutent et peuvent dépasser l'objectif. Une nouvelle programmation remplace l'ancienne.</p>
         {(plan.isSuccess || cancel.isSuccess) && <p role="status" className="text-sm text-emerald-400">{cancel.isSuccess && !plan.isSuccess ? 'Progression arrêtée.' : 'Progression programmée.'}</p>}
-        {(plan.isError || cancel.isError) && <p role="alert" className="text-sm text-red-400">Action impossible. Vérifiez l'objectif, la durée et l'abonnement Premium.</p>}
+        {(plan.isError || cancel.isError) && <p role="alert" className="text-sm text-red-400">Action impossible. Vérifiez l'objectif et la durée, puis réessayez.</p>}
       </div>
     </div>
   );
@@ -1823,7 +1830,7 @@ function MyListingsPage() {
   const t = useT();
   const user = useAuthStore((state) => state.user);
   const listingsQuery = useQuery({ queryKey: ['my-listings', user?.email], queryFn: getMyListings, enabled: Boolean(user) });
-  const statsQuery = useQuery({ queryKey: ['my-listing-stats', user?.email], queryFn: getMyListingStats, enabled: Boolean(user), staleTime: 0 });
+  const statsQuery = useQuery({ queryKey: ['my-listing-stats', user?.email], queryFn: getMyListingStats, enabled: Boolean(user), staleTime: 0, refetchInterval: 30000 });
   const statsById = new Map((statsQuery.data ?? []).map((item) => [item.listingId, item]));
   const boostMutation = useMutation({ mutationFn: requestListingBoost });
   const deleteMutation = useMutation({

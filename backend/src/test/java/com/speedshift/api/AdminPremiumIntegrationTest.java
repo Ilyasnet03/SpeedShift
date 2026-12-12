@@ -16,6 +16,7 @@ import com.speedshift.api.service.NotificationService;
 import com.speedshift.api.service.SiteVisitCleanupJob;
 import com.speedshift.api.service.SubscriptionService;
 import com.speedshift.api.service.ListingViewScheduleService;
+import com.speedshift.api.service.ListingViewScheduleJob;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -66,7 +67,79 @@ class AdminPremiumIntegrationTest {
     @Autowired private SubscriptionService subscriptions;
     @Autowired private ListingViewScheduleService viewSchedules;
     @Autowired private ListingViewScheduleRepository scheduleRepository;
+    @Autowired private ListingViewScheduleJob viewScheduleJob;
     @Autowired private EntityManager entityManager;
+
+    @Test
+    @Transactional
+    void freeListingAdjustmentsAndSchedulesCatchUpOnReadAndJob() throws Exception {
+        User owner = createUser("free-schedule-owner@example.test", User.Role.CLIENT);
+        User admin = createUser("free-schedule-admin@example.test", User.Role.ADMIN);
+        Long id = listings.saveAndFlush(testListing(owner.getId(), "published", null)).getId();
+        String adminToken = "Bearer " + jwt.generateToken(admin);
+        String ownerToken = "Bearer " + jwt.generateToken(owner);
+        String path = "/api/admin/listings/" + id + "/view-schedule";
+
+        mvc.perform(get("/api/listings/{id}", id)).andExpect(status().isOk());
+        mvc.perform(get("/api/listings/{id}", id)).andExpect(status().isOk());
+        mvc.perform(post("/api/admin/listings/{id}/view-adjustments", id).header("Authorization", ownerToken)
+            .contentType(MediaType.APPLICATION_JSON).content("{\"amount\":4}")).andExpect(status().isForbidden());
+        mvc.perform(post("/api/admin/listings/{id}/view-adjustments", id).header("Authorization", adminToken)
+            .contentType(MediaType.APPLICATION_JSON).content("{\"amount\":4}")).andExpect(status().isNoContent());
+        mvc.perform(put(path).header("Authorization", adminToken).contentType(MediaType.APPLICATION_JSON)
+            .content("{\"target\":22,\"durationHours\":1}")).andExpect(status().isNoContent());
+        mvc.perform(get(path).header("Authorization", adminToken)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.schedule.amount").value(12));
+
+        var schedule = scheduleRepository.findById(id).orElseThrow();
+        schedule.setStartedAt(Instant.now().minusSeconds(7200));
+        schedule.setEndsAt(Instant.now().minusSeconds(3600));
+        scheduleRepository.saveAndFlush(schedule);
+        mvc.perform(get("/api/listings/mine/stats").header("Authorization", ownerToken))
+            .andExpect(status().isOk()).andExpect(jsonPath("$[0].views").value(22));
+        viewScheduleJob.advanceSchedules();
+        mvc.perform(get("/api/admin/listings/{id}/stats", id).header("Authorization", adminToken))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.realViews").value(2))
+            .andExpect(jsonPath("$.views").value(22)).andExpect(jsonPath("$.adjustment").value(16));
+        mvc.perform(get(path).header("Authorization", adminToken)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.schedule.added").value(12));
+
+        mvc.perform(put(path).header("Authorization", adminToken).contentType(MediaType.APPLICATION_JSON)
+            .content("{\"target\":33,\"durationHours\":1}")).andExpect(status().isNoContent());
+        schedule = scheduleRepository.findById(id).orElseThrow();
+        schedule.setStartedAt(Instant.now().minusSeconds(7200));
+        schedule.setEndsAt(Instant.now().minusSeconds(3600));
+        scheduleRepository.saveAndFlush(schedule);
+        viewScheduleJob.advanceSchedules();
+        assertEquals(11, scheduleRepository.findById(id).orElseThrow().getAdded());
+        mvc.perform(get("/api/listings/mine/stats").header("Authorization", ownerToken))
+            .andExpect(status().isOk()).andExpect(jsonPath("$[0].views").value(33));
+        mvc.perform(put(path).header("Authorization", adminToken).contentType(MediaType.APPLICATION_JSON)
+            .content("{\"target\":40,\"durationHours\":1}")).andExpect(status().isNoContent());
+        schedule = scheduleRepository.findById(id).orElseThrow();
+        schedule.setStartedAt(Instant.now().minusSeconds(7200));
+        schedule.setEndsAt(Instant.now().minusSeconds(3600));
+        scheduleRepository.saveAndFlush(schedule);
+        mvc.perform(get(path).header("Authorization", adminToken)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.schedule.added").value(7));
+        mvc.perform(get("/api/admin/listings/{id}/stats", id).header("Authorization", adminToken))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.views").value(40));
+    }
+
+    @Test
+    @Transactional
+    void adminCanAdjustAndScheduleListingWithoutSeller() throws Exception {
+        User admin = createUser("orphan-views-admin@example.test", User.Role.ADMIN);
+        Long id = listings.saveAndFlush(testListing(null, "published", null)).getId();
+        String token = "Bearer " + jwt.generateToken(admin);
+
+        mvc.perform(post("/api/admin/listings/{id}/view-adjustments", id).header("Authorization", token)
+            .contentType(MediaType.APPLICATION_JSON).content("{\"amount\":4}")).andExpect(status().isNoContent());
+        mvc.perform(put("/api/admin/listings/{id}/view-schedule", id).header("Authorization", token)
+            .contentType(MediaType.APPLICATION_JSON).content("{\"target\":10,\"durationHours\":1}")).andExpect(status().isNoContent());
+        mvc.perform(get("/api/admin/listings/{id}/view-schedule", id).header("Authorization", token))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.schedule.amount").value(6));
+    }
 
     @Test
     @Transactional
