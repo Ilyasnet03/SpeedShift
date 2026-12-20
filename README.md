@@ -10,7 +10,7 @@ SpeedShift est une marketplace premium pour motos, voitures, jet-skis, quads et 
 
 ## Démarrage rapide
 
-1. Copiez le fichier `.env.example` vers `.env` et ajustez selon votre environnement.
+1. Copiez le fichier `.env.example` vers `.env` et ajustez selon votre environnement. Renseignez obligatoirement `JWT_SECRET` (au moins 32 caractères aléatoires, par exemple `openssl rand -base64 48`) : sans lui, l'API refuse de démarrer.
 2. Démarrez les services de base :
    ```bash
    docker compose up --build
@@ -18,7 +18,7 @@ SpeedShift est une marketplace premium pour motos, voitures, jet-skis, quads et 
 3. Accédez à :
    - Frontend: http://localhost:5173
    - Backend: http://localhost:8080/api/health
-   - Swagger UI: http://localhost:8080/swagger-ui.html
+   - Swagger UI: http://localhost:8080/swagger-ui.html (avec `SWAGGER_ENABLED=true`, valeur par défaut de docker-compose ; désactivé en production)
 
 ## Développement local
 
@@ -37,8 +37,10 @@ npm run dev
 ```bash
 cd backend
 mvn test
-mvn spring-boot:run
+JWT_SECRET="$(openssl rand -base64 48)" SWAGGER_ENABLED=true mvn spring-boot:run
 ```
+
+Pour lancer aussi les tests sur PostgreSQL (schéma Flyway réel), définissez `SPEEDSHIFT_SCHEMA_TEST_URL=jdbc:postgresql://…` et `SPEEDSHIFT_SCHEMA_TEST_PASSWORD` avant `mvn test`.
 
 Le backend attend PostgreSQL sur `localhost:5432` par défaut. Le profil `test` utilise H2 pour les tests automatisés.
 
@@ -120,3 +122,37 @@ Le catalogue Location propose une recherche par mots-clés et une vue au choix p
 La migration Flyway `V17` crée des tables distinctes des annonces de vente. La suspension d'un compte agence masque sa vitrine et ses véhicules ; la suppression du compte supprime aussi son magasin et ses locations. Les images utilisent le service d'upload existant.
 
 Dans **Administration → Agences**, l’administrateur consulte les comptes, vitrines et véhicules, suspend ou réactive un compte et peut le supprimer. Il définit également un plafond individuel de véhicules : la migration `V18` fixe cinq véhicules par défaut pour les comptes existants et futurs. Tous les véhicules comptent, même loués ou en pause. Si un plafond est réduit sous le nombre existant, aucun véhicule n’est supprimé, mais les ajouts restent bloqués tant que le nombre n’est pas inférieur au plafond.
+
+## Sécurité
+
+- **Secret JWT obligatoire** : l'API refuse de démarrer si `JWT_SECRET` est absent, fait moins de 32 octets ou reprend l'ancienne valeur par défaut. Sur Render, le Blueprint le génère automatiquement.
+- **Swagger désactivé par défaut** : `/swagger-ui.html` et `/v3/api-docs` répondent 404 sauf si `SWAGGER_ENABLED=true`.
+- **Limites de tentatives** (par adresse IP, réponse `429` avec l'en-tête `Retry-After`) :
+
+  | Route (POST) | Limite |
+  |---|---|
+  | `/api/auth/login` | 10 / 15 min (et 8 / 15 min par compte) |
+  | `/api/auth/register`, `/api/auth/resend-code`, `/api/auth/forgot-password` | 5 / heure |
+  | `/api/auth/verify-email`, `/api/auth/reset-password` | 10 / 15 min |
+  | `/api/uploads` | 60 / heure |
+
+  Les compteurs sont en mémoire : ils conviennent à une seule instance de l'API et repartent de zéro à chaque redémarrage. Avec plusieurs instances, il faudra un stockage partagé (Redis). `RATE_LIMIT_ENABLED=false` les désactive (utilisé par les tests).
+
+## Catalogue paginé
+
+`GET /api/listings` renvoie une page : `{ content, page, size, totalElements, totalPages, recentCount }`. Les filtres, le tri (vendeurs Premium/Pro et boosts d'abord) et la pagination sont faits par PostgreSQL.
+
+Paramètres : `category`, `city`, `query`, `sort` (`featured`, `newest`, `price_asc`, `price_desc`, `popular`), `priceMin`, `priceMax`, `yearMin`, `yearMax`, `mileageMax`, `fuel`, `transmission`, `availability`, `ids` (100 au plus, pour les favoris), `page` (à partir de 0) et `size` (24 par défaut, 60 au plus). La migration `V26` ajoute les index correspondants. Le Market charge 24 annonces puis propose « Voir plus ».
+
+## Pages légales et cookies
+
+Les pages `/cgu`, `/confidentialite` et `/mentions-legales` sont liées depuis le pied de page, et l'inscription demande d'accepter les CGU. **Avant la mise en ligne, complétez `frontend/src/lib/legal.ts`** (raison sociale, adresse, RC, ICE, numéro CNDP) : les champs vides s'affichent « [à compléter] ». Ces textes sont un modèle de départ à faire relire par un juriste.
+
+Google Analytics n'est chargé qu'après acceptation dans le bandeau cookies ; le choix peut être modifié via « Gérer les cookies ». Les statistiques de visite internes (identifiant aléatoire `speedshift-visitor`) restent actives et sont décrites dans la politique de confidentialité.
+
+## Structure du frontend
+
+- `src/App.tsx` : routes et coque de l'application
+- `src/pages/` : une page par fichier (`admin/` pour l'administration, chargée à la demande)
+- `src/components/` : mise en page (`layout/`), cartes d'annonce (`listing/`), graphiques, bandeau cookies…
+- `src/lib/` : utilitaires (annonces, boost, contact, consentement, informations légales), `src/hooks/`, `src/services/api.ts`, `src/store/`

@@ -1,0 +1,180 @@
+package com.speedshift.api.repository;
+
+import com.speedshift.api.entity.Listing;
+import com.speedshift.api.entity.User;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.CriteriaQuery;
+import jakarta.persistence.criteria.Expression;
+import jakarta.persistence.criteria.Order;
+import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.Root;
+import jakarta.persistence.criteria.Subquery;
+import org.springframework.stereotype.Repository;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * Recherche paginée des annonces publiques, entièrement exécutée par la base :
+ * filtres, tri « vendeurs premium et boosts d'abord » puis tri choisi, et pagination.
+ */
+@Repository
+public class ListingSearchRepository {
+
+    public static final List<String> PUBLIC_STATUSES = List.of("published", "reserved", "sold");
+
+    public record Criteria(
+        String category,
+        String city,
+        String query,
+        String sort,
+        BigDecimal priceMin,
+        BigDecimal priceMax,
+        Integer yearMin,
+        Integer yearMax,
+        Integer mileageMax,
+        String fuel,
+        String transmission,
+        String availability,
+        Collection<Long> ids,
+        boolean highlightedOnly
+    ) {
+        public static Criteria of(String category, String city, String query, String sort) {
+            return new Criteria(category, city, query, sort, null, null, null, null, null, null, null, null, null, false);
+        }
+    }
+
+    private final EntityManager entityManager;
+
+    public ListingSearchRepository(EntityManager entityManager) {
+        this.entityManager = entityManager;
+    }
+
+    public List<Listing> search(Criteria criteria, Instant now, int offset, int limit) {
+        CriteriaBuilder cb = entityManager.getCriteriaBuilder();
+        CriteriaQuery<Listing> query = cb.createQuery(Listing.class);
+        Root<Listing> listing = query.from(Listing.class);
+        query.select(listing).where(predicates(cb, query, listing, criteria, now));
+        query.orderBy(order(cb, query, listing, criteria.sort(), now));
+        return entityManager.createQuery(query)
+            .setFirstResult(offset)
+            .setMaxResults(limit)
+            .getResultList();
+    }
+
+    public long count(Criteria criteria, Instant now) {
+        return count(criteria, now, null);
+    }
+
+    /** Nombre de résultats publiés depuis {@code createdAfter} (ou tous si null). */
+    public long count(Criteria criteria, Instant now, LocalDateTime createdAfter) {
+        CriteriaBuilder cb = entityManager.getCriteriaBuilder();
+        CriteriaQuery<Long> query = cb.createQuery(Long.class);
+        Root<Listing> listing = query.from(Listing.class);
+        List<Predicate> where = new ArrayList<>(List.of(predicates(cb, query, listing, criteria, now)));
+        if (createdAfter != null) {
+            where.add(cb.greaterThan(listing.<LocalDateTime>get("createdAt"), createdAfter));
+        }
+        query.select(cb.count(listing)).where(where.toArray(Predicate[]::new));
+        return entityManager.createQuery(query).getSingleResult();
+    }
+
+    private Predicate[] predicates(CriteriaBuilder cb, CriteriaQuery<?> query, Root<Listing> listing, Criteria c, Instant now) {
+        List<Predicate> where = new ArrayList<>();
+        where.add(cb.lower(listing.<String>get("status")).in(PUBLIC_STATUSES));
+        if (hasText(c.category())) {
+            where.add(cb.equal(cb.lower(listing.<String>get("category")), lower(c.category())));
+        }
+        if (hasText(c.city())) {
+            where.add(cb.equal(cb.lower(listing.<String>get("city")), lower(c.city())));
+        }
+        if (hasText(c.query())) {
+            String pattern = "%" + escapeLike(lower(c.query())) + "%";
+            where.add(cb.or(
+                cb.like(cb.lower(listing.<String>get("title")), pattern, '\\'),
+                cb.like(cb.lower(listing.<String>get("brand")), pattern, '\\'),
+                cb.like(cb.lower(listing.<String>get("model")), pattern, '\\'),
+                cb.like(cb.lower(listing.<String>get("description")), pattern, '\\')
+            ));
+        }
+        if (c.priceMin() != null) where.add(cb.greaterThanOrEqualTo(listing.<BigDecimal>get("price"), c.priceMin()));
+        if (c.priceMax() != null) where.add(cb.lessThanOrEqualTo(listing.<BigDecimal>get("price"), c.priceMax()));
+        if (c.yearMin() != null) where.add(cb.greaterThanOrEqualTo(listing.<Integer>get("year"), c.yearMin()));
+        if (c.yearMax() != null) where.add(cb.lessThanOrEqualTo(listing.<Integer>get("year"), c.yearMax()));
+        if (c.mileageMax() != null) where.add(cb.lessThanOrEqualTo(listing.<Integer>get("mileage"), c.mileageMax()));
+        // Comparaison sur les 4 premières lettres : « Diesel » / « diesel » / « Essence » / « Automatique »…
+        if (hasText(c.fuel())) {
+            where.add(cb.like(cb.lower(listing.<String>get("fuel")), escapeLike(prefix(c.fuel())) + "%", '\\'));
+        }
+        if (hasText(c.transmission())) {
+            where.add(cb.like(cb.lower(listing.<String>get("transmission")), escapeLike(prefix(c.transmission())) + "%", '\\'));
+        }
+        if (hasText(c.availability())) where.add(cb.equal(listing.<String>get("availability"), c.availability().trim()));
+        if (c.ids() != null) {
+            where.add(c.ids().isEmpty() ? cb.disjunction() : listing.<Long>get("id").in(c.ids()));
+        }
+        if (c.highlightedOnly()) {
+            where.add(cb.or(cb.isTrue(listing.<Boolean>get("featured")), highlighted(cb, query, listing, now)));
+        }
+        return where.toArray(Predicate[]::new);
+    }
+
+    /** Vrai si l'annonce est boostée ou si son vendeur a un abonnement Premium/Pro actif. */
+    private Predicate highlighted(CriteriaBuilder cb, CriteriaQuery<?> query, Root<Listing> listing, Instant now) {
+        Subquery<Long> premiumSeller = query.subquery(Long.class);
+        Root<User> user = premiumSeller.from(User.class);
+        premiumSeller.select(user.<Long>get("id")).where(
+            cb.equal(user.<Long>get("id"), listing.<Long>get("sellerId")),
+            cb.or(cb.greaterThan(user.<Instant>get("premiumUntil"), now), cb.greaterThan(user.<Instant>get("proUntil"), now))
+        );
+        return cb.or(cb.greaterThan(listing.<Instant>get("boostedUntil"), now), cb.exists(premiumSeller));
+    }
+
+    private List<Order> order(CriteriaBuilder cb, CriteriaQuery<?> query, Root<Listing> listing, String sort, Instant now) {
+        List<Order> orders = new ArrayList<>();
+        orders.add(cb.asc(rank(cb, highlighted(cb, query, listing, now))));
+        switch (sort == null ? "featured" : sort) {
+            case "price_asc" -> orders.add(cb.asc(listing.<BigDecimal>get("price")));
+            case "price_desc" -> orders.add(cb.desc(listing.<BigDecimal>get("price")));
+            case "newest" -> orders.add(cb.desc(listing.<LocalDateTime>get("createdAt")));
+            case "popular" -> orders.add(cb.desc(cb.coalesce(listing.<Integer>get("views"), 0)));
+            default -> {
+                // « À la une » : annonces de moins de 24 h, puis annonces mises en avant, puis les plus récentes.
+                LocalDateTime dayAgo = LocalDateTime.ofInstant(now, java.time.ZoneId.systemDefault()).minusHours(24);
+                orders.add(cb.asc(rank(cb, cb.greaterThan(listing.<LocalDateTime>get("createdAt"), dayAgo))));
+                orders.add(cb.asc(rank(cb, cb.isTrue(listing.<Boolean>get("featured")))));
+                orders.add(cb.desc(listing.<LocalDateTime>get("createdAt")));
+            }
+        }
+        // Départage stable : une pagination sans ordre total peut répéter ou sauter des annonces.
+        orders.add(cb.desc(listing.<Long>get("id")));
+        return orders;
+    }
+
+    private Expression<Integer> rank(CriteriaBuilder cb, Predicate first) {
+        return cb.<Integer>selectCase().when(first, 0).otherwise(1);
+    }
+
+    private static boolean hasText(String value) {
+        return value != null && !value.isBlank();
+    }
+
+    private static String lower(String value) {
+        return value.trim().toLowerCase(Locale.ROOT);
+    }
+
+    private static String prefix(String value) {
+        String lowered = lower(value);
+        return lowered.length() > 4 ? lowered.substring(0, 4) : lowered;
+    }
+
+    private static String escapeLike(String value) {
+        return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+    }
+}

@@ -3,7 +3,10 @@ package com.speedshift.api.controller;
 import com.speedshift.api.dto.ListingDtos.CreateListingRequest;
 import com.speedshift.api.dto.ListingDtos.HomeResponse;
 import com.speedshift.api.dto.ListingDtos.ListingDetailResponse;
+import com.speedshift.api.dto.ListingDtos.ListingPage;
 import com.speedshift.api.dto.ListingDtos.ListingResponse;
+import com.speedshift.api.repository.ListingSearchRepository;
+import java.math.BigDecimal;
 import com.speedshift.api.dto.ListingDtos.ListingStatusRequest;
 import com.speedshift.api.service.ListingService;
 import com.speedshift.api.service.ListingEventService;
@@ -49,14 +52,34 @@ public class ListingController {
         return ResponseEntity.ok(listingService.getHomePage());
     }
 
+    /**
+     * Catalogue paginé. Tous les filtres sont appliqués par la base ;
+     * {@code ids} (au plus 100) sert à charger des favoris.
+     */
     @GetMapping("/listings")
-    public ResponseEntity<List<ListingResponse>> getListings(
+    public ResponseEntity<ListingPage> getListings(
         @RequestParam(required = false) String category,
         @RequestParam(required = false) String city,
         @RequestParam(required = false) String query,
-        @RequestParam(defaultValue = "featured") String sort
+        @RequestParam(defaultValue = "featured") String sort,
+        @RequestParam(required = false) BigDecimal priceMin,
+        @RequestParam(required = false) BigDecimal priceMax,
+        @RequestParam(required = false) Integer yearMin,
+        @RequestParam(required = false) Integer yearMax,
+        @RequestParam(required = false) Integer mileageMax,
+        @RequestParam(required = false) String fuel,
+        @RequestParam(required = false) String transmission,
+        @RequestParam(required = false) String availability,
+        @RequestParam(required = false) List<Long> ids,
+        @RequestParam(defaultValue = "0") int page,
+        @RequestParam(defaultValue = "" + ListingService.DEFAULT_PAGE_SIZE) int size
     ) {
-        return ResponseEntity.ok(listingService.getListings(category, city, query, sort));
+        if (ids != null && ids.size() > 100) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "100 identifiants au maximum.");
+        }
+        var criteria = new ListingSearchRepository.Criteria(category, city, query, sort, priceMin, priceMax,
+            yearMin, yearMax, mileageMax, fuel, transmission, availability, ids, false);
+        return ResponseEntity.ok(listingService.searchListings(criteria, page, size));
     }
 
     @GetMapping("/listings/mine")

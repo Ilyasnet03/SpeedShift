@@ -28,3 +28,7 @@ export function trackEvent(name: string, params: Record<string, unknown> = {}) {
   const w = window as GtagWindow;
   if (ready && w.gtag) w.gtag('event', name, params);
 }
+
+export function isAnalyticsLoaded() {
+  return ready;
+}

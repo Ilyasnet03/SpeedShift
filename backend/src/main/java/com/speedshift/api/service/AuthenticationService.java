@@ -10,6 +10,7 @@ import com.speedshift.api.dto.AuthDtos.ResetPasswordRequest;
 import com.speedshift.api.dto.AuthDtos.VerifyEmailRequest;
 import com.speedshift.api.entity.User;
 import com.speedshift.api.repository.UserRepository;
+import com.speedshift.api.security.RateLimiter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -30,6 +31,8 @@ public class AuthenticationService {
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final int MAX_ATTEMPTS = 5;
     private static final int RESEND_DELAY_SECONDS = 60;
+    private static final int LOGIN_ATTEMPTS_PER_ACCOUNT = 8;
+    private static final java.time.Duration LOGIN_WINDOW = java.time.Duration.ofMinutes(15);
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
@@ -38,6 +41,8 @@ public class AuthenticationService {
     private final EmailService emailService;
     private final NotificationService notificationService;
     private final String adminEmail;
+    private final RateLimiter rateLimiter;
+    private final boolean rateLimitEnabled;
 
     public AuthenticationService(
         UserRepository userRepository,
@@ -46,8 +51,12 @@ public class AuthenticationService {
         JwtService jwtService,
         EmailService emailService,
         NotificationService notificationService,
-        @Value("${ADMIN_EMAIL:}") String adminEmail
+        @Value("${ADMIN_EMAIL:}") String adminEmail,
+        RateLimiter rateLimiter,
+        @Value("${app.rate-limit.enabled:true}") boolean rateLimitEnabled
     ) {
+        this.rateLimiter = rateLimiter;
+        this.rateLimitEnabled = rateLimitEnabled;
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.authenticationManager = authenticationManager;
@@ -188,6 +197,14 @@ public class AuthenticationService {
     }
 
     public AuthResponse login(LoginRequest request) {
+        // Limite par compte, en plus de la limite par IP du RateLimitFilter :
+        // empêche de tester des mots de passe sur un même compte depuis plusieurs adresses.
+        if (rateLimitEnabled && request.email() != null
+            && rateLimiter.tryAcquire("login-account:" + request.email().trim().toLowerCase(java.util.Locale.ROOT),
+                LOGIN_ATTEMPTS_PER_ACCOUNT, LOGIN_WINDOW) > 0) {
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
+                "Trop de tentatives de connexion sur ce compte. Réessayez dans 15 minutes.");
+        }
         authenticationManager.authenticate(
             new UsernamePasswordAuthenticationToken(request.email(), request.password())
         );

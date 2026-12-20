@@ -65,12 +65,10 @@ class ListingServiceTest {
     void publicListingResponsesDoNotExposeViewCounts() {
         Listing listing = Listing.builder().id(11L).sellerId(7L).status("published").views(42).build();
         when(listingRepository.findById(11L)).thenReturn(Optional.of(listing));
-        when(listingRepository.findAll()).thenReturn(List.of(listing));
         when(userRepository.findById(7L)).thenReturn(Optional.empty());
-        when(userRepository.findAllById(List.of(7L))).thenReturn(List.of());
 
+        // Le catalogue paginé est couvert par ListingSearchIntegrationTest.
         assertNull(listingService.getListingById(11L).views());
-        assertNull(listingService.getListings(null, null, null, "popular").get(0).views());
     }
 
     @Test

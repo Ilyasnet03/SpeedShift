@@ -18,6 +18,11 @@ public interface ListingRepository extends JpaRepository<Listing, Long> {
     List<Listing> findByBoostedUntilAfterOrderByBoostedUntilAsc(java.time.Instant now);
     List<Listing> findBySellerIdOrderByCreatedAtDesc(Long sellerId);
 
+    List<Listing> findByStatusIgnoreCaseOrderByCreatedAtDesc(String status);
+
+    @Query("select avg(l.price) from Listing l")
+    Double averagePrice();
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select l from Listing l where l.id = :id")
     Optional<Listing> findLockedById(@Param("id") Long id);

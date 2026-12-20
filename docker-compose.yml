@@ -34,6 +34,8 @@ services:
       SPRING_DATASOURCE_USERNAME: ${SPRING_DATASOURCE_USERNAME:-speedshift}
       SPRING_DATASOURCE_PASSWORD: ${SPRING_DATASOURCE_PASSWORD:-speedshift}
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5173}
+      JWT_SECRET: ${JWT_SECRET:?Définissez JWT_SECRET dans .env (openssl rand -base64 48)}
+      SWAGGER_ENABLED: ${SWAGGER_ENABLED:-true}
       REDIS_HOST: redis
       REDIS_PORT: 6379
       SPRING_MAIL_HOST: ${SPRING_MAIL_HOST:-}

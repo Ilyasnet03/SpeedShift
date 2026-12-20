@@ -4,9 +4,20 @@ import { BrowserRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import App from './App';
 import './index.css';
-import { initAnalytics } from './lib/analytics';
+import { initAnalytics, isAnalyticsLoaded, trackPageView } from './lib/analytics';
+import { getConsent, onConsentChange } from './lib/consent';
 
-initAnalytics();
+// Google Analytics n'est chargé qu'avec le consentement de l'utilisateur (bandeau cookies).
+if (getConsent()?.analytics) initAnalytics();
+onConsentChange((consent) => {
+  if (consent?.analytics) {
+    initAnalytics();
+    trackPageView(window.location.pathname + window.location.search);
+  } else if (consent && !consent.analytics) {
+    // Retrait du consentement : on recharge pour décharger Google Analytics.
+    if (isAnalyticsLoaded()) window.location.reload();
+  }
+});
 
 const queryClient = new QueryClient({
   defaultOptions: {

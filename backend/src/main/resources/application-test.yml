@@ -17,3 +17,8 @@ spring:
   h2:
     console:
       enabled: true
+jwt:
+  secret: test-only-secret-key-for-automated-tests-0123456789
+app:
+  rate-limit:
+    enabled: false

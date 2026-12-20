@@ -205,13 +205,52 @@ export async function getHome() {
   return request<any>('/home');
 }
 
-export async function getListings(category?: string, city?: string, query?: string, sort = 'featured') {
+export type ListingFilters = {
+  category?: string;
+  city?: string;
+  query?: string;
+  sort?: string;
+  priceMin?: string;
+  priceMax?: string;
+  yearMin?: string;
+  yearMax?: string;
+  mileageMax?: string;
+  fuel?: string;
+  transmission?: string;
+  availability?: string;
+};
+
+export type ListingPage<T = any> = {
+  content: T[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+  recentCount: number;
+};
+
+export const LISTINGS_PAGE_SIZE = 24;
+
+/** Catalogue paginé : filtres, tri et pagination sont appliqués par l'API. */
+export async function getListings(filters: ListingFilters = {}, page = 0, size = LISTINGS_PAGE_SIZE) {
   const params = new URLSearchParams();
-  if (category) params.set('category', category);
-  if (city) params.set('city', city);
-  if (query) params.set('query', query);
-  if (sort) params.set('sort', sort);
-  return request<any>(`/listings?${params.toString()}`);
+  Object.entries({ sort: 'featured', ...filters }).forEach(([key, value]) => {
+    if (value != null && String(value).trim() !== '') params.set(key, String(value).trim());
+  });
+  params.set('page', String(page));
+  params.set('size', String(size));
+  return request<ListingPage>(`/listings?${params.toString()}`);
+}
+
+/** Charge des annonces publiques précises (favoris), 100 au plus. */
+export async function getListingsByIds(ids: number[]) {
+  if (ids.length === 0) return [] as any[];
+  const params = new URLSearchParams({ ids: ids.slice(0, 100).join(','), sort: 'newest', page: '0', size: '60' });
+  const first = await request<ListingPage>(`/listings?${params.toString()}`);
+  if (first.totalPages <= 1) return first.content;
+  params.set('page', '1');
+  const second = await request<ListingPage>(`/listings?${params.toString()}`);
+  return [...first.content, ...second.content];
 }
 
 export async function getMyListings() {

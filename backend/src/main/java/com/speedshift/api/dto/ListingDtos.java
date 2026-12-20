@@ -65,6 +65,16 @@ public class ListingDtos {
         com.speedshift.api.entity.User.SubscriptionPlan sellerSubscription
     ) {}
 
+    /** Page de résultats du catalogue. {@code recentCount} : annonces de moins de 24 h (tri « À la une »). */
+    public record ListingPage(
+        List<ListingResponse> content,
+        int page,
+        int size,
+        long totalElements,
+        int totalPages,
+        long recentCount
+    ) {}
+
     public record ListingStatusRequest(
         @NotBlank @Pattern(regexp = "PUBLISHED|RESERVED|SOLD") String status
     ) {}

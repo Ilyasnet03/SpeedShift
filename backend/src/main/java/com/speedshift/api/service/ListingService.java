@@ -4,11 +4,13 @@ import com.speedshift.api.dto.ListingDtos.CategorySummary;
 import com.speedshift.api.dto.ListingDtos.CreateListingRequest;
 import com.speedshift.api.dto.ListingDtos.HomeResponse;
 import com.speedshift.api.dto.ListingDtos.ListingDetailResponse;
+import com.speedshift.api.dto.ListingDtos.ListingPage;
 import com.speedshift.api.dto.ListingDtos.ListingResponse;
 import com.speedshift.api.dto.ListingDtos.MarketSummary;
 import com.speedshift.api.entity.Listing;
 import com.speedshift.api.entity.User;
 import com.speedshift.api.repository.ListingRepository;
+import com.speedshift.api.repository.ListingSearchRepository;
 import com.speedshift.api.repository.UserRepository;
 import jakarta.transaction.Transactional;
 import org.springframework.http.HttpStatus;
@@ -20,7 +22,6 @@ import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -33,6 +34,7 @@ public class ListingService {
     private final ListingRepository listingRepository;
     private final UserRepository userRepository;
     private final NotificationService notificationService;
+    private final ListingSearchRepository listingSearch;
 
     @org.springframework.beans.factory.annotation.Autowired
     private com.speedshift.api.repository.DealerStoreRepository dealerStores;
@@ -42,38 +44,38 @@ public class ListingService {
         return dealerStores.findByOwnerId(seller.getId()).map(com.speedshift.api.entity.DealerStore::getId).orElse(null);
     }
 
-    public ListingService(ListingRepository listingRepository, UserRepository userRepository, NotificationService notificationService) {
+    public ListingService(
+        ListingRepository listingRepository,
+        UserRepository userRepository,
+        NotificationService notificationService,
+        ListingSearchRepository listingSearch
+    ) {
+        this.listingSearch = listingSearch;
         this.listingRepository = listingRepository;
         this.userRepository = userRepository;
         this.notificationService = notificationService;
     }
 
-    public List<ListingResponse> getListings(String category, String city, String query, String sort) {
-        List<Listing> listings = listingRepository.findAll().stream()
-            .filter(this::isVisible)
-            .filter(item -> category == null || category.isBlank() || item.getCategory().equalsIgnoreCase(category))
-            .filter(item -> city == null || city.isBlank() || (item.getCity() != null && item.getCity().equalsIgnoreCase(city)))
-            .filter(item -> query == null || query.isBlank() ||
-                containsIgnoreCase(item.getTitle(), query) ||
-                containsIgnoreCase(item.getBrand(), query) ||
-                containsIgnoreCase(item.getModel(), query) ||
-                containsIgnoreCase(item.getDescription(), query))
-            .toList();
+    public static final int DEFAULT_PAGE_SIZE = 24;
+    public static final int MAX_PAGE_SIZE = 60;
+    private static final int MAX_PAGE = 10_000;
 
-        Comparator<Listing> comparator = switch (sort == null ? "featured" : sort) {
-            case "price_asc" -> Comparator.comparing(Listing::getPrice);
-            case "price_desc" -> Comparator.comparing(Listing::getPrice).reversed();
-            case "newest" -> Comparator.comparing(Listing::getCreatedAt).reversed();
-            case "popular" -> Comparator.comparing(Listing::getViews).reversed();
-            default -> Comparator.comparing(Listing::getFeatured, Comparator.nullsLast(Boolean::compareTo)).reversed();
-        };
-
-        Map<Long, User> sellers = sellersFor(listings);
+    /** Annonces publiques filtrées, triées et paginées par la base. */
+    public ListingPage searchListings(ListingSearchRepository.Criteria criteria, int page, int size) {
+        int safeSize = Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
+        int safePage = Math.min(Math.max(page, 0), MAX_PAGE);
         Instant now = Instant.now();
-        return listings.stream()
-            .sorted(premiumFirst(sellers, now).thenComparing(comparator))
+        long total = listingSearch.count(criteria, now);
+        List<Listing> items = total == 0 ? List.of() : listingSearch.search(criteria, now, safePage * safeSize, safeSize);
+        long recent = "featured".equals(criteria.sort()) && total > 0
+            ? listingSearch.count(criteria, now, LocalDateTime.now().minusHours(24))
+            : 0;
+        Map<Long, User> sellers = sellersFor(items);
+        List<ListingResponse> content = items.stream()
             .map(listing -> toResponse(listing, sellers.get(listing.getSellerId()), now))
             .toList();
+        int totalPages = (int) ((total + safeSize - 1) / safeSize);
+        return new ListingPage(content, safePage, safeSize, total, totalPages, recent);
     }
 
     public List<ListingResponse> getMyListings(User seller) {
@@ -192,10 +194,7 @@ public class ListingService {
     }
 
     public List<ListingResponse> getPendingListings() {
-        List<Listing> pending = listingRepository.findAll().stream()
-            .filter(item -> "pending".equalsIgnoreCase(item.getStatus()))
-            .sorted(Comparator.comparing(Listing::getCreatedAt).reversed())
-            .toList();
+        List<Listing> pending = listingRepository.findByStatusIgnoreCaseOrderByCreatedAtDesc("pending");
         Map<Long, User> sellers = sellersFor(pending);
         Instant now = Instant.now();
         return pending.stream().map(listing -> toResponse(listing, sellers.get(listing.getSellerId()), now)).toList();
@@ -255,23 +254,18 @@ public class ListingService {
     }
 
     public HomeResponse getHomePage() {
-        List<Listing> all = listingRepository.findAll();
-        Map<Long, User> sellers = sellersFor(all);
         Instant now = Instant.now();
-        Comparator<Listing> priority = premiumFirst(sellers, now)
-            .thenComparing(Comparator.comparing(Listing::getCreatedAt).reversed());
-        List<ListingResponse> featured = all.stream()
-            .filter(this::isVisible)
-            .filter(item -> Boolean.TRUE.equals(item.getFeatured()) || boostedNow(item) || isPremium(sellers.get(item.getSellerId()), now))
-            .sorted(priority)
-            .limit(4)
+        var highlighted = new ListingSearchRepository.Criteria(null, null, null, "newest",
+            null, null, null, null, null, null, null, null, null, true);
+        List<Listing> featuredItems = listingSearch.search(highlighted, now, 0, 4);
+        List<Listing> latestItems = listingSearch.search(ListingSearchRepository.Criteria.of(null, null, null, "newest"), now, 0, 6);
+        List<Listing> shown = new ArrayList<>(featuredItems);
+        shown.addAll(latestItems);
+        Map<Long, User> sellers = sellersFor(shown);
+        List<ListingResponse> featured = featuredItems.stream()
             .map(listing -> toResponse(listing, sellers.get(listing.getSellerId()), now))
             .toList();
-
-        List<ListingResponse> latest = all.stream()
-            .filter(this::isVisible)
-            .sorted(priority)
-            .limit(6)
+        List<ListingResponse> latest = latestItems.stream()
             .map(listing -> toResponse(listing, sellers.get(listing.getSellerId()), now))
             .toList();
 
@@ -283,14 +277,12 @@ public class ListingService {
             new CategorySummary("Pièces & Accessoires", "/catalog?category=Pièces", 15)
         );
 
+        Double average = listingRepository.averagePrice();
         MarketSummary summary = new MarketSummary(
-            all.size(),
+            (int) listingRepository.count(),
             1842,
             21,
-            all.stream().map(Listing::getPrice).filter(Objects::nonNull)
-                .reduce(BigDecimal.ZERO, BigDecimal::add)
-                .divide(BigDecimal.valueOf(Math.max(all.stream().filter(item -> item.getPrice() != null).count(), 1)), 2, RoundingMode.HALF_UP)
-                .toPlainString() + " DH"
+            BigDecimal.valueOf(average == null ? 0 : average).setScale(2, RoundingMode.HALF_UP).toPlainString() + " DH"
         );
 
         return new HomeResponse(featured, latest, categories, summary);
@@ -436,20 +428,12 @@ public class ListingService {
         return seller != null && seller.boosted(now);
     }
 
-    private Comparator<Listing> premiumFirst(Map<Long, User> sellers, Instant now) {
-        return Comparator.comparing((Listing listing) -> boostedNow(listing) || isPremium(sellers.get(listing.getSellerId()), now)).reversed();
-    }
-
     private String phoneFor(Listing listing) {
         return Boolean.FALSE.equals(listing.getShowPhone()) ? null : listing.getSellerPhone();
     }
 
     private String clean(String value) {
         return value == null || value.isBlank() ? null : value.trim();
-    }
-
-    private boolean containsIgnoreCase(String value, String query) {
-        return value != null && value.toLowerCase().contains(query.toLowerCase());
     }
 
     private List<String> buildFeatures(Listing listing) {
