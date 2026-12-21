@@ -78,7 +78,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
      * Adresse du client. Render passe par Cloudflare, qui renseigne CF-Connecting-IP et
      * True-Client-IP ; à défaut, on prend le premier maillon de X-Forwarded-For.
      */
-    static String clientIp(HttpServletRequest request) {
+    public static String clientIp(HttpServletRequest request) {
         for (String header : new String[] {"CF-Connecting-IP", "True-Client-IP"}) {
             String value = request.getHeader(header);
             if (value != null && !value.isBlank()) return value.trim();

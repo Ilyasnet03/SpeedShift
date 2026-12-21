@@ -2,21 +2,37 @@ package com.speedshift.api.controller;
 
 import com.speedshift.api.dto.RentalDtos.*;
 import com.speedshift.api.entity.User;
+import com.speedshift.api.security.RateLimitFilter;
+import com.speedshift.api.security.RateLimiter;
 import com.speedshift.api.service.RentalService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.util.List;
 
 @RestController
 @RequestMapping("/api")
 public class RentalController {
     private final RentalService rentals;
+    private final RateLimiter rateLimiter;
 
-    public RentalController(RentalService rentals) {
+    public RentalController(RentalService rentals, RateLimiter rateLimiter) {
         this.rentals = rentals;
+        this.rateLimiter = rateLimiter;
+    }
+
+    /** Statistiques des agences : une interaction de chaque type par visiteur et par véhicule toutes les 30 minutes. */
+    @PostMapping("/public/rentals/{id}/events")
+    public ResponseEntity<Void> event(@PathVariable Long id, @Valid @RequestBody RentalEventRequest request, HttpServletRequest http) {
+        String key = "rental-event:" + RateLimitFilter.clientIp(http) + ":" + id + ":" + request.type();
+        if (rateLimiter.tryAcquire(key, 1, Duration.ofMinutes(30)) == 0) {
+            rentals.recordEvent(id, request.type());
+        }
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/public/rentals")
@@ -54,6 +70,17 @@ public class RentalController {
     @GetMapping("/agency/vehicle-quota")
     public VehicleQuota quota(@AuthenticationPrincipal User user) {
         return rentals.quota(user);
+    }
+
+    @GetMapping("/agency/stats")
+    public AgencyStats stats(@AuthenticationPrincipal User user, @RequestParam(defaultValue = "30") int days) {
+        return rentals.stats(user, days);
+    }
+
+    @PostMapping("/agency/plan-request")
+    public ResponseEntity<Void> planRequest(@AuthenticationPrincipal User user, @Valid @RequestBody AgencyPlanRequest request) {
+        rentals.requestPlan(user, request.plan(), request.billing());
+        return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/agency/vehicles")

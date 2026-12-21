@@ -16,8 +16,12 @@ public class RentalDtos {
         @NotBlank @Size(max = 2000) String description
     ) {}
 
+    /**
+     * {@code plan} : offre active (PRO, PREMIUM) ou null ; {@code activeVehicles} : véhicules disponibles,
+     * renseigné dans les listes publiques (null ailleurs).
+     */
     public record AgencyResponse(Long id, String name, String logo, String phone, String email,
-        String city, String address, String description) {}
+        String city, String address, String description, String plan, Long activeVehicles) {}
 
     public record VehicleRequest(
         @NotBlank @Size(max = 180) String title,
@@ -38,5 +42,22 @@ public class RentalDtos {
 
     public record StoreResponse(AgencyResponse agency, List<VehicleResponse> vehicles) {}
 
-    public record VehicleQuota(long count, int limit) {}
+    /** {@code limit} null = illimité (Agence Premium). */
+    public record VehicleQuota(long count, Integer limit, String plan, java.time.Instant planUntil) {}
+
+    public record RentalEventRequest(@NotNull com.speedshift.api.entity.RentalEvent.Type type) {}
+
+    public record AgencyPlanRequest(@NotNull com.speedshift.api.entity.User.AgencyPlan plan,
+        com.speedshift.api.service.SubscriptionPlans.Billing billing) {}
+
+    public record VehicleStats(Long vehicleId, String title, long views, long contacts) {}
+
+    public record DayCount(String date, long count) {}
+
+    /**
+     * Statistiques des {@code days} derniers jours ; « previous » couvre la période d'avant.
+     * {@code detailed} : courbe et détail par véhicule, réservés aux offres Agence Pro et Premium.
+     */
+    public record AgencyStats(int days, long views, long whatsapp, long calls, long emails,
+        long previousViews, long previousContacts, boolean detailed, List<DayCount> dailyViews, List<VehicleStats> vehicles) {}
 }

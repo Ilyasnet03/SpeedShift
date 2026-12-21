@@ -8,7 +8,7 @@ import { useT } from './lib/i18n';
 import { trackPageView } from './lib/analytics';
 import { setPageMeta, titleForPath } from './lib/seo';
 import { MutationIndicator } from './LoadingIndicator';
-import { RentalCatalogPage, RentalDashboardPage, RentalStorePage } from './rentals';
+import { RentalCatalogPage, RentalDashboardPage, RentalPartnerPage, RentalStorePage } from './rentals';
 import { NotificationsPage } from './Notifications';
 import { SubscriptionPage } from './Subscription';
 import { DealerDashboardPage, DealerStorePage } from './growth';
@@ -69,7 +69,8 @@ function App() {
   }, [location.pathname]);
   useEffect(() => startHeartbeat(), []);
   useEffect(() => {
-    if (!user) {
+    // L'offre Boost concerne les vendeurs : pas pour les agences de location ni l'administration.
+    if (!user || user.role === 'AGENCY' || user.role === 'ADMIN') {
       setBoostCandidate(null);
       setBoostStorageError(false);
       return;
@@ -124,6 +125,7 @@ function App() {
           <Route path="/marketplace" element={<Navigate to="/catalog" replace />} />
           <Route path="/catalog" element={<CatalogPage />} />
           <Route path="/location" element={<RentalCatalogPage />} />
+          <Route path="/location/partenaire" element={<RentalPartnerPage />} />
           <Route path="/location/agence/:id" element={<RentalStorePage />} />
           <Route path="/agence" element={<RequireAuth><RentalDashboardPage /></RequireAuth>} />
           <Route path="/favorites" element={<RequireAuth><FavoritesPage /></RequireAuth>} />

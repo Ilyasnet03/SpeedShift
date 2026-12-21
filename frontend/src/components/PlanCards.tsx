@@ -98,25 +98,25 @@ export function PlanGrid({ current, initialBilling = 'MONTHLY' }: { current: Cur
             <p className="text-xs text-stone">{location.audience} · {location.perks.join(' · ')}</p>
           </div>
         </div>
-        <div className="w-full sm:w-auto"><PlanAction plan={location} billing="MONTHLY" current={current} className="plan-card__cta press" /></div>
+        <div className="w-full sm:w-auto"><Link to="/location/partenaire" className="plan-card__cta press">Voir les offres agences</Link></div>
       </article>
     </div>
   );
 }
 
 /** Jauge « annonces utilisées / quota ». */
-export function QuotaMeter({ used, limit }: { used: number; limit: number | null | undefined }) {
+export function QuotaMeter({ used, limit, label = 'Annonces actives' }: { used: number; limit: number | null | undefined; label?: string }) {
   const unlimited = limit === null;
   const ratio = unlimited || !limit ? 0 : Math.min(1, used / limit);
   const full = !unlimited && limit !== undefined && used >= limit;
   return (
     <div className="space-y-1.5">
       <div className="flex items-baseline justify-between text-xs">
-        <span className="text-stone">Annonces actives</span>
+        <span className="text-stone">{label}</span>
         <span className={`tabular font-semibold ${full ? 'text-ember' : 'text-white'}`}>{used}{unlimited ? ' · illimité' : limit !== undefined ? ` / ${limit}` : ''}</span>
       </div>
       {!unlimited && limit !== undefined && (
-        <div className="quota-meter" role="meter" aria-valuemin={0} aria-valuemax={limit} aria-valuenow={used} aria-label="Annonces actives utilisées">
+        <div className="quota-meter" role="meter" aria-valuemin={0} aria-valuemax={limit} aria-valuenow={used} aria-label={label}>
           <motion.span className={full ? 'is-full' : ''} initial={{ width: 0 }} animate={{ width: `${ratio * 100}%` }} transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }} />
         </div>
       )}

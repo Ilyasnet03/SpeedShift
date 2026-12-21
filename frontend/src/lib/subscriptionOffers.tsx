@@ -49,7 +49,7 @@ export const PLANS: Plan[] = [
   },
   {
     id: 'location', name: 'Location', audience: 'Agences de location', monthly: null, listingLimit: null, Icon: Building2,
-    perks: ['Page agence et catalogue de location', 'Réservations et calendrier', 'Nombre de véhicules selon vos besoins']
+    perks: ['Vitrine agence et catalogue de location', '5 véhicules gratuits', 'Agence Pro dès 299 DH/mois']
   }
 ];
 

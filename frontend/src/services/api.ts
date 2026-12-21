@@ -107,7 +107,13 @@ export type RentalAgency = {
   city: string;
   address: string;
   description: string;
+  /** Offre active de l'agence (null = Essentiel gratuit). */
+  plan?: AgencyPlanTier | null;
+  /** Véhicules disponibles (listes publiques uniquement). */
+  activeVehicles?: number | null;
 };
+
+export type AgencyPlanTier = 'PRO' | 'PREMIUM';
 
 export type RentalVehicle = {
   id: number;
@@ -124,7 +130,7 @@ export type RentalVehicle = {
   agency: RentalAgency;
 };
 
-export type RentalAgencyInput = Omit<RentalAgency, 'id'>;
+export type RentalAgencyInput = Omit<RentalAgency, 'id' | 'plan' | 'activeVehicles'>;
 export type RentalVehicleInput = Omit<RentalVehicle, 'id' | 'agency'>;
 
 export function getRentalVehicles(filters: URLSearchParams) {
@@ -151,8 +157,33 @@ export function getMyRentalVehicles() {
   return request<RentalVehicle[]>('/agency/vehicles');
 }
 
+export type RentalQuota = { count: number; limit: number | null; plan: AgencyPlanTier | null; planUntil: string | null };
 export function getMyRentalQuota() {
-  return request<{ count: number; limit: number }>('/agency/vehicle-quota');
+  return request<RentalQuota>('/agency/vehicle-quota');
+}
+
+export type RentalEventType = 'VIEW' | 'WHATSAPP' | 'CALL' | 'EMAIL';
+/** Statistiques de l'agence : envoi silencieux, une erreur ne doit jamais gêner le visiteur. */
+export function trackRentalEvent(vehicleId: number, type: RentalEventType) {
+  return request<void>(`/public/rentals/${vehicleId}/events`, { method: 'POST', body: JSON.stringify({ type }) }).catch(() => undefined);
+}
+
+export type AgencyStats = {
+  days: number; views: number; whatsapp: number; calls: number; emails: number;
+  previousViews: number; previousContacts: number; detailed: boolean;
+  dailyViews: { date: string; count: number }[];
+  vehicles: { vehicleId: number; title: string; views: number; contacts: number }[];
+};
+export function getAgencyStats(days: number) {
+  return request<AgencyStats>(`/agency/stats?days=${days}`);
+}
+
+export function requestAgencyPlan(plan: AgencyPlanTier, billing: Billing) {
+  return request<void>('/agency/plan-request', { method: 'POST', body: JSON.stringify({ plan, billing }) });
+}
+
+export function setAdminAgencyPlan(userId: number, plan: AgencyPlanTier | null, days: number) {
+  return request<void>(`/admin/agencies/${userId}/plan`, { method: 'PATCH', body: JSON.stringify({ plan, days }) });
 }
 
 export type AdminAgency = {
@@ -167,6 +198,8 @@ export type AdminAgency = {
   vehicleLimit: number;
   store: RentalAgency | null;
   vehicles: { id: number; title: string; status: RentalVehicle['status']; dailyPrice: number }[];
+  agencyPlan: AgencyPlanTier | null;
+  agencyPlanUntil: string | null;
 };
 
 export function getAdminAgencies() {

@@ -10,6 +10,7 @@ const ROUTE_TITLES: Record<string, string> = {
   '/catalog': 'Annonces motos, voitures, jet-skis et quads au Maroc',
   '/accueil': 'Accueil',
   '/location': 'Location de véhicules au Maroc',
+  '/location/partenaire': 'Agences de location : publiez votre parc',
   '/sell': 'Publier une annonce',
   '/login': 'Connexion',
   '/compare': 'Comparer des annonces',

@@ -151,8 +151,12 @@ public final class AdminDtos {
     public record AgencySummary(
         Long userId, String firstName, String lastName, String accountEmail, String accountPhone,
         boolean enabled, boolean emailVerified, LocalDateTime createdAt, int vehicleLimit,
-        RentalDtos.AgencyResponse store, List<AgencyVehicleSummary> vehicles
+        RentalDtos.AgencyResponse store, List<AgencyVehicleSummary> vehicles,
+        String agencyPlan, java.time.Instant agencyPlanUntil
     ) {}
+
+    /** {@code plan} null ou {@code days} 0 : retire l'offre. */
+    public record AgencyPlanUpdate(com.speedshift.api.entity.User.AgencyPlan plan, @NotNull @Min(0) @jakarta.validation.constraints.Max(3660) Integer days) {}
 
     public record RoleUpdate(
         @NotBlank @Pattern(regexp = "CLIENT|ADMIN") String role

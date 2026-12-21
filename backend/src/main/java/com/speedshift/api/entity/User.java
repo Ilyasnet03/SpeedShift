@@ -115,6 +115,18 @@ public class User implements UserDetails {
     @Column(nullable = false)
     private int rentalVehicleLimit = 5;
 
+    /** Offre des agences de location, active tant que {@link #agencyPlanUntil} est dans le futur. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "agency_plan", length = 20)
+    private AgencyPlan agencyPlan;
+
+    @Column(name = "agency_plan_until")
+    private Instant agencyPlanUntil;
+
+    public AgencyPlan activeAgencyPlan(Instant now) {
+        return agencyPlan != null && agencyPlanUntil != null && agencyPlanUntil.isAfter(now) ? agencyPlan : null;
+    }
+
     @Column(nullable = false)
     private LocalDateTime createdAt;
 
@@ -125,6 +137,11 @@ public class User implements UserDetails {
         CLIENT,
         AGENCY,
         ADMIN
+    }
+
+    public enum AgencyPlan {
+        PRO,
+        PREMIUM
     }
 
     public enum SubscriptionPlan {

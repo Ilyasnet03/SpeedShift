@@ -2081,3 +2081,398 @@ html[data-theme='light'] .profile-field label { color: #3f3f46; }
 html[data-theme='light'] .profile-field input { border-color: rgba(24, 24, 27, 0.14); background: #fff; color: #18181b; }
 html[data-theme='light'] .profile-info__saved { color: #059669; }
 html[data-theme='light'] .profile-info__skeleton { background: rgba(24, 24, 27, 0.06); }
+
+/* ───────────────────────── Location : vitrine publique, agences, espace agence ───────────────────────── */
+.agency-badge { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 7px; border-radius: 999px; font-size: 10.5px; font-weight: 700; letter-spacing: 0.01em; white-space: nowrap; }
+.agency-badge--md { height: 24px; padding: 0 9px; font-size: 12px; }
+.agency-badge--pro { background: rgb(var(--accent-rgb) / 0.14); color: #ff8a7f; box-shadow: inset 0 0 0 1px rgb(var(--accent-rgb) / 0.3); }
+.agency-badge--premium { background: linear-gradient(120deg, rgba(251, 191, 36, 0.22), rgba(245, 158, 11, 0.1)); color: #fcd34d; box-shadow: inset 0 0 0 1px rgba(251, 191, 36, 0.38); }
+
+.account-type { margin: 0; padding: 0; border: 0; }
+.account-type__legend { margin-bottom: 8px; font-size: 13px; font-weight: 500; color: #c4c4c9; }
+.account-type__grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.account-type__card { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 12px; border: 1px solid rgba(255, 255, 255, 0.09); border-radius: 14px; background: #0d0f10; text-align: left; color: #9d9ea4; transition: border-color 180ms ease, background-color 180ms ease, box-shadow 220ms ease, color 180ms ease; }
+.account-type__card strong { font-size: 14px; color: #f4f4f5; }
+.account-type__card span { font-size: 11.5px; line-height: 1.35; }
+.account-type__card.is-active { border-color: rgb(var(--accent-rgb) / 0.7); background: rgb(var(--accent-rgb) / 0.08); color: var(--accent); box-shadow: 0 0 0 3px rgb(var(--accent-rgb) / 0.12); }
+.account-type__card.is-active span { color: #c4c4c9; }
+.account-type__note { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: rgba(251, 191, 36, 0.08); font-size: 12.5px; color: #e7d9b0; animation: rent-fade-up 320ms var(--ease-out); }
+.account-type__note svg { color: #fbbf24; }
+
+@keyframes rent-fade-up { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes rent-glow { 0%, 100% { transform: translate3d(0, 0, 0) scale(1); opacity: 0.85; } 50% { transform: translate3d(4%, -6%, 0) scale(1.08); opacity: 1; } }
+@keyframes rent-shimmer { from { background-position: -200% 0; } to { background-position: 200% 0; } }
+
+.rent-page { position: relative; }
+.rent-eyebrow { display: inline-flex; align-items: center; font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+
+.rent-hero { position: relative; isolation: isolate; overflow: hidden; padding: 28px 18px 20px; border: 1px solid rgba(255, 255, 255, 0.07); border-radius: 26px; background: linear-gradient(160deg, #15171a 0%, #0f1012 60%); }
+@media (min-width: 640px) { .rent-hero { padding: 44px 40px 30px; } }
+.rent-hero__glow { position: absolute; inset: -30% -10% auto auto; z-index: -1; width: 70%; height: 140%; background: radial-gradient(closest-side, rgb(var(--accent-rgb) / 0.3), transparent 70%), radial-gradient(closest-side at 20% 80%, rgba(251, 191, 36, 0.12), transparent 70%); filter: blur(20px); animation: rent-glow 12s ease-in-out infinite; pointer-events: none; }
+.rent-hero__title { margin-top: 10px; font-family: 'Inter', sans-serif; font-size: clamp(1.75rem, 5.4vw, 3rem); font-weight: 800; line-height: 1.06; letter-spacing: -0.03em; text-transform: none; color: #fafafa; }
+.rent-hero__lead { max-width: 36rem; margin-top: 12px; font-size: 15px; line-height: 1.55; color: #a1a1aa; }
+.rent-hero--partner { padding-bottom: 36px; }
+.rent-hero__stats { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 18px; font-size: 13px; color: #a1a1aa; }
+.rent-hero__stats span { display: inline-flex; align-items: center; gap: 6px; }
+.rent-hero__stats strong { color: #fafafa; }
+.rent-hero__stats svg { color: var(--accent); }
+
+.rent-search { position: relative; display: grid; gap: 8px; margin-top: 22px; padding: 8px; border: 1px solid rgba(255, 255, 255, 0.09); border-radius: 18px; background: rgba(12, 13, 15, 0.8); backdrop-filter: blur(10px); box-shadow: 0 20px 50px -30px rgba(0, 0, 0, 0.9); }
+@media (min-width: 760px) { .rent-search { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) auto; align-items: center; } }
+.rent-search__field { display: flex; align-items: center; gap: 10px; min-width: 0; height: 48px; padding: 0 14px; border-radius: 12px; background: rgba(255, 255, 255, 0.04); color: #8b8c92; transition: background-color 160ms ease, box-shadow 160ms ease; }
+.rent-search__field:focus-within { background: rgba(255, 255, 255, 0.07); box-shadow: inset 0 0 0 1px rgb(var(--accent-rgb) / 0.6); color: var(--accent); }
+.rent-search__field input { flex: 1; min-width: 0; height: 100%; border: 0; background: transparent; font-size: 15px; color: #f4f4f5; outline: none; }
+.rent-search__field input::placeholder { color: #75767c; }
+.rent-search__field button { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 999px; color: #9d9ea4; }
+.rent-search__field button:hover { background: rgba(255, 255, 255, 0.08); color: #fff; }
+.rent-search__submit { height: 48px; padding: 0 22px; border-radius: 12px; font-size: 14px; font-weight: 700; color: #fff; }
+
+.rent-cities { display: flex; gap: 6px; margin-top: 12px; overflow-x: auto; scrollbar-width: none; }
+.rent-cities::-webkit-scrollbar { display: none; }
+.rent-cities button { flex-shrink: 0; height: 30px; padding: 0 12px; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 999px; font-size: 12.5px; color: #a1a1aa; transition: all 160ms ease; }
+.rent-cities button:hover { border-color: rgba(255, 255, 255, 0.18); color: #fafafa; }
+.rent-cities button[aria-pressed='true'] { border-color: rgb(var(--accent-rgb) / 0.6); background: rgb(var(--accent-rgb) / 0.14); color: #fff; }
+
+.rent-section-title { display: flex; align-items: center; gap: 8px; font-family: 'Inter', sans-serif; font-size: 1.25rem; font-weight: 700; letter-spacing: -0.015em; text-transform: none; color: #fafafa; }
+.rent-dash-title { font-family: 'Inter', sans-serif; font-size: clamp(1.4rem, 3.6vw, 1.9rem); font-weight: 800; letter-spacing: -0.025em; line-height: 1.15; text-transform: none; color: #fafafa; }
+.rent-block-title { font-family: 'Inter', sans-serif; font-size: 15px; font-weight: 650; letter-spacing: -0.005em; text-transform: none; color: #f4f4f5; }
+
+.rent-featured { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(240px, 1fr); gap: 10px; overflow-x: auto; padding-bottom: 4px; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.rent-featured::-webkit-scrollbar { display: none; }
+.rent-featured > * { scroll-snap-align: start; }
+.rent-featured__card { position: relative; display: flex; align-items: center; gap: 12px; height: 100%; padding: 14px; overflow: hidden; border: 1px solid rgba(251, 191, 36, 0.22); border-radius: 18px; background: radial-gradient(120% 120% at 0% 0%, rgba(251, 191, 36, 0.1), transparent 60%), var(--surface-1); color: #fafafa; transition: translate 240ms var(--ease-out), border-color 200ms ease, box-shadow 240ms ease; }
+.rent-featured__card:hover { translate: 0 -2px; border-color: rgba(251, 191, 36, 0.45); box-shadow: 0 18px 40px -26px rgba(251, 191, 36, 0.5); }
+.rent-featured__arrow { margin-left: auto; flex-shrink: 0; color: #fbbf24; transition: translate 200ms var(--ease-out); }
+.rent-featured__card:hover .rent-featured__arrow { translate: 3px 0; }
+
+.rent-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.rent-chips { display: flex; gap: 4px; max-width: 100%; padding: 3px; overflow-x: auto; border-radius: 12px; background: rgba(255, 255, 255, 0.04); scrollbar-width: none; }
+.rent-chips::-webkit-scrollbar { display: none; }
+.rent-chips--wrap { flex-wrap: wrap; overflow: visible; background: transparent; padding: 0; gap: 6px; }
+.rent-chips button { position: relative; flex-shrink: 0; height: 32px; padding: 0 13px; border-radius: 9px; font-size: 13px; font-weight: 500; color: #9d9ea4; transition: color 160ms ease; }
+.rent-chips button:hover:not(:disabled) { color: #f4f4f5; }
+.rent-chips button[aria-pressed='true'] { color: #fff; }
+.rent-chips button:disabled { opacity: 0.45; cursor: not-allowed; }
+.rent-chips__pill { position: absolute; inset: 0; border-radius: 9px; background: var(--accent); box-shadow: 0 6px 16px -8px rgb(var(--accent-rgb) / 0.9); }
+.rent-chips--wrap button { border: 1px solid rgba(255, 255, 255, 0.1); background: #111214; transition: all 160ms ease; }
+.rent-chips--wrap button[aria-pressed='true'] { border-color: var(--accent); background: rgb(var(--accent-rgb) / 0.16); color: #fff; }
+
+.rent-seg { display: inline-flex; padding: 3px; border-radius: 11px; background: rgba(255, 255, 255, 0.04); }
+.rent-seg--full { display: grid; grid-auto-columns: 1fr; grid-auto-flow: column; width: 100%; }
+.rent-seg button { height: 32px; padding: 0 12px; border-radius: 8px; font-size: 13px; font-weight: 500; color: #9d9ea4; transition: background-color 160ms ease, color 160ms ease, box-shadow 160ms ease; }
+.rent-seg button:hover { color: #f4f4f5; }
+.rent-seg button[aria-pressed='true'] { background: #26272a; color: #f4f4f5; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3); }
+.rent-select { height: 38px; padding: 0 30px 0 12px; border: 1px solid rgba(255, 255, 255, 0.09); border-radius: 11px; background: #111214 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%239d9ea4' stroke-width='2' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center; font-size: 13px; color: #e4e4e7; appearance: none; }
+.rent-filter-btn { display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 13px; border: 1px solid rgba(255, 255, 255, 0.09); border-radius: 11px; font-size: 13px; font-weight: 500; color: #d4d4d8; transition: all 160ms ease; }
+.rent-filter-btn:hover, .rent-filter-btn.is-active { border-color: rgb(var(--accent-rgb) / 0.55); background: rgb(var(--accent-rgb) / 0.08); color: #fff; }
+.rent-filter-btn__count { display: grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--accent); font-size: 11px; font-weight: 700; color: #fff; }
+.rent-filters { display: grid; gap: 14px; padding: 16px; border: 1px solid rgba(255, 255, 255, 0.07); border-radius: 16px; background: var(--surface-1); }
+@media (min-width: 640px) { .rent-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+.rent-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); }
+.rent-card { position: relative; display: flex; flex-direction: column; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.07); border-radius: 20px; background: var(--surface-1); transition: translate 260ms var(--ease-out), border-color 200ms ease, box-shadow 260ms ease; }
+.rent-card:hover { translate: 0 -4px; border-color: rgba(255, 255, 255, 0.14); box-shadow: 0 26px 50px -30px rgba(0, 0, 0, 0.95); }
+.rent-card.is-premium { border-color: rgba(251, 191, 36, 0.26); }
+.rent-card.is-premium:hover { border-color: rgba(251, 191, 36, 0.5); box-shadow: 0 26px 50px -30px rgba(251, 191, 36, 0.4); }
+.rent-card__hit { position: absolute; inset: 0; z-index: 2; border-radius: inherit; }
+.rent-card__hit:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.rent-card__media { position: relative; aspect-ratio: 16 / 10; overflow: hidden; background: #0c0d0f; }
+.rent-card__media img { width: 100%; height: 100%; object-fit: cover; transition: scale 600ms var(--ease-out); }
+.rent-card:hover .rent-card__media img { scale: 1.05; }
+.rent-card__noimg { display: grid; place-items: center; width: 100%; height: 100%; color: #52525b; }
+.rent-card__category, .rent-card__count { position: absolute; display: inline-flex; align-items: center; height: 24px; padding: 0 9px; border-radius: 999px; background: rgba(10, 10, 12, 0.7); backdrop-filter: blur(8px); font-size: 11px; font-weight: 600; color: #f4f4f5; }
+.rent-card__category { top: 10px; left: 10px; }
+.rent-card__count { right: 10px; bottom: 10px; font-weight: 500; }
+.rent-card__badge { position: absolute; top: 10px; right: 10px; }
+.rent-card__badge .agency-badge { backdrop-filter: blur(8px); background-color: rgba(10, 10, 12, 0.65); }
+.rent-card__body { display: flex; flex: 1; flex-direction: column; gap: 10px; padding: 14px 15px 15px; }
+.rent-card__title { overflow: hidden; font-family: 'Inter', sans-serif; font-size: 15.5px; font-weight: 650; letter-spacing: -0.01em; text-overflow: ellipsis; text-transform: none; white-space: nowrap; color: #fafafa; }
+.rent-card__foot { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; margin-top: auto; }
+.rent-card__agency { display: inline-flex; min-width: 0; align-items: center; gap: 6px; font-size: 12px; color: #9d9ea4; }
+.rent-specs { display: flex; flex-wrap: wrap; gap: 6px; }
+.rent-specs li { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px; border-radius: 7px; background: rgba(255, 255, 255, 0.05); font-size: 11.5px; color: #b4b4bb; }
+.rent-price { display: flex; align-items: baseline; gap: 3px; font-size: 13px; font-weight: 600; color: #a1a1aa; white-space: nowrap; }
+.rent-price .tabular { font-size: 21px; font-weight: 800; letter-spacing: -0.02em; color: #fafafa; }
+.rent-price small { font-size: 12px; font-weight: 500; color: #8b8c92; }
+.rent-price--lg .tabular { font-size: 28px; }
+.rent-logo { flex-shrink: 0; border-radius: 30%; object-fit: cover; background: #0c0d0f; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08); }
+.rent-logo--fallback { display: inline-grid; place-items: center; background: linear-gradient(140deg, rgb(var(--accent-rgb) / 0.9), #ff8a3d); font-weight: 800; color: #fff; }
+.rent-card--skeleton { pointer-events: none; }
+.rent-card--skeleton .rent-card__media, .rent-card--skeleton i, .rent-skeleton { background: linear-gradient(90deg, rgba(255, 255, 255, 0.03) 25%, rgba(255, 255, 255, 0.08) 50%, rgba(255, 255, 255, 0.03) 75%) 0 0 / 200% 100%; animation: rent-shimmer 1.6s linear infinite; }
+.rent-card--skeleton i { display: block; height: 12px; border-radius: 6px; }
+.rent-card--skeleton i:nth-child(1) { width: 70%; height: 16px; }
+.rent-card--skeleton i:nth-child(2) { width: 55%; }
+.rent-card--skeleton i:nth-child(3) { width: 35%; height: 22px; margin-top: 8px; }
+.rent-skeleton { border-radius: 20px; }
+
+.rent-sheet, .rent-drawer { position: fixed; inset: 0; z-index: 80; display: flex; align-items: flex-end; justify-content: center; }
+@media (min-width: 768px) { .rent-sheet { align-items: center; padding: 24px; } }
+.rent-sheet__backdrop { position: absolute; inset: 0; background: rgba(5, 5, 7, 0.72); backdrop-filter: blur(6px); }
+.rent-sheet__panel { position: relative; width: 100%; max-width: 760px; max-height: 94dvh; overflow-y: auto; overscroll-behavior: contain; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 26px 26px 0 0; background: #121315; box-shadow: 0 -20px 60px -20px rgba(0, 0, 0, 0.8); padding-bottom: env(safe-area-inset-bottom); }
+@media (min-width: 768px) { .rent-sheet__panel { max-height: 90dvh; border-radius: 26px; } }
+.rent-sheet__close { position: absolute; top: 12px; right: 12px; z-index: 5; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 999px; background: rgba(10, 10, 12, 0.7); backdrop-filter: blur(8px); color: #f4f4f5; transition: background-color 160ms ease, scale 160ms ease; }
+.rent-sheet__close:hover { background: rgba(40, 40, 44, 0.9); }
+.rent-sheet__close:active { scale: 0.92; }
+.rent-sheet__gallery { position: relative; aspect-ratio: 16 / 10; overflow: hidden; background: #0a0a0c; touch-action: pan-y; }
+.rent-sheet__photo { position: absolute; inset: 0; cursor: grab; }
+.rent-sheet__photo:active { cursor: grabbing; }
+.rent-sheet__photo img { width: 100%; height: 100%; object-fit: cover; user-select: none; -webkit-user-drag: none; }
+.rent-sheet__nav { position: absolute; top: 50%; z-index: 3; display: grid; place-items: center; width: 38px; height: 38px; margin-top: -19px; border-radius: 999px; background: rgba(10, 10, 12, 0.6); backdrop-filter: blur(8px); color: #fff; opacity: 0.85; transition: opacity 160ms ease, scale 160ms ease; }
+.rent-sheet__nav:hover { opacity: 1; scale: 1.06; }
+.rent-sheet__nav.is-prev { left: 12px; }
+.rent-sheet__nav.is-next { right: 12px; }
+.rent-sheet__dots { position: absolute; bottom: 12px; left: 50%; z-index: 3; display: flex; gap: 5px; translate: -50% 0; }
+.rent-sheet__dots span { width: 6px; height: 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.45); transition: width 260ms var(--ease-out), background-color 200ms ease; }
+.rent-sheet__dots span.is-active { width: 18px; background: #fff; }
+.rent-sheet__thumbs { display: flex; gap: 6px; padding: 10px 16px 0; overflow-x: auto; scrollbar-width: none; }
+.rent-sheet__thumbs::-webkit-scrollbar { display: none; }
+.rent-sheet__thumbs button { flex-shrink: 0; width: 64px; height: 44px; overflow: hidden; border-radius: 9px; opacity: 0.5; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08); transition: opacity 160ms ease, box-shadow 160ms ease; }
+.rent-sheet__thumbs button[aria-pressed='true'] { opacity: 1; box-shadow: 0 0 0 2px var(--accent); }
+.rent-sheet__thumbs img { width: 100%; height: 100%; object-fit: cover; }
+.rent-sheet__body { display: grid; gap: 18px; padding: 18px 16px 22px; }
+@media (min-width: 640px) { .rent-sheet__body { padding: 22px 26px 26px; } }
+.rent-sheet__title { margin-top: 4px; font-family: 'Inter', sans-serif; font-size: 1.45rem; font-weight: 800; letter-spacing: -0.02em; line-height: 1.15; text-transform: none; color: #fafafa; }
+.rent-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; overflow: hidden; border-radius: 14px; background: rgba(255, 255, 255, 0.06); }
+@media (min-width: 640px) { .rent-facts { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.rent-facts div { padding: 11px 13px; background: #18191b; }
+.rent-facts dt { display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: #8b8c92; }
+.rent-facts dd { margin-top: 3px; font-size: 14px; font-weight: 600; color: #f4f4f5; }
+.rent-estimate { padding: 14px; border: 1px solid rgba(255, 255, 255, 0.07); border-radius: 16px; background: rgba(255, 255, 255, 0.02); }
+.rent-estimate .rent-block-title { margin-bottom: 10px; }
+.rent-estimate__total { display: flex; align-items: center; justify-content: space-between; gap: 10px; overflow: hidden; margin-top: 10px; padding: 10px 12px; border-radius: 11px; background: rgb(var(--accent-rgb) / 0.1); font-size: 13px; color: #d4d4d8; }
+.rent-estimate__total strong { font-size: 17px; color: #fff; }
+.rent-contact { display: grid; gap: 8px; }
+.rent-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; padding: 0 16px; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 12px; background: rgba(255, 255, 255, 0.04); font-size: 14px; font-weight: 600; color: #f4f4f5; transition: background-color 160ms ease, border-color 160ms ease, scale 140ms ease, box-shadow 200ms ease; }
+.rent-btn:hover { border-color: rgba(255, 255, 255, 0.2); background: rgba(255, 255, 255, 0.08); }
+.rent-btn:active { scale: 0.97; }
+.rent-btn--wa { height: 50px; border-color: transparent; background: #1fa855; font-size: 15px; color: #fff; box-shadow: 0 12px 30px -14px rgba(31, 168, 85, 0.9); }
+.rent-btn--wa:hover { border-color: transparent; background: #24bd60; box-shadow: 0 14px 34px -12px rgba(31, 168, 85, 1); }
+.rent-btn--wa[aria-disabled='true'] { opacity: 0.5; cursor: not-allowed; }
+.rent-agency-row { display: flex; align-items: center; gap: 12px; padding: 12px; border: 1px solid rgba(255, 255, 255, 0.07); border-radius: 16px; transition: border-color 160ms ease, background-color 160ms ease; }
+.rent-agency-row:hover { border-color: rgba(255, 255, 255, 0.16); background: rgba(255, 255, 255, 0.03); }
+
+.rent-empty { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 44px 20px; border: 1px dashed rgba(255, 255, 255, 0.12); border-radius: 22px; text-align: center; }
+.rent-empty__icon { display: grid; place-items: center; width: 48px; height: 48px; margin-bottom: 6px; border-radius: 15px; background: rgb(var(--accent-rgb) / 0.12); color: var(--accent); }
+.rent-agency-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
+.rent-agency-card { display: flex; flex-direction: column; gap: 12px; height: 100%; padding: 16px; border: 1px solid rgba(255, 255, 255, 0.07); border-radius: 20px; background: var(--surface-1); transition: translate 240ms var(--ease-out), border-color 200ms ease, box-shadow 240ms ease; }
+.rent-agency-card:hover { translate: 0 -3px; border-color: rgba(255, 255, 255, 0.15); box-shadow: 0 22px 44px -30px rgba(0, 0, 0, 0.9); }
+.rent-agency-card.is-premium { border-color: rgba(251, 191, 36, 0.26); background: radial-gradient(120% 80% at 100% 0%, rgba(251, 191, 36, 0.07), transparent 60%), var(--surface-1); }
+.rent-agency-card__desc { display: -webkit-box; flex: 1; overflow: hidden; font-size: 13px; line-height: 1.5; color: #a1a1aa; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.rent-partner-cta { display: flex; flex-direction: column; gap: 16px; padding: 24px; border: 1px solid rgb(var(--accent-rgb) / 0.25); border-radius: 24px; background: radial-gradient(120% 140% at 100% 0%, rgb(var(--accent-rgb) / 0.16), transparent 60%), var(--surface-1); }
+@media (min-width: 768px) { .rent-partner-cta { flex-direction: row; align-items: center; justify-content: space-between; padding: 28px 32px; } }
+.rent-partner-cta__title { max-width: 34rem; margin-top: 6px; font-family: 'Inter', sans-serif; font-size: 1.25rem; font-weight: 700; letter-spacing: -0.015em; line-height: 1.3; text-transform: none; color: #fafafa; }
+
+.rent-store-hero { position: relative; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.07); border-radius: 26px; background: var(--surface-1); }
+.rent-store-hero__cover { height: 120px; background: radial-gradient(80% 140% at 0% 0%, rgb(var(--accent-rgb) / 0.5), transparent 60%), radial-gradient(80% 140% at 100% 100%, rgba(255, 138, 61, 0.28), transparent 60%), #17181b; }
+@media (min-width: 640px) { .rent-store-hero__cover { height: 160px; } }
+.rent-store-hero.is-premium .rent-store-hero__cover { background: radial-gradient(80% 140% at 0% 0%, rgba(251, 191, 36, 0.45), transparent 60%), radial-gradient(80% 140% at 100% 100%, rgb(var(--accent-rgb) / 0.35), transparent 60%), #17181b; }
+.rent-store-hero__content { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px; padding: 0 18px 18px; margin-top: -44px; }
+@media (min-width: 640px) { .rent-store-hero__content { padding: 0 28px 24px; } }
+.rent-store-hero__logo { position: relative; border-radius: 30%; box-shadow: 0 0 0 4px var(--surface-1), 0 14px 30px -12px rgba(0, 0, 0, 0.8); }
+.rent-store-hero__name { font-family: 'Inter', sans-serif; font-size: clamp(1.5rem, 4vw, 2.1rem); font-weight: 800; letter-spacing: -0.025em; text-transform: none; color: #fafafa; }
+.rent-store-hero__actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: 100%; }
+@media (min-width: 900px) { .rent-store-hero__actions { width: auto; grid-template-columns: repeat(3, auto); } }
+.rent-store-hero__actions .rent-btn--wa { height: 44px; font-size: 14px; }
+.rent-store-hero__about { padding: 16px 18px 20px; border-top: 1px solid rgba(255, 255, 255, 0.06); font-size: 14px; line-height: 1.6; white-space: pre-line; color: #b4b4bb; }
+@media (min-width: 640px) { .rent-store-hero__about { padding: 18px 28px 24px; } }
+.rent-store-hero--skeleton { height: 260px; border-radius: 26px; }
+.rent-pill { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.06); color: #d4d4d8; }
+
+.rent-logo-upload { position: relative; display: grid; place-items: center; width: 84px; height: 84px; flex-shrink: 0; overflow: hidden; border: 1.5px dashed rgba(255, 255, 255, 0.2); border-radius: 26px; background: #111214; color: #8b8c92; transition: border-color 160ms ease; }
+.rent-logo-upload:hover { border-color: var(--accent); color: var(--accent); }
+.rent-logo-upload.is-invalid { border-color: #f87171; }
+.rent-logo-upload img { width: 100%; height: 100%; object-fit: cover; }
+.rent-logo-upload__overlay { position: absolute; inset: auto 0 0; display: grid; place-items: center; height: 26px; background: rgba(0, 0, 0, 0.55); color: #fff; opacity: 0; transition: opacity 160ms ease; }
+.rent-logo-upload:hover .rent-logo-upload__overlay, .rent-logo-upload:disabled .rent-logo-upload__overlay { opacity: 1; }
+.rent-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.rent-photos__item, .rent-photos__add { position: relative; aspect-ratio: 4 / 3; overflow: hidden; border-radius: 12px; }
+.rent-photos__item { background: #0c0d0f; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08); }
+.rent-photos__item.is-main { box-shadow: 0 0 0 2px var(--accent); }
+.rent-photos__item img { width: 100%; height: 100%; object-fit: cover; }
+.rent-photos__item--loading { display: grid; place-items: center; color: #8b8c92; }
+.rent-photos__main { position: absolute; left: 6px; bottom: 6px; height: 20px; padding: 0 7px; border-radius: 999px; background: var(--accent); font-size: 10.5px; font-weight: 700; line-height: 20px; color: #fff; }
+.rent-photos__star, .rent-photos__remove { position: absolute; top: 6px; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 999px; background: rgba(10, 10, 12, 0.7); backdrop-filter: blur(6px); color: #fff; transition: background-color 160ms ease, scale 140ms ease; }
+.rent-photos__star { left: 6px; }
+.rent-photos__remove { right: 6px; }
+.rent-photos__star:hover { background: #d97706; }
+.rent-photos__remove:hover { background: #dc2626; }
+.rent-photos__add { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border: 1.5px dashed rgba(255, 255, 255, 0.18); font-size: 12px; color: #9d9ea4; transition: border-color 160ms ease, color 160ms ease, background-color 160ms ease; }
+.rent-photos__add:hover { border-color: var(--accent); background: rgb(var(--accent-rgb) / 0.06); color: var(--accent); }
+.rent-photos__add.is-invalid { border-color: #f87171; }
+
+.rent-drawer { justify-content: flex-end; align-items: stretch; }
+.rent-drawer__panel { position: relative; display: flex; flex-direction: column; width: min(100%, 620px); height: 100dvh; background: #121315; box-shadow: -20px 0 60px -20px rgba(0, 0, 0, 0.8); }
+.rent-drawer__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 18px; border-bottom: 1px solid rgba(255, 255, 255, 0.07); }
+.rent-drawer__body { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 18px 18px calc(24px + env(safe-area-inset-bottom)); }
+
+.rent-stepper { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 22px; }
+.rent-stepper::before, .rent-stepper__bar { content: ''; position: absolute; top: 15px; left: 16.66%; right: 16.66%; height: 2px; border-radius: 2px; background: rgba(255, 255, 255, 0.08); }
+.rent-stepper__bar { background: var(--accent); transform-origin: left center; }
+.rent-stepper__item { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
+.rent-stepper__dot { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 999px; background: #1b1c1f; font-size: 13px; font-weight: 700; color: #8b8c92; box-shadow: 0 0 0 4px #0b0c0e; transition: background-color 300ms ease, color 300ms ease, box-shadow 300ms ease; }
+.rent-stepper__item.is-current .rent-stepper__dot { background: var(--accent); color: #fff; box-shadow: 0 0 0 4px #0b0c0e, 0 0 0 7px rgb(var(--accent-rgb) / 0.22); }
+.rent-stepper__item.is-done .rent-stepper__dot { background: #10b981; color: #fff; }
+.rent-stepper__label { font-size: 12px; font-weight: 500; color: #8b8c92; }
+.rent-stepper__item.is-current .rent-stepper__label { color: #fafafa; }
+.rent-launch { position: relative; overflow: hidden; text-align: center; }
+.rent-launch__icon { display: inline-grid; place-items: center; width: 72px; height: 72px; border-radius: 24px; background: linear-gradient(140deg, var(--accent), #ff8a3d); color: #fff; box-shadow: 0 20px 40px -16px rgb(var(--accent-rgb) / 0.9); }
+.rent-launch__spark { position: absolute; width: 8px; height: 8px; margin-left: -4px; border-radius: 2px; pointer-events: none; }
+.rent-preview { overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 22px; background: var(--surface-1); box-shadow: 0 30px 60px -36px rgba(0, 0, 0, 0.9); }
+.rent-preview__cover { height: 84px; background: radial-gradient(80% 140% at 0% 0%, rgb(var(--accent-rgb) / 0.5), transparent 60%), radial-gradient(80% 140% at 100% 100%, rgba(255, 138, 61, 0.3), transparent 60%), #17181b; }
+.rent-preview__body { padding: 0 16px 16px; }
+.rent-preview__body .rent-logo { box-shadow: 0 0 0 4px var(--surface-1); }
+
+.rent-dash-head { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; overflow: hidden; padding: 18px; border: 1px solid rgba(255, 255, 255, 0.07); border-radius: 24px; background: radial-gradient(90% 140% at 0% 0%, rgb(var(--accent-rgb) / 0.12), transparent 60%), var(--surface-1); }
+@media (min-width: 640px) { .rent-dash-head { padding: 22px 26px; } }
+.rent-dash-head.is-premium { border-color: rgba(251, 191, 36, 0.26); background: radial-gradient(90% 140% at 0% 0%, rgba(251, 191, 36, 0.12), transparent 60%), var(--surface-1); }
+.rent-vstats { display: grid; gap: 10px; }
+.rent-vstats li { display: grid; gap: 5px; font-size: 13px; }
+.rent-vstats__bar { display: block; height: 6px; overflow: hidden; border-radius: 999px; background: rgba(255, 255, 255, 0.06); }
+.rent-vstats__bar i { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
+.rent-locked { position: relative; min-height: 220px; overflow: hidden; border-radius: 16px; }
+.rent-locked__fake { position: absolute; inset: 20px 16px 16px; display: flex; align-items: flex-end; gap: 6px; filter: blur(3px); opacity: 0.45; }
+.rent-locked__fake i { flex: 1; border-radius: 4px 4px 0 0; background: var(--accent); }
+.rent-locked__cta { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 220px; padding: 20px; text-align: center; background: linear-gradient(180deg, rgba(18, 20, 22, 0.4), rgba(18, 20, 22, 0.9)); }
+.rent-upsell { display: flex; align-items: center; gap: 10px; width: 100%; padding: 12px 14px; border: 1px solid rgba(251, 191, 36, 0.28); border-radius: 14px; background: linear-gradient(120deg, rgba(251, 191, 36, 0.1), rgba(251, 191, 36, 0.02)); text-align: left; color: #fbbf24; transition: border-color 160ms ease, translate 200ms var(--ease-out); }
+.rent-upsell:hover { translate: 0 -1px; border-color: rgba(251, 191, 36, 0.5); }
+.rent-check { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 10px; border-radius: 11px; text-align: left; font-size: 13.5px; color: #d4d4d8; transition: background-color 160ms ease; }
+.rent-check:hover:not(:disabled) { background: rgba(255, 255, 255, 0.04); }
+.rent-check.is-done { color: #8b8c92; text-decoration: line-through; text-decoration-color: rgba(139, 140, 146, 0.5); }
+.rent-check.is-done svg { color: #10b981; }
+.rent-check__dot { width: 16px; height: 16px; flex-shrink: 0; border: 1.5px solid rgba(255, 255, 255, 0.25); border-radius: 999px; }
+.rent-owner-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); }
+.rent-owner-card { display: flex; flex-direction: column; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.07); border-radius: 20px; background: var(--surface-1); transition: border-color 200ms ease, opacity 200ms ease; }
+.rent-owner-card.is-paused .rent-owner-card__media img { filter: grayscale(0.7); opacity: 0.7; }
+.rent-owner-card__media { position: relative; aspect-ratio: 16 / 9; overflow: hidden; background: #0c0d0f; }
+.rent-owner-card__media img { width: 100%; height: 100%; object-fit: cover; transition: filter 260ms ease, opacity 260ms ease; }
+.rent-owner-card__media .my-status { position: absolute; top: 10px; left: 10px; }
+
+.rent-steps { display: grid; gap: 12px; }
+@media (min-width: 640px) { .rent-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1024px) { .rent-steps { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.rent-card-heading { font-family: 'Inter', sans-serif; font-size: 15px; font-weight: 650; letter-spacing: -0.01em; text-transform: none; color: #fafafa; }
+html[data-theme='light'] .rent-card-heading { color: #18181b; }
+.rent-steps__item { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 20px; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.07); border-radius: 20px; background: var(--surface-1); }
+.rent-steps__num { position: absolute; top: 6px; right: 14px; font-size: 56px; font-weight: 900; line-height: 1; color: rgba(255, 255, 255, 0.04); }
+.rent-steps__icon { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 13px; background: rgb(var(--accent-rgb) / 0.13); color: var(--accent); }
+.rent-faq { border: 1px solid rgba(255, 255, 255, 0.07); border-radius: 16px; background: var(--surface-1); transition: border-color 160ms ease; }
+.rent-faq[open] { border-color: rgba(255, 255, 255, 0.14); }
+.rent-faq summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 15px 16px; cursor: pointer; list-style: none; font-size: 14.5px; font-weight: 600; color: #f4f4f5; }
+.rent-faq summary::-webkit-details-marker { display: none; }
+.rent-faq summary::after { content: '+'; flex-shrink: 0; font-size: 20px; font-weight: 400; color: #8b8c92; transition: rotate 220ms var(--ease-out); }
+.rent-faq[open] summary::after { rotate: 45deg; }
+.rent-faq p { padding: 0 16px 16px; font-size: 13.5px; line-height: 1.6; color: #a1a1aa; animation: rent-fade-up 260ms var(--ease-out); }
+
+@media (min-width: 900px) { .plan-grid--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.plan-card--premium { border-color: rgba(251, 191, 36, 0.3); background: radial-gradient(120% 60% at 50% 0%, rgba(251, 191, 36, 0.1), transparent 70%), var(--surface-1); }
+.plan-card--premium:hover { border-color: rgba(251, 191, 36, 0.55); }
+.plan-card--premium .plan-card__icon { background: rgba(251, 191, 36, 0.14); color: #fbbf24; }
+
+.profile-field__label { font-size: 13px; font-weight: 500; color: #c4c4c9; }
+.profile-field :is(select, textarea) { width: 100%; padding: 10px 12px; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 10px; background: #111214; font-size: 15px; color: #f4f4f5; outline: none; transition: border-color 140ms ease, box-shadow 140ms ease; }
+.profile-field select { height: 42px; padding-top: 0; padding-bottom: 0; }
+.profile-field textarea { min-height: 110px; resize: vertical; line-height: 1.5; }
+.profile-field :is(select, textarea):focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgb(var(--accent-rgb) / 0.18); }
+.profile-field :is(select, textarea)[aria-invalid='true'] { border-color: #f87171; }
+.profile-field input { width: 100%; min-width: 0; }
+
+@media (max-width: 767px) {
+  .rent-search__field input, .rent-select, .profile-field :is(select, textarea) { font-size: 16px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rent-hero__glow, .rent-skeleton, .rent-card--skeleton .rent-card__media, .rent-card--skeleton i, .account-type__note, .rent-faq p { animation: none; }
+  .rent-card, .rent-card__media img, .rent-agency-card, .rent-featured__card, .rent-upsell { transition: none; }
+  .rent-card:hover, .rent-agency-card:hover, .rent-featured__card:hover, .rent-upsell:hover { translate: none; }
+  .rent-card:hover .rent-card__media img { scale: none; }
+}
+
+/* Thème clair */
+html[data-theme='light'] .agency-badge--pro { background: rgb(var(--accent-rgb) / 0.1); color: #c2281c; }
+html[data-theme='light'] .agency-badge--premium { background: linear-gradient(120deg, rgba(251, 191, 36, 0.3), rgba(245, 158, 11, 0.16)); color: #92400e; box-shadow: inset 0 0 0 1px rgba(217, 119, 6, 0.35); }
+html[data-theme='light'] .rent-card__badge .agency-badge { background-color: rgba(255, 255, 255, 0.92); }
+html[data-theme='light'] .account-type__legend { color: #3f3f46; }
+html[data-theme='light'] .account-type__card { border-color: rgba(24, 24, 27, 0.12); background: #fff; color: #71717a; }
+html[data-theme='light'] .account-type__card strong { color: #18181b; }
+html[data-theme='light'] .account-type__card.is-active { background: rgb(var(--accent-rgb) / 0.05); color: var(--accent); }
+html[data-theme='light'] .account-type__card.is-active span { color: #52525b; }
+html[data-theme='light'] .account-type__note { background: rgba(251, 191, 36, 0.14); color: #78350f; }
+html[data-theme='light'] .account-type__note svg { color: #d97706; }
+html[data-theme='light'] :is(.rent-hero__title, .rent-section-title, .rent-dash-title, .rent-block-title, .rent-card__title, .rent-sheet__title, .rent-store-hero__name, .rent-partner-cta__title, .rent-hero__stats strong, .rent-price .tabular, .rent-facts dd, .rent-faq summary, .rent-featured__card, .rent-estimate__total strong) { color: #18181b; }
+html[data-theme='light'] :is(.rent-hero__lead, .rent-hero__stats, .rent-agency-card__desc, .rent-store-hero__about, .rent-faq p, .rent-price, .rent-card__agency) { color: #52525b; }
+html[data-theme='light'] .rent-hero { border-color: rgba(24, 24, 27, 0.08); background: linear-gradient(160deg, #ffffff 0%, #f6f4f2 70%); box-shadow: 0 20px 50px -40px rgba(31, 41, 55, 0.4); }
+html[data-theme='light'] .rent-hero__glow { background: radial-gradient(closest-side, rgb(var(--accent-rgb) / 0.16), transparent 70%), radial-gradient(closest-side at 20% 80%, rgba(251, 191, 36, 0.14), transparent 70%); }
+html[data-theme='light'] .rent-search { border-color: rgba(24, 24, 27, 0.1); background: rgba(255, 255, 255, 0.9); box-shadow: 0 16px 40px -28px rgba(31, 41, 55, 0.45); }
+html[data-theme='light'] .rent-search__field { background: #f4f4f5; color: #71717a; }
+html[data-theme='light'] .rent-search__field:focus-within { background: #fff; }
+html[data-theme='light'] .rent-search__field input { color: #18181b; }
+html[data-theme='light'] .rent-search__field input::placeholder { color: #a1a1aa; }
+html[data-theme='light'] .rent-search__field button:hover { background: rgba(24, 24, 27, 0.06); color: #18181b; }
+html[data-theme='light'] .rent-cities button { border-color: rgba(24, 24, 27, 0.12); background: #fff; color: #52525b; }
+html[data-theme='light'] .rent-cities button:hover { color: #18181b; }
+html[data-theme='light'] .rent-cities button[aria-pressed='true'] { color: #b91c1c; }
+html[data-theme='light'] :is(.rent-chips:not(.rent-chips--wrap), .rent-seg) { background: rgba(24, 24, 27, 0.05); }
+html[data-theme='light'] :is(.rent-chips button, .rent-seg button) { color: #71717a; }
+html[data-theme='light'] :is(.rent-chips button:hover:not(:disabled), .rent-seg button:hover) { color: #18181b; }
+html[data-theme='light'] .rent-chips:not(.rent-chips--wrap) button[aria-pressed='true'] { color: #fff; }
+html[data-theme='light'] .rent-seg button[aria-pressed='true'] { background: #fff; color: #18181b; box-shadow: 0 1px 2px rgba(24, 24, 27, 0.12); }
+html[data-theme='light'] .rent-chips--wrap button { border-color: rgba(24, 24, 27, 0.14); background: #fff; }
+html[data-theme='light'] .rent-chips--wrap button[aria-pressed='true'] { color: #b91c1c; }
+html[data-theme='light'] :is(.rent-select, .rent-filter-btn) { border-color: rgba(24, 24, 27, 0.14); background-color: #fff; color: #27272a; }
+html[data-theme='light'] .rent-filter-btn.is-active, html[data-theme='light'] .rent-filter-btn:hover { color: #18181b; }
+html[data-theme='light'] :is(.rent-filters, .rent-card, .rent-agency-card, .rent-featured__card, .rent-store-hero, .rent-preview, .rent-dash-head, .rent-owner-card, .rent-steps__item, .rent-faq, .rent-partner-cta) { border-color: rgba(24, 24, 27, 0.08); background-color: #fff; box-shadow: 0 1px 2px rgba(31, 41, 55, 0.04), 0 18px 40px -32px rgba(31, 41, 55, 0.35); }
+html[data-theme='light'] :is(.rent-card, .rent-agency-card, .rent-featured__card, .rent-owner-card, .rent-steps__item, .rent-faq) { background-image: none; }
+html[data-theme='light'] .rent-featured__card { background-image: radial-gradient(120% 120% at 0% 0%, rgba(251, 191, 36, 0.14), transparent 60%); border-color: rgba(217, 119, 6, 0.25); }
+html[data-theme='light'] .rent-agency-card.is-premium, html[data-theme='light'] .rent-card.is-premium { border-color: rgba(217, 119, 6, 0.3); }
+html[data-theme='light'] .rent-dash-head { background-image: radial-gradient(90% 140% at 0% 0%, rgb(var(--accent-rgb) / 0.08), transparent 60%); }
+html[data-theme='light'] .rent-dash-head.is-premium { background-image: radial-gradient(90% 140% at 0% 0%, rgba(251, 191, 36, 0.14), transparent 60%); }
+html[data-theme='light'] .rent-partner-cta { background-image: radial-gradient(120% 140% at 100% 0%, rgb(var(--accent-rgb) / 0.1), transparent 60%); border-color: rgb(var(--accent-rgb) / 0.22); }
+html[data-theme='light'] .rent-card:hover { box-shadow: 0 26px 50px -30px rgba(31, 41, 55, 0.45); }
+html[data-theme='light'] :is(.rent-card__media, .rent-owner-card__media, .rent-photos__item, .rent-sheet__gallery) { background: #f4f4f5; }
+html[data-theme='light'] .rent-card__noimg { color: #a1a1aa; }
+html[data-theme='light'] .rent-specs li { background: #f4f4f5; color: #52525b; }
+html[data-theme='light'] .rent-price small { color: #71717a; }
+html[data-theme='light'] .rent-logo { background: #f4f4f5; box-shadow: 0 0 0 1px rgba(24, 24, 27, 0.08); }
+html[data-theme='light'] :is(.rent-card--skeleton .rent-card__media, .rent-card--skeleton i, .rent-skeleton) { background-image: linear-gradient(90deg, rgba(24, 24, 27, 0.04) 25%, rgba(24, 24, 27, 0.09) 50%, rgba(24, 24, 27, 0.04) 75%); }
+html[data-theme='light'] .rent-sheet__backdrop { background: rgba(24, 24, 27, 0.45); }
+html[data-theme='light'] :is(.rent-sheet__panel, .rent-drawer__panel) { border-color: rgba(24, 24, 27, 0.08); background: #fff; }
+html[data-theme='light'] .rent-drawer__head { border-color: rgba(24, 24, 27, 0.08); }
+html[data-theme='light'] .rent-facts { background: rgba(24, 24, 27, 0.08); }
+html[data-theme='light'] .rent-facts div { background: #fafafa; }
+html[data-theme='light'] .rent-facts dt { color: #71717a; }
+html[data-theme='light'] .rent-estimate { border-color: rgba(24, 24, 27, 0.08); background: #fafafa; }
+html[data-theme='light'] .rent-estimate__total { color: #3f3f46; }
+html[data-theme='light'] .rent-btn:not(.rent-btn--wa) { border-color: rgba(24, 24, 27, 0.14); background: #fff; color: #18181b; }
+html[data-theme='light'] .rent-btn:not(.rent-btn--wa):hover { background: #f4f4f5; }
+html[data-theme='light'] .rent-agency-row { border-color: rgba(24, 24, 27, 0.1); }
+html[data-theme='light'] .rent-agency-row:hover { background: #fafafa; }
+html[data-theme='light'] .rent-empty { border-color: rgba(24, 24, 27, 0.15); }
+html[data-theme='light'] .rent-store-hero__cover, html[data-theme='light'] .rent-preview__cover { background-color: #f3e9e4; }
+html[data-theme='light'] .rent-store-hero__logo { box-shadow: 0 0 0 4px #fff, 0 14px 30px -14px rgba(31, 41, 55, 0.5); }
+html[data-theme='light'] .rent-preview__body .rent-logo { box-shadow: 0 0 0 4px #fff; }
+html[data-theme='light'] .rent-store-hero__about { border-color: rgba(24, 24, 27, 0.08); }
+html[data-theme='light'] .rent-pill { background: #f4f4f5; color: #3f3f46; }
+html[data-theme='light'] :is(.rent-logo-upload, .rent-photos__add) { border-color: rgba(24, 24, 27, 0.2); background: #fafafa; color: #71717a; }
+html[data-theme='light'] .rent-stepper::before { background: rgba(24, 24, 27, 0.1); }
+html[data-theme='light'] .rent-stepper__dot { background: #e4e4e7; color: #71717a; box-shadow: 0 0 0 4px var(--carbon); }
+html[data-theme='light'] .rent-stepper__item.is-current .rent-stepper__dot { box-shadow: 0 0 0 4px var(--carbon), 0 0 0 7px rgb(var(--accent-rgb) / 0.2); }
+html[data-theme='light'] .rent-stepper__item.is-current .rent-stepper__label { color: #18181b; }
+html[data-theme='light'] .rent-vstats__bar { background: rgba(24, 24, 27, 0.07); }
+html[data-theme='light'] .rent-locked__cta { background: linear-gradient(180deg, rgba(255, 255, 255, 0.4), rgba(255, 255, 255, 0.92)); }
+html[data-theme='light'] .rent-upsell { color: #b45309; border-color: rgba(217, 119, 6, 0.3); }
+html[data-theme='light'] .rent-check { color: #3f3f46; }
+html[data-theme='light'] .rent-check:hover:not(:disabled) { background: rgba(24, 24, 27, 0.04); }
+html[data-theme='light'] .rent-check__dot { border-color: rgba(24, 24, 27, 0.25); }
+html[data-theme='light'] .rent-steps__num { color: rgba(24, 24, 27, 0.05); }
+html[data-theme='light'] .rent-faq summary::after { color: #71717a; }
+html[data-theme='light'] .plan-card--premium { border-color: rgba(217, 119, 6, 0.3); background: radial-gradient(120% 60% at 50% 0%, rgba(251, 191, 36, 0.12), transparent 70%), #fff; }
+html[data-theme='light'] .plan-card--premium .plan-card__icon { color: #d97706; }
+html[data-theme='light'] .profile-field__label { color: #3f3f46; }
+html[data-theme='light'] .profile-field :is(select, textarea) { border-color: rgba(24, 24, 27, 0.14); background: #fff; color: #18181b; }
+
+@media (max-width: 639px) {
+  .notif-tabs.rent-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); width: 100%; }
+  .notif-tabs.rent-tabs button { justify-content: center; gap: 4px; padding: 0 4px; font-size: 12px; }
+  .notif-tabs.rent-tabs button > svg { display: none; }
+  .notif-tabs.rent-tabs .notif-tabs__count { display: none; }
+}

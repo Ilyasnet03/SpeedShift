@@ -142,6 +142,14 @@ public class AdminController {
         auditService.log(actor, "AGENCY_VEHICLE_LIMIT", "USER", userId, "Limite : " + request.limit());
     }
 
+    @PatchMapping("/agencies/{userId}/plan")
+    public void setAgencyPlan(@PathVariable Long userId, @Valid @RequestBody com.speedshift.api.dto.AdminDtos.AgencyPlanUpdate request,
+        @AuthenticationPrincipal User actor) {
+        agencyService.setPlan(userId, request.plan(), request.days());
+        auditService.log(actor, "AGENCY_PLAN", "USER", userId,
+            request.plan() == null || request.days() == 0 ? "Offre retirée" : request.plan() + " +" + request.days() + " j");
+    }
+
     @PatchMapping("/users/{id}/enabled")
     public UserSummary setUserEnabled(
         @PathVariable Long id,

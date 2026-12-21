@@ -1,5 +1,6 @@
 import { type FormEvent, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Building2, Sparkles, User } from 'lucide-react';
 import { ApiError, loginUser, registerUser, requestPasswordReset, resendVerificationCode, resetPassword, verifyEmail } from '../services/api';
 import { type AuthUser, useAuthStore } from '../store/authStore';
 import { trackEvent, trackLogin } from '../lib/analytics';
@@ -9,8 +10,11 @@ export function LoginPage() {
   const { setUser } = useAuthStore();
   const navigate = useNavigate();
   const location = useLocation();
-  const [mode, setMode] = useState<'login' | 'register' | 'forgot'>(() => new URLSearchParams(location.search).get('ref') ? 'register' : 'login');
-  const [agency, setAgency] = useState(false);
+  const [mode, setMode] = useState<'login' | 'register' | 'forgot'>(() => {
+    const params = new URLSearchParams(location.search);
+    return params.get('ref') || params.get('type') === 'agence' ? 'register' : 'login';
+  });
+  const [agency, setAgency] = useState(() => new URLSearchParams(location.search).get('type') === 'agence');
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [referralCode, setReferralCode] = useState(() => (new URLSearchParams(location.search).get('ref') ?? '').toUpperCase());
   const [form, setForm] = useState({
@@ -260,10 +264,27 @@ export function LoginPage() {
 
       <form onSubmit={handleSubmit} className="mt-8 space-y-4">
         {mode === 'register' && (
-          <label className="flex items-center gap-2 text-sm text-stone">
-            <input type="checkbox" checked={agency} onChange={(event) => setAgency(event.target.checked)} />
-            Je m'inscris en tant qu'agence de location
-          </label>
+          <fieldset className="account-type">
+            <legend className="account-type__legend">Type de compte</legend>
+            <div className="account-type__grid">
+              <button type="button" aria-pressed={!agency} onClick={() => setAgency(false)} className={`account-type__card press ${!agency ? 'is-active' : ''}`}>
+                <User size={18} aria-hidden />
+                <strong>Particulier</strong>
+                <span>Acheter, vendre et louer</span>
+              </button>
+              <button type="button" aria-pressed={agency} onClick={() => setAgency(true)} className={`account-type__card press ${agency ? 'is-active' : ''}`}>
+                <Building2 size={18} aria-hidden />
+                <strong>Agence de location</strong>
+                <span>Vitrine et flotte en ligne</span>
+              </button>
+            </div>
+            {agency && (
+              <p className="account-type__note">
+                <Sparkles size={14} aria-hidden /> Vitrine gratuite jusqu’à 5 véhicules, contacts WhatsApp directs, essai Agence Pro 7 jours.{' '}
+                <Link to="/location/partenaire" className="text-ember underline">Voir les offres</Link>
+              </p>
+            )}
+          </fieldset>
         )}
         {mode === 'register' && (
           <input value={referralCode} maxLength={20} onChange={(e) => setReferralCode(e.target.value.toUpperCase())} className="w-full rounded-xl border border-white/10 bg-[#0d0f10] p-3 text-white placeholder:text-stone/60" placeholder="Code de parrainage (facultatif)" />
