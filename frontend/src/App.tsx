@@ -1,6 +1,6 @@
 import logoSpeedshift from './assets/logo-speedshift.jpeg';
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation, useNavigationType } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { startHeartbeat, trackVisit } from './services/api';
 import { type AuthUser, useAuthStore } from './store/authStore';
@@ -46,7 +46,13 @@ function App() {
   const [boostStorageError, setBoostStorageError] = useState(false);
   const [boostRetry, setBoostRetry] = useState(0);
   const location = useLocation();
+  const navigationType = useNavigationType();
   useDocumentDirection();
+  // Nouvelle page (annonce, etc.) : on arrive en haut. Retour arrière : le navigateur garde la position.
+  useEffect(() => {
+    const focusSearch = (location.state as { focusSearch?: boolean } | null)?.focusSearch;
+    if (navigationType !== 'POP' && !focusSearch) window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
+  }, [location.pathname, navigationType]);
 
   useEffect(() => {
     trackVisit(location.pathname);

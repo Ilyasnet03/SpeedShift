@@ -3,7 +3,6 @@ package com.speedshift.api.service;
 import com.speedshift.api.entity.Conversation;
 import com.speedshift.api.entity.Listing;
 import com.speedshift.api.entity.Message;
-import com.speedshift.api.entity.Notification.NotificationType;
 import com.speedshift.api.entity.User;
 import com.speedshift.api.repository.ConversationRepository;
 import com.speedshift.api.repository.ListingRepository;
@@ -25,11 +24,10 @@ class MessagingServiceTest {
     private final MessageRepository messages = mock(MessageRepository.class);
     private final ListingRepository listings = mock(ListingRepository.class);
     private final UserRepository users = mock(UserRepository.class);
-    private final NotificationService notifications = mock(NotificationService.class);
-    private final MessagingService service = new MessagingService(conversations, messages, listings, users, notifications);
+    private final MessagingService service = new MessagingService(conversations, messages, listings, users);
 
     @Test
-    void sendingMessageNotifiesTheOtherParticipant() {
+    void sendingMessageSavesItAndBumpsTheConversation() {
         User buyer = User.builder().id(1L).build();
         Conversation conversation = Conversation.builder().id(10L).listingId(20L).buyerId(1L).sellerId(2L).lastMessageAt(LocalDateTime.now()).build();
         when(conversations.findById(10L)).thenReturn(Optional.of(conversation));
@@ -40,8 +38,9 @@ class MessagingServiceTest {
 
         service.send(10L, "Bonjour", buyer);
 
-        verify(notifications).createNotification(eq(2L), eq(NotificationType.NEW_MESSAGE),
-            anyString(), anyString(), eq(20L), eq(1L), eq("/messages/10"));
+        verify(messages).save(argThat(message -> message.getConversationId().equals(10L)
+            && message.getSenderId().equals(1L) && "Bonjour".equals(message.getBody())));
+        verify(conversations).save(conversation);
     }
 
     @Test

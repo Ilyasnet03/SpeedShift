@@ -10,6 +10,7 @@ import { planById, planOf, planWhatsappUrl, SubscriptionBadge, tierRank } from '
 import { ReferralCard } from '../growth';
 import { boostOffers } from '../lib/boost';
 import { QuotaMeter } from '../components/PlanCards';
+import { ProfileInfoCard } from '../components/ProfileInfoCard';
 
 const NEXT_PLAN: Record<CurrentPlan, { id: 'premium' | 'pro' | 'pro_plus'; pitch: string } | null> = {
   FREE: { id: 'premium', pitch: 'Passez Premium : 10 annonces mises en avant et un badge sur votre profil.' },
@@ -116,6 +117,8 @@ export function AccountPage() {
           </button>
         </div>
       </motion.section>
+
+      <ProfileInfoCard />
 
       <section aria-labelledby="my-plan-title" className="surface-card grid gap-5 p-5 sm:p-6 md:grid-cols-[1.1fr_1fr]">
         {subscription.isLoading ? <p className="text-sm text-stone">Chargement de votre offre…</p> : subscription.isError || !info ? (

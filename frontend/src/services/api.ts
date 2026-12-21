@@ -76,6 +76,11 @@ export const getNotifications = () => request<AppNotification[]>('/notifications
 export const getNotificationCount = () => request<{ unreadCount: number }>('/notifications/unread/count');
 export const markNotificationRead = (id: number) => request<void>(`/notifications/${id}/read`, { method: 'PATCH' });
 export const markAllNotificationsRead = () => request<void>('/notifications/read-all', { method: 'PATCH' });
+export const deleteNotification = (id: number) => request<void>(`/notifications/${id}`, { method: 'DELETE' });
+export type Profile = { email: string; firstName: string; lastName: string; phone: string | null };
+export const getProfile = () => request<Profile>('/profile');
+export const updateProfile = (profile: { firstName: string; lastName: string; phone: string }) =>
+  request<Profile>('/profile', { method: 'PUT', body: JSON.stringify(profile) });
 export const getSubscriptionInfo = () => request<SubscriptionInfo>('/subscriptions/info');
 export const getVisitorStats = (days = 90) => request<VisitorStats>(`/admin/visitors/stats?days=${days}`);
 

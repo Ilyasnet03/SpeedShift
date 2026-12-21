@@ -52,6 +52,15 @@ public class NotificationController {
         return ResponseEntity.noContent().build();
     }
 
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> delete(
+        @PathVariable Long id,
+        @AuthenticationPrincipal User user
+    ) {
+        notificationService.delete(id, user.getId());
+        return ResponseEntity.noContent().build();
+    }
+
     @PatchMapping("/read-all")
     public ResponseEntity<Void> markAllAsRead(
         @AuthenticationPrincipal User user

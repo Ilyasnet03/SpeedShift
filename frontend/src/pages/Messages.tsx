@@ -211,6 +211,19 @@ function Thread({ id }: { id: number }) {
     const nearBottom = element.scrollHeight - element.scrollTop - element.clientHeight < 160;
     if (nearBottom || pending.length > 0) element.scrollTo({ top: element.scrollHeight, behavior: 'smooth' });
   }, [messages.length, pending.length]);
+  useEffect(() => {
+    const element = scroller.current;
+    if (!element || typeof ResizeObserver === 'undefined') return;
+    let lastHeight = element.clientHeight;
+    const observer = new ResizeObserver(() => {
+      const shrunk = element.clientHeight < lastHeight;
+      const distance = element.scrollHeight - element.scrollTop - lastHeight;
+      lastHeight = element.clientHeight;
+      if (shrunk && distance < 160) element.scrollTop = element.scrollHeight;
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [data]);
   useEffect(() => { void queryClient.invalidateQueries({ queryKey: ['unread-count'] }); }, [messages.length, queryClient]);
   useEffect(() => {
     const element = textarea.current;
@@ -335,10 +348,43 @@ function Thread({ id }: { id: number }) {
   );
 }
 
+/**
+ * Sur mobile, une conversation ouverte passe en plein écran et suit la zone visible
+ * (visualViewport) : le clavier et la barre du bas ne masquent plus la zone de saisie.
+ */
+function useMobileThreadViewport(active: boolean) {
+  useEffect(() => {
+    if (!active) return;
+    const root = document.documentElement;
+    const query = window.matchMedia('(max-width: 1023px)');
+    const viewport = window.visualViewport;
+    const update = () => {
+      root.style.setProperty('--vvh', `${Math.round(viewport ? viewport.height : window.innerHeight)}px`);
+      root.style.setProperty('--vv-top', `${Math.round(viewport ? viewport.offsetTop : 0)}px`);
+      root.classList.toggle('msg-thread-open', query.matches);
+    };
+    update();
+    viewport?.addEventListener('resize', update);
+    viewport?.addEventListener('scroll', update);
+    window.addEventListener('resize', update);
+    query.addEventListener('change', update);
+    return () => {
+      viewport?.removeEventListener('resize', update);
+      viewport?.removeEventListener('scroll', update);
+      window.removeEventListener('resize', update);
+      query.removeEventListener('change', update);
+      root.classList.remove('msg-thread-open');
+      root.style.removeProperty('--vvh');
+      root.style.removeProperty('--vv-top');
+    };
+  }, [active]);
+}
+
 function MessagesWorkspace() {
   const raw = useParams().id;
   const id = raw ? Number(raw) : null;
   const valid = id !== null && Number.isFinite(id) && id > 0;
+  useMobileThreadViewport(valid);
   return (
     <div className={`msg-workspace${valid ? ' has-thread' : ''}`}>
       <ConversationList activeId={valid ? id : null} />

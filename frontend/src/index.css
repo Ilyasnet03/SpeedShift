@@ -1691,6 +1691,22 @@ html[data-theme='light'] .ld-safety { border-color: rgba(5, 150, 105, 0.25); bac
 @media (min-width: 1024px) {
   .msg-workspace { grid-template-columns: 360px minmax(0, 1fr); height: calc(100dvh - 150px); min-height: 560px; }
 }
+@media (max-width: 1023px) {
+  .msg-workspace { height: calc(100dvh - 196px - env(safe-area-inset-bottom, 0px)); }
+  .msg-workspace.has-thread {
+    position: fixed; z-index: 55; top: var(--vv-top, 0px); right: 0; left: 0;
+    height: var(--vvh, 100dvh); min-height: 0; max-width: none; border: 0; border-radius: 0;
+  }
+  .msg-workspace.has-thread .msg-thread__head { padding-top: max(12px, env(safe-area-inset-top, 0px)); }
+  .msg-workspace.has-thread .msg-compose-wrap { padding-bottom: max(10px, env(safe-area-inset-bottom, 0px)); }
+  html.msg-thread-open, html.msg-thread-open body { overflow: hidden; overscroll-behavior: none; }
+  html.msg-thread-open .bottom-navigation { display: none !important; }
+}
+/* Pas de zoom automatique d'iOS à la saisie (champs < 16 px) ni au double tap. */
+html { touch-action: manipulation; }
+@media (max-width: 767px) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']), textarea, select { font-size: 16px !important; }
+}
 .msg-workspace.has-thread > .msg-list { display: none; }
 .msg-workspace:not(.has-thread) > .msg-placeholder { display: none; }
 @media (min-width: 1024px) {
@@ -1860,18 +1876,28 @@ html[data-theme='light'] .notice-btn--primary { background: #18181b; color: #fff
 .notif-group { margin-bottom: 6px; padding-left: 4px; font-family: 'Inter', sans-serif; font-size: 12px; font-weight: 600; letter-spacing: 0; text-transform: none; color: #8b8c92; }
 .notif-list { overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.07); border-radius: 16px; background: #141517; }
 .notif-row { position: relative; overflow: hidden; }
+.notif-row__slide { position: relative; z-index: 1; background-color: #141517; touch-action: pan-y; }
+.notif-row.is-unread .notif-row__slide { background-image: linear-gradient(rgb(var(--accent-rgb) / 0.045), rgb(var(--accent-rgb) / 0.045)); }
+.notif-row__bin { position: absolute; inset: 0; display: flex; align-items: center; justify-content: space-between; padding: 0 22px; background: #dc2626; color: #fff; }
+.notif-row__actions { position: absolute; right: 8px; bottom: 10px; display: flex; gap: 2px; }
+.notif-row__delete:hover { background: rgba(248, 113, 113, 0.12) !important; color: #f87171 !important; }
+.notif-hint { display: none; margin: -8px 0 0 4px; font-size: 12px; color: #8b8c92; }
+@media (hover: none) {
+  .notif-hint { display: block; }
+  .notif-row__delete { display: none; }
+}
 .notif-row + .notif-row { border-top: 1px solid rgba(255, 255, 255, 0.06); }
 .notif-row__main { display: flex; align-items: flex-start; gap: 12px; padding: 14px 40px 14px 14px; outline: none; cursor: default; transition: background-color 140ms ease; }
 .notif-row.is-link .notif-row__main, .notif-row.is-unread .notif-row__main { cursor: pointer; }
 .notif-row__main:hover { background: rgba(255, 255, 255, 0.025); }
 .notif-row__main:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
-.notif-row.is-unread { background: rgb(var(--accent-rgb) / 0.045); }
+
 .notif-row__title { font-size: 14px; font-weight: 500; color: #d4d4d8; }
 .notif-row.is-unread .notif-row__title { font-weight: 650; color: #fafafa; }
 .notif-row__time { flex: none; padding-top: 1px; font-size: 12px; color: #8b8c92; white-space: nowrap; }
 .notif-row__text { margin-top: 2px; font-size: 13px; line-height: 1.45; color: #9d9ea4; }
 .notif-dot { position: absolute; top: 20px; right: 16px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
-.notif-row__mark { position: absolute; right: 8px; bottom: 10px; display: grid; width: 28px; height: 28px; place-items: center; border-radius: 8px; color: #9d9ea4; opacity: 0; transition: opacity 140ms ease, background-color 140ms ease, color 140ms ease; }
+.notif-row__mark { display: grid; width: 28px; height: 28px; place-items: center; border-radius: 8px; color: #9d9ea4; opacity: 0; transition: opacity 140ms ease, background-color 140ms ease, color 140ms ease; }
 .notif-row:hover .notif-row__mark, .notif-row__mark:focus-visible { opacity: 1; }
 .notif-row__mark:hover { background: rgba(255, 255, 255, 0.07); color: #fff; }
 @media (hover: none) { .notif-row__mark { opacity: 1; } }
@@ -1901,7 +1927,8 @@ html[data-theme='light'] .notif-tabs__count { background: rgba(24, 24, 27, 0.07)
 html[data-theme='light'] .notif-list { border-color: rgba(24, 24, 27, 0.08); background: #fff; }
 html[data-theme='light'] .notif-row + .notif-row { border-color: rgba(24, 24, 27, 0.07); }
 html[data-theme='light'] .notif-row__main:hover { background: rgba(24, 24, 27, 0.02); }
-html[data-theme='light'] .notif-row.is-unread { background: rgb(var(--accent-rgb) / 0.05); }
+html[data-theme='light'] .notif-row__slide { background-color: #fff; }
+html[data-theme='light'] .notif-hint { color: #71717a; }
 html[data-theme='light'] .notif-row__title { color: #3f3f46; }
 html[data-theme='light'] .notif-row.is-unread .notif-row__title { color: #18181b; }
 html[data-theme='light'] .notif-row__text, html[data-theme='light'] .notif-row__time, html[data-theme='light'] .notif-group { color: #71717a; }
@@ -2027,3 +2054,30 @@ html[data-theme='light'] .my-overview__quota { border-color: rgba(24, 24, 27, 0.
   .my-card__thumb img, .my-btn__chev, .my-btn, .my-seg__btn { transition: none; }
   .my-card__thumb:hover img { transform: none; }
 }
+
+/* ---------- Profil : informations personnelles ---------- */
+.profile-info__title { font-family: 'Inter', sans-serif; font-size: 16px; font-weight: 600; letter-spacing: 0; text-transform: none; color: #f4f4f5; }
+.profile-info__grid { display: grid; gap: 1px; overflow: hidden; border-radius: 12px; background: rgba(255, 255, 255, 0.06); }
+@media (min-width: 640px) { .profile-info__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.profile-info__item { min-width: 0; padding: 12px 14px; background: #18191b; }
+.profile-info__item dt { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #8b8c92; }
+.profile-info__item dd { margin-top: 4px; overflow: hidden; font-size: 14px; font-weight: 500; color: #f4f4f5; text-overflow: ellipsis; white-space: nowrap; }
+.profile-info__saved { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 999px; background: rgba(16, 185, 129, 0.13); font-size: 13px; font-weight: 600; color: #34d399; }
+.profile-info__skeleton { height: 62px; border-radius: 12px; background: rgba(255, 255, 255, 0.05); animation: chat-pulse 1.4s ease-in-out infinite; }
+.profile-field { display: flex; flex-direction: column; gap: 6px; }
+.profile-field label { font-size: 13px; font-weight: 500; color: #c4c4c9; }
+.profile-field input { height: 42px; padding: 0 12px; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 10px; background: #111214; font-size: 15px; color: #f4f4f5; outline: none; transition: border-color 140ms ease, box-shadow 140ms ease; }
+.profile-field input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgb(var(--accent-rgb) / 0.18); }
+.profile-field input[aria-invalid='true'] { border-color: #f87171; }
+.profile-field input:disabled { opacity: 0.6; cursor: not-allowed; }
+.profile-field__error { font-size: 12px; color: #f87171; }
+.profile-field__help { font-size: 11.5px; color: #8b8c92; }
+html[data-theme='light'] .profile-info__title { color: #18181b; }
+html[data-theme='light'] .profile-info__grid { background: rgba(24, 24, 27, 0.08); }
+html[data-theme='light'] .profile-info__item { background: #fafafa; }
+html[data-theme='light'] .profile-info__item dd { color: #18181b; }
+html[data-theme='light'] .profile-info__item dt, html[data-theme='light'] .profile-field__help { color: #71717a; }
+html[data-theme='light'] .profile-field label { color: #3f3f46; }
+html[data-theme='light'] .profile-field input { border-color: rgba(24, 24, 27, 0.14); background: #fff; color: #18181b; }
+html[data-theme='light'] .profile-info__saved { color: #059669; }
+html[data-theme='light'] .profile-info__skeleton { background: rgba(24, 24, 27, 0.06); }

@@ -229,11 +229,7 @@ public class AuthenticationService {
     }
 
     private String normalizeMoroccanPhone(String phone) {
-        String digits = phone.replaceAll("[^0-9+]", "");
-        if (digits.startsWith("0")) {
-            return "+212" + digits.substring(1);
-        }
-        return digits;
+        return PhoneNumbers.normalizeMoroccan(phone);
     }
 
     private AuthResponse issueTokens(User user) {

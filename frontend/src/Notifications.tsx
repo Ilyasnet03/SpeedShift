@@ -1,9 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AnimatePresence, LayoutGroup, motion } from 'framer-motion';
-import { AlarmClock, BadgeCheck, Bell, BellOff, Check, CheckCheck, CircleAlert, Crown, Megaphone, MessageCircle, RefreshCw, type LucideIcon } from 'lucide-react';
+import { animate, AnimatePresence, LayoutGroup, motion, useMotionValue, useReducedMotion, useTransform, type PanInfo } from 'framer-motion';
+import { AlarmClock, BadgeCheck, Bell, BellOff, Check, CheckCheck, CircleAlert, Crown, Megaphone, MessageCircle, RefreshCw, Trash2, type LucideIcon } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
-import { getNotificationCount, getNotifications, markAllNotificationsRead, markNotificationRead, type AppNotification } from './services/api';
+import { deleteNotification, getNotificationCount, getNotifications, markAllNotificationsRead, markNotificationRead, type AppNotification } from './services/api';
 import { useAuthStore } from './store/authStore';
 import { useT } from './lib/i18n';
 import { timeAgo } from './lib/listingUtils';
@@ -63,40 +63,80 @@ function groupOf(value: string) {
 
 const safeLink = (link: string | null) => (link && link.startsWith('/') && !link.startsWith('//') ? link : null);
 
-function NotificationRow({ item, onRead, index }: { item: AppNotification; onRead: (id: number) => void; index: number }) {
+const SWIPE_DISTANCE = 96;
+
+function NotificationRow({ item, onRead, onDelete, index }: { item: AppNotification; onRead: (id: number) => void; onDelete: (id: number) => void; index: number }) {
   const navigate = useNavigate();
+  const reduceMotion = useReducedMotion();
   const { Icon, tone } = TYPE_STYLE[item.type] ?? TYPE_STYLE.SYSTEM_ANNOUNCEMENT;
   const link = safeLink(item.link);
+  const x = useMotionValue(0);
+  const dragged = useRef(false);
+  const binOpacity = useTransform(x, [-SWIPE_DISTANCE, -24, 0, 24, SWIPE_DISTANCE], [1, 0.35, 0, 0.35, 1]);
+  const binScale = useTransform(x, [-SWIPE_DISTANCE, 0, SWIPE_DISTANCE], [1.15, 0.7, 1.15]);
   const open = () => {
+    if (dragged.current) return;
     if (!item.read) onRead(item.id);
     if (link) navigate(link);
+  };
+  const remove = (direction: 1 | -1) => {
+    if (reduceMotion) { onDelete(item.id); return; }
+    void animate(x, direction * (window.innerWidth || 480), { duration: 0.2, ease: EASE }).then(() => onDelete(item.id));
+  };
+  const onDragEnd = (_: unknown, info: PanInfo) => {
+    window.setTimeout(() => { dragged.current = false; }, 0);
+    const far = Math.abs(info.offset.x) > SWIPE_DISTANCE;
+    const fast = Math.abs(info.velocity.x) > 650 && Math.abs(info.offset.x) > 30;
+    if (far || fast) remove(info.offset.x < 0 ? -1 : 1);
+    else void animate(x, 0, { type: 'spring', stiffness: 520, damping: 38 });
   };
   return (
     <motion.li
       layout="position"
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0, transition: { duration: 0.32, delay: Math.min(index, 10) * 0.035, ease: EASE } }}
-      exit={{ opacity: 0, height: 0, marginTop: 0, transition: { duration: 0.24, ease: EASE } }}
+      exit={{ opacity: 0, height: 0, transition: { duration: 0.24, ease: EASE } }}
       className={`notif-row${item.read ? '' : ' is-unread'}${link ? ' is-link' : ''}`}
     >
-      <div role={link ? 'link' : undefined} tabIndex={0} onClick={open} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); open(); } }} className="notif-row__main">
-        <span className={`notif-icon notif-icon--${tone}`}><Icon size={17} aria-hidden="true" /></span>
-        <div className="min-w-0 flex-1">
-          <div className="flex items-start justify-between gap-3">
-            <p className="notif-row__title">{item.title}</p>
-            <time className="notif-row__time" dateTime={item.createdAt} title={new Date(item.createdAt).toLocaleString('fr-MA')}>{timeAgo(item.createdAt)}</time>
+      <motion.div className="notif-row__bin" style={{ opacity: binOpacity }} aria-hidden="true">
+        <motion.span style={{ scale: binScale }}><Trash2 size={18} /></motion.span>
+        <motion.span style={{ scale: binScale }}><Trash2 size={18} /></motion.span>
+      </motion.div>
+      <motion.div
+        className="notif-row__slide"
+        style={{ x }}
+        drag={reduceMotion ? false : 'x'}
+        dragDirectionLock
+        dragConstraints={{ left: 0, right: 0 }}
+        dragElastic={0.9}
+        dragMomentum={false}
+        onDragStart={() => { dragged.current = true; }}
+        onDragEnd={onDragEnd}
+      >
+        <div role={link ? 'link' : undefined} tabIndex={0} onClick={open} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); open(); } }} className="notif-row__main">
+          <span className={`notif-icon notif-icon--${tone}`}><Icon size={17} aria-hidden="true" /></span>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-start justify-between gap-3">
+              <p className="notif-row__title">{item.title}</p>
+              <time className="notif-row__time" dateTime={item.createdAt} title={new Date(item.createdAt).toLocaleString('fr-MA')}>{timeAgo(item.createdAt)}</time>
+            </div>
+            <p className="notif-row__text">{item.message}</p>
           </div>
-          <p className="notif-row__text">{item.message}</p>
+          <AnimatePresence>
+            {!item.read && <motion.span key="dot" className="notif-dot" aria-label="Non lue" initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0, opacity: 0 }} transition={{ type: 'spring', stiffness: 600, damping: 28 }} />}
+          </AnimatePresence>
         </div>
-        <AnimatePresence>
-          {!item.read && <motion.span key="dot" className="notif-dot" aria-label="Non lue" initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0, opacity: 0 }} transition={{ type: 'spring', stiffness: 600, damping: 28 }} />}
-        </AnimatePresence>
-      </div>
-      {!item.read && (
-        <button type="button" className="notif-row__mark" onClick={() => onRead(item.id)} aria-label="Marquer comme lue" title="Marquer comme lue">
-          <Check size={15} />
-        </button>
-      )}
+        <div className="notif-row__actions">
+          {!item.read && (
+            <button type="button" className="notif-row__mark" onClick={() => onRead(item.id)} aria-label="Marquer comme lue" title="Marquer comme lue">
+              <Check size={15} />
+            </button>
+          )}
+          <button type="button" className="notif-row__mark notif-row__delete" onClick={() => remove(-1)} aria-label="Supprimer la notification" title="Supprimer">
+            <Trash2 size={15} />
+          </button>
+        </div>
+      </motion.div>
     </motion.li>
   );
 }
@@ -113,6 +153,12 @@ export function NotificationsPage() {
   const mark = useMutation({
     mutationFn: markNotificationRead,
     onMutate: (id) => setRead([id]),
+    onError: () => void query.refetch(),
+    onSettled: refreshCount
+  });
+  const remove = useMutation({
+    mutationFn: deleteNotification,
+    onMutate: (id) => client.setQueryData<AppNotification[]>(key, (items) => items?.filter((item) => item.id !== id)),
     onError: () => void query.refetch(),
     onSettled: refreshCount
   });
@@ -160,7 +206,7 @@ export function NotificationsPage() {
         </div>
       </LayoutGroup>
 
-      {(mark.isError || markAll.isError) && <p role="alert" className="mt-3 text-sm text-red-400">{t('Action impossible. Réessayez.')}</p>}
+      {(mark.isError || markAll.isError || remove.isError) && <p role="alert" className="mt-3 text-sm text-red-400">{t('Action impossible. Réessayez.')}</p>}
 
       {query.isLoading ? (
         <div className="notif-skeleton" role="status" aria-label="Chargement">{[0, 1, 2, 3].map((item) => <div key={item}><span /><p><i /><i /></p></div>)}</div>
@@ -170,17 +216,18 @@ export function NotificationsPage() {
         <motion.div className="notif-empty" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, ease: EASE }}>
           <span>{filter === 'unread' ? <CheckCheck size={20} /> : <BellOff size={20} />}</span>
           <p className="font-semibold text-white">{filter === 'unread' ? 'Tout est lu' : t('Aucune notification pour le moment.')}</p>
-          <p>{filter === 'unread' ? 'Les nouvelles alertes apparaîtront ici.' : 'Messages, annonces et abonnements : tout arrivera ici.'}</p>
+          <p>{filter === 'unread' ? 'Les nouvelles alertes apparaîtront ici.' : 'Annonces, abonnements et nouveautés : tout arrivera ici.'}</p>
         </motion.div>
       ) : (
         <div className="mt-4 space-y-6">
+          <p className="notif-hint">Glissez une notification vers la gauche ou la droite pour la supprimer.</p>
           <AnimatePresence initial={false}>
             {groups.map(([label, entries]) => (
               <motion.section key={label} layout="position" exit={{ opacity: 0 }} aria-label={label}>
                 <h2 className="notif-group">{label}</h2>
                 <ul className="notif-list">
                   <AnimatePresence>
-                    {entries.map((item) => <NotificationRow key={item.id} item={item} index={rowIndex++} onRead={(id) => mark.mutate(id)} />)}
+                    {entries.map((item) => <NotificationRow key={item.id} item={item} index={rowIndex++} onRead={(id) => mark.mutate(id)} onDelete={(id) => remove.mutate(id)} />)}
                   </AnimatePresence>
                 </ul>
               </motion.section>

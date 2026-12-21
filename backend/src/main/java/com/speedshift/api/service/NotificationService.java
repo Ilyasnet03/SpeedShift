@@ -147,6 +147,13 @@ public class NotificationService {
     }
 
     @Transactional
+    public void delete(Long notificationId, Long userId) {
+        Notification notification = notificationRepository.findByIdAndUserId(notificationId, userId)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Notification introuvable."));
+        notificationRepository.delete(notification);
+    }
+
+    @Transactional
     public void markAllAsRead(Long userId) {
         notificationRepository.findUnreadByUserId(userId).forEach(notification -> {
             notification.setRead(true);

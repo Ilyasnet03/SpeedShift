@@ -30,16 +30,13 @@ public class MessagingService {
     private final MessageRepository messageRepository;
     private final ListingRepository listingRepository;
     private final UserRepository userRepository;
-    private final NotificationService notificationService;
 
     public MessagingService(ConversationRepository conversationRepository, MessageRepository messageRepository,
-                            ListingRepository listingRepository, UserRepository userRepository,
-                            NotificationService notificationService) {
+                            ListingRepository listingRepository, UserRepository userRepository) {
         this.conversationRepository = conversationRepository;
         this.messageRepository = messageRepository;
         this.listingRepository = listingRepository;
         this.userRepository = userRepository;
-        this.notificationService = notificationService;
     }
 
     @Transactional
@@ -106,11 +103,8 @@ public class MessagingService {
             .conversationId(conversation.getId()).senderId(sender.getId()).body(text).createdAt(now).build());
         conversation.setLastMessageAt(now);
         conversationRepository.save(conversation);
-        Long recipientId = sender.getId().equals(conversation.getBuyerId()) ? conversation.getSellerId() : conversation.getBuyerId();
-        notificationService.createNotification(recipientId,
-            com.speedshift.api.entity.Notification.NotificationType.NEW_MESSAGE,
-            "Nouveau message", "Vous avez reçu un nouveau message.",
-            conversation.getListingId(), sender.getId(), "/messages/" + conversation.getId());
+        // Pas de notification : les nouveaux messages sont signalés par le badge « Messages »
+        // (compteur des conversations non lues), pas dans la cloche des notifications.
     }
 
     private ConversationDetail detail(Conversation conversation, User viewer) {
