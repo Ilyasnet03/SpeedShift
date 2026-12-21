@@ -19,4 +19,7 @@ public interface ListingEventRepository extends JpaRepository<ListingEvent, Long
     List<Object[]> countByListingAndType(@Param("ids") Collection<Long> ids);
 
     List<ListingEvent> findByCreatedAtAfter(LocalDateTime since);
+
+    @Query("select e.eventType, count(e) from ListingEvent e where e.listingId in :ids and e.createdAt >= :from and e.createdAt < :to group by e.eventType")
+    List<Object[]> countByTypeBetween(@Param("ids") Collection<Long> ids, @Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
 }

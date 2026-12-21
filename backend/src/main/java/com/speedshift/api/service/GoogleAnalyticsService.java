@@ -35,6 +35,8 @@ import org.springframework.stereotype.Service;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -43,6 +45,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.IntStream;
 
 @Service
@@ -53,8 +56,14 @@ public class GoogleAnalyticsService {
     private static final DateTimeFormatter GA_DATE_FORMAT = DateTimeFormatter.BASIC_ISO_DATE;
     private static final List<String> CONVERSION_EVENTS = List.of("sign_up", "listing_contact");
 
+    /** Les rapports GA4 sont coûteux en quota : on garde chaque période 10 minutes en mémoire. */
+    private static final Duration CACHE_TTL = Duration.ofMinutes(10);
+
+    private record CachedReport(GoogleAnalyticsResponse report, Instant expiresAt) {}
+
     private final String propertyId;
     private final String credentialsJson;
+    private final Map<Integer, CachedReport> cache = new ConcurrentHashMap<>();
 
     public GoogleAnalyticsService(
         @Value("${app.google-analytics.property-id:}") String propertyId,
@@ -69,6 +78,16 @@ public class GoogleAnalyticsService {
         if (propertyId.isBlank() || credentialsJson.isBlank()) {
             return emptyReport(days);
         }
+        CachedReport cached = cache.get(days);
+        if (cached != null && cached.expiresAt().isAfter(Instant.now())) {
+            return cached.report();
+        }
+        GoogleAnalyticsResponse fresh = fetchReport(days);
+        cache.put(days, new CachedReport(fresh, Instant.now().plus(CACHE_TTL)));
+        return fresh;
+    }
+
+    private GoogleAnalyticsResponse fetchReport(int days) {
 
         try {
             GoogleCredentials credentials = GoogleCredentials.fromStream(
@@ -83,7 +102,7 @@ public class GoogleAnalyticsService {
             try (BetaAnalyticsDataClient client = createClient(credentials);
                  AlphaAnalyticsDataClient funnelClient = createFunnelClient(credentials)) {
                 RunReportResponse totals = runReport(client, property, dateRange,
-                    List.of(), List.of("activeUsers", "sessions", "screenPageViews"), null, null, 0);
+                    List.of(), List.of("activeUsers", "sessions", "screenPageViews", "engagementRate", "averageSessionDuration"), null, null, 0);
                 RunReportResponse daily = runReport(client, property, dateRange,
                     List.of("date"), List.of("activeUsers", "sessions", "screenPageViews"), null, null, 0);
                 RunReportResponse sources = runReport(client, property, dateRange,
@@ -148,7 +167,9 @@ public class GoogleAnalyticsService {
                     conversionUsers(conversions, "listing_contact"),
                     conversionSources(conversionsBySource),
                     sourceTrends(sourceTrends),
-                    funnelSteps(funnel)
+                    funnelSteps(funnel),
+                    decimalMetric(totals, 3),
+                    decimalMetric(totals, 4)
                 );
             }
         } catch (IOException exception) {
@@ -158,7 +179,7 @@ public class GoogleAnalyticsService {
 
     private GoogleAnalyticsResponse emptyReport(int days) {
         return new GoogleAnalyticsResponse(false, days, 0, 0, 0, List.of(), List.of(), List.of(), List.of(),
-            List.of(), List.of(), List.of(), 0, 0, List.of(), List.of(), List.of());
+            List.of(), List.of(), List.of(), 0, 0, List.of(), List.of(), List.of(), 0, 0);
     }
 
     private BetaAnalyticsDataClient createClient(GoogleCredentials credentials) throws IOException {
@@ -312,6 +333,16 @@ public class GoogleAnalyticsService {
 
     private long metricValue(RunReportResponse response, int index) {
         return response.getRowsCount() == 0 ? 0 : value(response.getRows(0), index);
+    }
+
+    private double decimalMetric(RunReportResponse response, int index) {
+        if (response.getRowsCount() == 0 || response.getRows(0).getMetricValuesCount() <= index) return 0;
+        String raw = response.getRows(0).getMetricValues(index).getValue();
+        try {
+            return raw.isBlank() ? 0 : Double.parseDouble(raw);
+        } catch (NumberFormatException exception) {
+            return 0;
+        }
     }
 
     private long value(com.google.analytics.data.v1beta.Row row, int index) {

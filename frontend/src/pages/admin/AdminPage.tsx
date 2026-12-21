@@ -1,6 +1,7 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, ChevronRight, UserRound } from 'lucide-react';
+import { ArrowLeft, ChevronRight, Download, Flag, Printer, RefreshCw, UserRound } from 'lucide-react';
+import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import { type AdminListingStatus, type AdminUser, deleteAdminListing, deleteAdminUser, getAdminActivity, getAdminListings, getAdminListingViews, getAdminOverview, getAdminSiteVisits, getAdminStats, getAdminUsers, getVisitorStats, setAdminListingBoost, setAdminListingStatus, setAdminUserCertification, setAdminUserEnabled, setAdminUserPremium, setAdminUserPro, setAdminUserRole } from '../../services/api';
 import { useAuthStore } from '../../store/authStore';
@@ -8,13 +9,14 @@ import { useT } from '../../lib/i18n';
 import { LoadingImage } from '../../LoadingImage';
 import { AdminAgenciesTab } from '../../AdminAgenciesTab';
 import { AdminSubscriptionsTab } from '../../growth';
-import { AdminAnalyticsTab, AdminAuditTab, AdminReportsTab } from '../../features';
+import { AdminAuditTab, AdminReportsTab } from '../../features';
+import { AdminAnalyticsTab } from './AnalyticsTab';
 import { formatPrice, getListingFirstImage } from '../../lib/listingUtils';
 import { ErrorPanel, LoadingPanel } from '../../components/StatusPanels';
 import { CertifiedBadge } from '../../components/listing/ListingCard';
 import { AreaChart } from '../../components/charts';
 import { AdminViewAdjustment } from '../ListingDetailPage';
-import { formatDuration, localDay, type Period, periodRange } from './adminUtils';
+import { deviceFromUserAgent, formatDuration, localDay, pageLabel, type Period, periodRange } from './adminUtils';
 import { DashboardOverview } from './DashboardOverview';
 
 export function UserPremiumControls({ user, refresh }: { user: AdminUser; refresh: () => Promise<void> }) {
@@ -25,7 +27,7 @@ export function UserPremiumControls({ user, refresh }: { user: AdminUser; refres
     onSuccess: async () => { setExpiresAt(''); setValidationError(''); await refresh(); }
   });
   const pro = useMutation({
-    mutationFn: (until: string | null) => setAdminUserPro(user.id, until),
+    mutationFn: ({ until, plan }: { until: string | null; plan?: 'PRO' | 'PRO_PLUS' }) => setAdminUserPro(user.id, until, plan),
     onSuccess: refresh
   });
   const certification = useMutation({
@@ -59,10 +61,12 @@ export function UserPremiumControls({ user, refresh }: { user: AdminUser; refres
       </button>
       <div className="flex flex-wrap items-center gap-2">
         <span className={user.proUntil && new Date(user.proUntil).getTime() > Date.now() ? 'text-amber-400' : 'text-stone/70'}>
-          {user.proUntil && new Date(user.proUntil).getTime() > Date.now() ? `Pro jusqu’au ${new Date(user.proUntil).toLocaleDateString('fr-MA')}` : 'Pro inactif'}
+          {user.proUntil && new Date(user.proUntil).getTime() > Date.now() ? `${user.proPlan === 'PRO_PLUS' ? 'Pro+' : 'Pro'} jusqu’au ${new Date(user.proUntil).toLocaleDateString('fr-MA')}` : 'Pro inactif'}
         </span>
-        <button type="button" disabled={pro.isPending} onClick={() => pro.mutate(new Date(Date.now() + 30 * 86400000).toISOString())} className="rounded-full border border-amber-400/40 px-3 py-2 text-xs text-white disabled:opacity-50">Activer Pro 30 j (124 DH)</button>
-        {user.proUntil && <button type="button" disabled={pro.isPending} onClick={() => pro.mutate(null)} className="rounded-full border border-white/10 px-3 py-2 text-xs text-white disabled:opacity-50">Retirer Pro</button>}
+        <button type="button" disabled={pro.isPending} onClick={() => pro.mutate({ until: new Date(Date.now() + 30 * 86400000).toISOString(), plan: 'PRO' })} className="rounded-full border border-amber-400/40 px-3 py-2 text-xs text-white disabled:opacity-50">Pro 30 j (249 DH)</button>
+        <button type="button" disabled={pro.isPending} onClick={() => pro.mutate({ until: new Date(Date.now() + 30 * 86400000).toISOString(), plan: 'PRO_PLUS' })} className="rounded-full border border-amber-400/40 px-3 py-2 text-xs text-white disabled:opacity-50">Pro+ 30 j (499 DH)</button>
+        <button type="button" disabled={pro.isPending} onClick={() => pro.mutate({ until: new Date(Date.now() + 14 * 86400000).toISOString(), plan: 'PRO' })} className="rounded-full border border-emerald-400/40 px-3 py-2 text-xs text-white disabled:opacity-50">Essai Pro 14 j</button>
+        {user.proUntil && <button type="button" disabled={pro.isPending} onClick={() => pro.mutate({ until: null })} className="rounded-full border border-white/10 px-3 py-2 text-xs text-white disabled:opacity-50">Retirer Pro</button>}
       </div>
       {user.speedshiftCertified && <CertifiedBadge />}
       {(validationError || premium.isError || certification.isError) && <p role="alert" className="text-xs text-red-400">{validationError || 'Action impossible. Vérifiez vos droits et réessayez.'}</p>}
@@ -201,15 +205,15 @@ export function AdminPage() {
     { id: 'audit', label: t("Journal d'audit") }
   ];
   const changeSection = (next: typeof section) => { setSection(next); setSearch(''); };
-  const tabClass = (tab: typeof section) =>
-    `rounded-full px-5 py-3 text-sm font-medium transition ${section === tab ? 'bg-ember text-white' : 'border border-white/10 bg-white/5 text-stone hover:text-white'}`;
 
   return (
     <div className="admin-page space-y-6 sm:space-y-8">
-      <div>
-        <div className="text-[10px] uppercase tracking-[0.28em] text-ember">Espace sécurisé</div>
-        <h1 className="mt-2 font-display text-3xl uppercase text-white sm:text-5xl">Dashboard admin</h1>
-        <p className="mt-2 text-sm text-stone/75 sm:mt-3 sm:text-base">Statistiques, comptes et annonces de la marketplace.</p>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <div className="text-[11px] font-medium uppercase tracking-[0.22em] text-ember">Administration</div>
+          <h1 className="mt-1 font-display text-3xl uppercase text-white sm:text-4xl">Tableau de bord</h1>
+        </div>
+        <p className="text-sm text-stone/70">{new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
       </div>
 
       <nav aria-label="Sections du dashboard">
@@ -222,8 +226,13 @@ export function AdminPage() {
             {sections.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
           </select>
         </label>
-        <div className="hidden flex-wrap gap-3 sm:flex">
-          {sections.map((item) => <button key={item.id} type="button" aria-pressed={section === item.id} className={tabClass(item.id)} onClick={() => changeSection(item.id)}>{item.label}</button>)}
+        <div className="admin-segmented hidden sm:inline-flex">
+          {sections.map((item) => (
+            <button key={item.id} type="button" aria-pressed={section === item.id} onClick={() => changeSection(item.id)}>
+              {section === item.id && <motion.span layoutId="admin-tab-pill" className="admin-segmented__pill" transition={{ type: 'spring', stiffness: 420, damping: 36 }} />}
+              <span>{item.label}{item.id === 'reports' && reportsCount > 0 && <span className="ml-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-white/90 px-1 text-[10px] font-bold text-black">{reportsCount}</span>}</span>
+            </button>
+          ))}
         </div>
       </nav>
 
@@ -236,9 +245,8 @@ export function AdminPage() {
       {(mutationError || deleteListingMutation.isError) && <p role="alert" className="text-sm text-red-400">Action impossible. {deleteListingMutation.error instanceof Error ? deleteListingMutation.error.message : 'Vérifiez les droits et réessayez.'}</p>}
 
       {section === 'stats' && (
-        <div className="space-y-4 rounded-[24px] border border-white/10 bg-[#121416] p-4 sm:p-5 print:hidden">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-            <h2 className="font-display text-2xl uppercase text-white sm:text-3xl">Tableau de bord - Vue d'ensemble</h2>
+        <div className="space-y-3 print:hidden">
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <label className="block space-y-1.5 sm:hidden">
               <span className="text-xs font-medium uppercase tracking-wider text-stone">{t('Période')}</span>
               <select value={period} onChange={(event) => {
@@ -248,10 +256,19 @@ export function AdminPage() {
                 {periodOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
               </select>
             </label>
-            <div className="hidden flex-wrap items-center gap-2 sm:flex" role="group" aria-label="Période">
+            <div className="admin-segmented hidden sm:inline-flex" role="group" aria-label="Période">
               {periodOptions.map(([value, label]) => (
-                <button key={value} type="button" aria-pressed={period === value} onClick={() => setPeriod(value)} className={`rounded-full px-4 py-2 text-sm transition ${period === value ? 'bg-ember text-white' : 'border border-white/10 text-stone hover:text-white'}`}>{label}</button>
+                <button key={value} type="button" aria-pressed={period === value} onClick={() => setPeriod(value)}>
+                  {period === value && <motion.span layoutId="admin-period-pill" className="admin-segmented__pill" transition={{ type: 'spring', stiffness: 420, damping: 36 }} />}
+                  <span>{label}</span>
+                </button>
               ))}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={() => void refreshAdminData()} className="press inline-flex items-center gap-1.5 rounded-full border border-white/10 px-3.5 py-2 text-sm text-white hover:bg-white/5"><RefreshCw size={14} aria-hidden="true" /> Actualiser</button>
+              <button type="button" onClick={exportCsv} className="press inline-flex items-center gap-1.5 rounded-full border border-white/10 px-3.5 py-2 text-sm text-white hover:bg-white/5"><Download size={14} aria-hidden="true" /> CSV</button>
+              <button type="button" onClick={() => window.print()} className="press inline-flex items-center gap-1.5 rounded-full border border-white/10 px-3.5 py-2 text-sm text-white hover:bg-white/5"><Printer size={14} aria-hidden="true" /> PDF</button>
+              {reportsCount > 0 && <button type="button" onClick={() => setSection('reports')} className="btn-accent inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-medium"><Flag size={14} aria-hidden="true" /> {reportsCount} signalement{reportsCount > 1 ? 's' : ''}</button>}
             </div>
           </div>
           {period === 'custom' && (
@@ -260,19 +277,13 @@ export function AdminPage() {
               <label className="flex items-center gap-2">Au <input type="date" value={customTo} min={customFrom || undefined} onChange={(event) => setCustomTo(event.target.value)} className="rounded-xl border border-white/10 bg-[#0d0f10] p-2 text-white" /></label>
             </div>
           )}
-          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:gap-3">
-            <button type="button" onClick={() => setSection('reports')} className="col-span-2 rounded-full bg-ember px-4 py-2 text-sm font-medium text-white">Signalements ouverts ({reportsCount})</button>
-            <button type="button" onClick={exportCsv} className="rounded-full border border-white/10 px-4 py-2 text-sm text-white">Exporter CSV</button>
-            <button type="button" onClick={() => window.print()} className="rounded-full border border-white/10 px-4 py-2 text-sm text-white">Exporter PDF</button>
-            <button type="button" onClick={() => setSection('reports')} className="col-span-2 rounded-full border border-white/10 px-4 py-2 text-sm text-white">Gérer les utilisateurs signalés</button>
-          </div>
         </div>
       )}
 
       {section === 'stats' && (
         [statsQuery, overviewQuery, usersQuery, listingsQuery, viewsQuery, visitsQuery, visitorStatsQuery, ...(range.from <= range.to ? [activityQuery] : [])].some((query) => query.isLoading) ? <LoadingPanel /> : [statsQuery, overviewQuery, usersQuery, listingsQuery, viewsQuery, visitsQuery, visitorStatsQuery, ...(range.from <= range.to ? [activityQuery] : [])].some((query) => query.isError) || !statsQuery.data || !visitorStatsQuery.data ? <ErrorPanel onRetry={() => void Promise.all([statsQuery, overviewQuery, usersQuery, listingsQuery, viewsQuery, visitsQuery, visitorStatsQuery, ...(range.from <= range.to ? [activityQuery] : [])].filter((query) => query.isError).map((query) => query.refetch()))} /> : (
           <>
-          <p className="text-xs text-stone/70">Audience et temps actif limités aux 90 derniers jours conservés. Un visiteur unique correspond à un navigateur, pas nécessairement à une personne.</p>
+          <p className="sr-only">Audience et temps actif limités aux 90 derniers jours conservés.</p>
           <DashboardOverview
             stats={statsQuery.data}
             overview={overviewQuery.data}
@@ -322,7 +333,7 @@ export function AdminPage() {
             <div className="overflow-x-auto rounded-[24px] border border-white/10 bg-[#121416]">
               <table className="admin-responsive-table w-full min-w-[700px] text-left text-sm">
                 <thead className="border-b border-white/10 text-xs uppercase tracking-wider text-stone/60">
-                  <tr><th className="p-4">Date</th><th className="p-4">Visiteur</th><th className="p-4">Page</th></tr>
+                  <tr><th className="p-4">Date</th><th className="p-4">Visiteur</th><th className="p-4">Page</th><th className="p-4">Appareil</th></tr>
                 </thead>
                 <tbody>
                   {visitsQuery.data.map((visit) => (
@@ -331,7 +342,8 @@ export function AdminPage() {
                       <td data-label="Visiteur" className="p-4">
                         {visit.userId ? <><div className="font-medium text-white">{visit.firstName} {visit.lastName}</div><div className="text-xs text-stone/60">{visit.email}</div></> : <><div className="font-medium text-white">Anonyme</div><div className="text-xs text-stone/60">#{visit.visitorId.slice(0, 8)}</div></>}
                       </td>
-                      <td data-label="Page" className="p-4">{visit.path}</td>
+                      <td data-label="Page" className="p-4"><div className="text-white">{pageLabel(visit.path)}</div><div className="text-xs text-stone/60">{visit.path}</div></td>
+                      <td data-label="Appareil" className="p-4">{deviceFromUserAgent(visit.userAgent)}</td>
                     </tr>
                   ))}
                 </tbody>

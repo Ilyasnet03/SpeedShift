@@ -24,6 +24,7 @@ import { AccountPage } from './pages/AccountPage';
 import { AboutPage, ContactPage, SafetyPage } from './pages/InfoPages';
 import { LegalNoticePage, PrivacyPage, TermsPage } from './pages/LegalPages';
 import { CookieConsent } from './components/CookieConsent';
+import { PwaPrompts } from './components/PwaPrompts';
 import { LoadingPanel } from './components/StatusPanels';
 
 // L'administration (graphiques, tableaux) n'est chargée que par les administrateurs.
@@ -47,8 +48,16 @@ function App() {
 
   useEffect(() => {
     trackVisit(location.pathname);
-    trackPageView(location.pathname + location.search);
-    if (!location.pathname.startsWith('/listing/')) setPageMeta(titleForPath(location.pathname));
+    const path = location.pathname + location.search;
+    if (!location.pathname.startsWith('/listing/')) {
+      setPageMeta(titleForPath(location.pathname));
+      trackPageView(path);
+      return;
+    }
+    // Fiche annonce : la page envoie elle-même la page vue une fois le titre connu ;
+    // filet de sécurité si l'annonce ne se charge pas.
+    const fallback = window.setTimeout(() => trackPageView(path), 3000);
+    return () => window.clearTimeout(fallback);
   }, [location.pathname]);
   useEffect(() => startHeartbeat(), []);
   useEffect(() => {
@@ -101,7 +110,7 @@ function App() {
           <Route path="/login" element={<LoginPage />} />
           <Route path="/account" element={<RequireAuth><AccountPage /></RequireAuth>} />
           <Route path="/notifications" element={<RequireAuth><NotificationsPage /></RequireAuth>} />
-          <Route path="/subscription" element={<RequireAuth><SubscriptionPage /></RequireAuth>} />
+          <Route path="/subscription" element={<SubscriptionPage />} />
           <Route path="/ma-boutique" element={<RequireAuth><DealerDashboardPage /></RequireAuth>} />
           <Route path="/boutique/:id" element={<DealerStorePage renderListing={(listing) => <ListingCard listing={listing} />} />} />
           <Route path="/marketplace" element={<Navigate to="/catalog" replace />} />
@@ -132,6 +141,7 @@ function App() {
       <CompareBar />
       <BottomNavigation />
       <CookieConsent />
+      <PwaPrompts />
     </div>
   );
 }

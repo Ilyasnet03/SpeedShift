@@ -63,6 +63,11 @@ public class Listing {
     private Boolean featured;
     private LocalDateTime expiresAt;
     private java.time.Instant boostedUntil;
+    /** « Remonter en tête » : remplace la date de publication pour le tri par récence. */
+    private LocalDateTime bumpedAt;
+    private java.time.Instant urgentUntil;
+    /** Place dans la vitrine de la page d'accueil. */
+    private java.time.Instant showcaseUntil;
     private Boolean expiryReminderSent;
     private Boolean showPhone;
     

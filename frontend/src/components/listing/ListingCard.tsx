@@ -1,8 +1,9 @@
 import { memo, useState } from 'react';
 import { motion } from 'framer-motion';
-import { ArrowLeft, CalendarDays, Clock, Heart, MapPin, ShieldCheck, Star } from 'lucide-react';
+import { ArrowLeft, CalendarDays, Clock, Heart, MapPin, ShieldCheck, Siren, Star } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { thumbUrl } from '../../services/api';
+import { trackFavorite } from '../../lib/analytics';
 import { useAuthStore } from '../../store/authStore';
 import { useFavoritesStore } from '../../store/favoritesStore';
 import { useT } from '../../lib/i18n';
@@ -98,6 +99,7 @@ export const ListingCard = memo(function ListingCard({ listing, compact = false,
             </div>
           )}
           {compact && listing.sellerCertified && <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-md bg-emerald-700 px-2 py-1 text-[10px] font-semibold text-white"><ShieldCheck size={13} /> Certifié</span>}
+          {listing.urgent && <span className={`urgent-badge absolute ${compact ? 'bottom-2 left-2' : 'bottom-3 left-3'}`}><Siren size={12} aria-hidden="true" /> Urgent</span>}
           {listing.sellerPremium && <span role="img" aria-label={t('Annonce mise en avant')} title={t('Annonce mise en avant')} className="absolute bottom-2 right-2 rounded-full bg-black/70 p-1 text-amber-400"><Star size={12} className="fill-current" aria-hidden="true" /></span>}
           {!compact && (!isPart || status === 'sold' || status === 'reserved') && (
             <span className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-black/55 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-md"><span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${status === 'sold' ? 'bg-neutral-400' : status === 'reserved' ? 'bg-amber-400' : 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.9)]'}`} />{status === 'sold' ? 'Vendu' : status === 'reserved' ? 'Réservé' : 'Disponible'}</span>
@@ -106,7 +108,7 @@ export const ListingCard = memo(function ListingCard({ listing, compact = false,
             type="button"
             aria-label={liked ? 'Retirer des favoris' : 'Ajouter aux favoris'}
             aria-pressed={liked}
-            onClick={() => { if (!liked) setPopKey((value) => value + 1); toggleFavorite(userKey, listing.id); }}
+            onClick={() => { if (!liked) setPopKey((value) => value + 1); trackFavorite(listing.id, !liked); toggleFavorite(userKey, listing.id); }}
             className="press absolute right-3 top-3 rounded-full bg-black/40 p-2 text-white backdrop-blur-md hover:bg-black/60"
           >
             <Heart key={popKey} size={18} className={`${liked ? 'fill-ember text-ember' : ''}${popKey > 0 && liked ? ' heart-pop' : ''}`} />

@@ -2,6 +2,8 @@ import logoSpeedshift from '../assets/logo-speedshift.jpeg';
 import { useEffect, useRef, useState } from 'react';
 import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useDebouncedValue } from '../hooks/useDebouncedValue';
+import { useInfiniteScroll } from '../hooks/useInfiniteScroll';
+import { trackCategory, trackSearch } from '../lib/analytics';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowRight, ChevronRight, Rocket, RotateCcw, Search, SearchX, ShieldCheck, SlidersHorizontal, Zap } from 'lucide-react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
@@ -15,6 +17,7 @@ import { ErrorPanel } from '../components/StatusPanels';
 import { CatalogSkeleton, ListingCardSkeleton } from '../components/Skeletons';
 import { ListingCard } from '../components/listing/ListingCard';
 import { CategoryWheel } from '../components/CategoryWheel';
+import { revealSearch } from '../lib/searchFocus';
 
 export function CatalogBanner() {
   const t = useT();
@@ -62,7 +65,7 @@ export function CatalogBanner() {
           <div className="catalog-banner__content catalog-banner__slide" key="boost">
             <h1>{t('Boostez vos ventes !')}<br /><span>{t('Soyez vu en premier !')}</span></h1>
             <p><Rocket size={15} /> {t('Annonces prioritaires dans les résultats')}</p>
-            {contactUrl ? <a href={contactUrl} target="_blank" rel="noopener noreferrer">{t('Activer mon Boost (99 DH/mois)')} <ChevronRight size={16} /></a> : <p role="alert">{t('Numéro WhatsApp indisponible.')}</p>}
+            {contactUrl ? <a href={contactUrl} target="_blank" rel="noopener noreferrer">{t('Passer Premium (99 DH/mois)')} <ChevronRight size={16} /></a> : <p role="alert">{t('Numéro WhatsApp indisponible.')}</p>}
           </div>
         ) : (
           <div className="catalog-banner__content catalog-banner__slide" key="market">
@@ -119,7 +122,8 @@ export function CatalogPage() {
   });
   const { isLoading } = listingsQuery;
   const data = listingsQuery.data?.pages.flatMap((page) => page.content);
-  const totalResults = listingsQuery.data?.pages[0]?.totalElements ?? 0;
+  const { hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage } = listingsQuery;
+  const loadMoreRef = useInfiniteScroll(() => { void fetchNextPage(); }, Boolean(hasNextPage) && !isFetchingNextPage && !isFetchNextPageError);
   const recentCount = listingsQuery.data?.pages[0]?.recentCount ?? 0;
 
   useEffect(() => {
@@ -129,8 +133,8 @@ export function CatalogPage() {
 
   useEffect(() => {
     if ((location.state as { focusSearch?: boolean } | null)?.focusSearch && data && focusedSearchLocation.current !== location.key) {
-      searchInputRef.current?.focus();
       focusedSearchLocation.current = location.key;
+      revealSearch(searchInputRef.current);
     }
   }, [location.key, location.state, data]);
 
@@ -142,11 +146,11 @@ export function CatalogPage() {
     return <CatalogSkeleton />;
   }
 
-  const applySearch = () => setSearchParams((previous) => {
+  const applySearch = () => { trackSearch(query, { category: category ?? 'Toutes', city: appliedCity || undefined }); setSearchParams((previous) => {
     const next = new URLSearchParams(previous);
     query.trim() ? next.set('query', query.trim()) : next.delete('query');
     return next;
-  });
+  }); };
   const resetSearch = () => {
     setQuery('');
     setCity('');
@@ -158,7 +162,7 @@ export function CatalogPage() {
   return (
     <div className="catalog-page space-y-5">
       <CatalogBanner />
-      <section className="catalog-search-panel surface-card p-3 sm:p-4" aria-label="Recherche">
+      <section id="catalog-search" className="catalog-search-panel surface-card p-3 sm:p-4" aria-label="Recherche">
         <div className="catalog-search-bar flex w-full items-center gap-2 rounded-2xl border border-white/10 bg-black/20 p-1.5">
           <Search size={18} className="ml-2.5 shrink-0 text-stone" aria-hidden="true" />
           <label htmlFor="catalog-query" className="sr-only">Rechercher</label>
@@ -175,11 +179,14 @@ export function CatalogPage() {
             <option value="newest">Nouveautés</option>
             <option value="popular">Populaires</option>
           </select>
-          <CategoryWheel value={category ?? ''} onChange={(value) => setSearchParams((previous) => {
-            const next = new URLSearchParams(previous);
-            if (value) next.set('category', value); else next.delete('category');
-            return next;
-          })} />
+          <CategoryWheel value={category ?? ''} onChange={(value) => {
+            trackCategory(value);
+            setSearchParams((previous) => {
+              const next = new URLSearchParams(previous);
+              if (value) next.set('category', value); else next.delete('category');
+              return next;
+            });
+          }} />
           <button type="button" onClick={() => setFiltersOpen((open) => !open)} className="catalog-filter-toggle catalog-toolbar__filters press" aria-label={activeFilterCount ? `Filtres (${activeFilterCount} actifs)` : "Filtres"} aria-expanded={filtersOpen} aria-controls="catalog-detailed-filters">
             <SlidersHorizontal size={16} aria-hidden="true" /> <span className="catalog-toolbar__filters-label">Filtres</span>
             {activeFilterCount > 0 && <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-ember px-1.5 text-[11px] font-bold text-white">{activeFilterCount}</span>}
@@ -252,12 +259,11 @@ export function CatalogPage() {
 
       <section className="space-y-4">
         <div className="space-y-4">
-          <div className="flex min-h-[28px] items-center justify-between gap-3 px-0.5">
-            <p className="text-sm text-stone" aria-live="polite">
-              {totalResults > 0 ? <><span className="tabular font-semibold text-white">{totalResults.toLocaleString('fr-FR')}</span> annonce{totalResults > 1 ? 's' : ''}{category ? <> · {category}</> : null}</> : 'Aucun résultat'}
-            </p>
-            {(appliedQuery || appliedCity || category || activeFilterCount > 0 || sort !== 'newest') && <button type="button" onClick={resetSearch} className="press inline-flex items-center gap-1 rounded-full px-3 py-1 text-sm text-ember hover:bg-ember/10"><RotateCcw size={14} aria-hidden="true" /> Réinitialiser</button>}
-          </div>
+          {(appliedQuery || appliedCity || category || activeFilterCount > 0 || sort !== 'newest') && (
+            <div className="flex justify-end">
+              <button type="button" onClick={resetSearch} className="press inline-flex items-center gap-1 rounded-full px-3 py-1 text-sm text-ember hover:bg-ember/10"><RotateCcw size={14} aria-hidden="true" /> Réinitialiser</button>
+            </div>
+          )}
           {sort === 'featured' && recentCount > 0 && (
             <p className="flex items-center gap-2 rounded-2xl border border-ember/30 bg-ember/10 px-4 py-3 text-sm text-white">
               <Zap size={16} className="text-ember" /> Annonces récentes affichées en premier — {recentCount} publiée{recentCount > 1 ? 's' : ''} il y a moins de 24 h
@@ -267,7 +273,7 @@ export function CatalogPage() {
             {data.map((item: any, index: number) => (
               <ListingCard key={item.id} listing={item} compact index={index} />
             ))}
-            {listingsQuery.isFetchingNextPage && Array.from({ length: 4 }, (_, index) => <ListingCardSkeleton key={`more-${index}`} />)}
+            {isFetchingNextPage && Array.from({ length: 4 }, (_, index) => <ListingCardSkeleton key={`more-${index}`} />)}
           </div>
           {data.length === 0 && (
             <div className="surface-card flex flex-col items-center gap-3 p-10 text-center text-stone">
@@ -276,13 +282,15 @@ export function CatalogPage() {
               <button type="button" onClick={resetSearch} className="press rounded-full border border-white/10 px-4 py-2 text-sm text-white hover:border-ember">Effacer les critères</button>
             </div>
           )}
-          {listingsQuery.hasNextPage && (
-            <div className="flex justify-center">
-              <button type="button" onClick={() => void listingsQuery.fetchNextPage()} disabled={listingsQuery.isFetchingNextPage} className="press rounded-full border border-white/10 bg-white/5 px-6 py-3 text-sm font-medium text-white hover:border-ember/60 hover:bg-ember/10 disabled:opacity-60">
-                {listingsQuery.isFetchingNextPage ? 'Chargement…' : `Voir plus (${data.length} / ${totalResults})`}
-              </button>
+          {hasNextPage && <div ref={loadMoreRef} aria-hidden="true" className="h-px" />}
+          <p className="sr-only" aria-live="polite">{isFetchingNextPage ? 'Chargement des annonces suivantes…' : ''}</p>
+          {isFetchNextPageError && (
+            <div className="flex flex-col items-center gap-2 text-sm text-stone">
+              <p>Impossible de charger la suite.</p>
+              <button type="button" onClick={() => void fetchNextPage()} className="press rounded-full border border-white/10 bg-white/5 px-5 py-2 text-white hover:border-ember/60">Réessayer</button>
             </div>
           )}
+          {!hasNextPage && data.length > 8 && <p className="pt-2 text-center text-xs uppercase tracking-[0.2em] text-stone/50">Vous avez tout vu</p>}
         </div>
       </section>
     </div>

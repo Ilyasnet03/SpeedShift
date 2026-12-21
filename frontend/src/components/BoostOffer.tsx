@@ -7,8 +7,7 @@ import { Link } from 'react-router-dom';
 import { getProStatus, getSubscriptionInfo } from '../services/api';
 import { type AuthUser } from '../store/authStore';
 import { useT } from '../lib/i18n';
-import { whatsappUrl } from '../lib/whatsapp';
-import { CONTACT_PHONE } from '../lib/contact';
+import { planById, planWhatsappUrl } from '../lib/subscriptionOffers';
 import { boostOffers, boostStorageKey, isBoostDue } from '../lib/boost';
 
 export function BoostOffer({ user, onDismiss }: { user: AuthUser; onDismiss: () => void }) {
@@ -113,24 +112,33 @@ export function BoostDialog({ user, onDismiss }: { user: AuthUser; onDismiss: ()
         <img src={logoSpeedshift} alt="SpeedShift" className="mx-auto h-14 w-14 rounded-full border border-white/10 object-cover shadow-lg" />
         <h2 id="boost-title" className="font-display text-3xl font-bold uppercase sm:text-4xl">{t('Boostez vos ventes !')}</h2>
         <div ref={trackRef} className="flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2" style={{ scrollbarWidth: 'none' }}>
-          {offers.map(({ id, title, price, Icon, perks, message }) => {
-            const url = message ? whatsappUrl(CONTACT_PHONE, `Bonjour, je suis ${user.firstName} (${user.email}). Je souhaite ${message}. Pouvez-vous m’indiquer les étapes ?`) : null;
+          {offers.map(({ id, title, price, note, Icon, perks }) => {
+            const plan = id === 'premium' || id === 'pro' ? planById(id) : null;
+            const url = plan ? planWhatsappUrl(user, plan, 'MONTHLY') : null;
+            const trialUrl = id === 'pro' && plan ? planWhatsappUrl(user, plan, 'TRIAL') : null;
+            const cta = 'press flex items-center justify-center gap-2 rounded-xl px-4 py-3 font-bold';
             return (
-              <div key={id} className="relative w-full shrink-0 snap-center space-y-3 rounded-2xl border border-white/10 bg-white/5 p-5 text-left">
+              <div key={id} className="offer-chip-card relative !w-full snap-center text-left">
                 <button type="button" aria-label={`Fermer l’offre ${title}`} onClick={() => setHidden((current) => [...current, id])} className="absolute right-3 top-3 rounded-full p-1 text-stone hover:bg-white/10 hover:text-white">
                   <X size={18} aria-hidden="true" />
                 </button>
-                <Icon className="text-ember" size={26} aria-hidden="true" />
-                <h3 className="pr-8 font-display text-2xl uppercase">{title}</h3>
-                <p className="text-2xl font-bold text-ember">{price}</p>
-                <ul className="space-y-1 text-sm text-stone">{perks.map((perk) => <li key={perk}>• {t(perk)}</li>)}</ul>
+                <span className="plan-card__icon"><Icon size={20} aria-hidden="true" /></span>
+                <div>
+                  <h3 className="pr-8 text-xl font-semibold">{title}</h3>
+                  <p className="tabular text-2xl font-bold">{price} <span className="text-xs font-normal text-stone">{note}</span></p>
+                </div>
+                <ul className="space-y-1.5 text-sm text-stone">{perks.map((perk) => <li key={perk} className="flex gap-2"><span aria-hidden="true" className="mt-2 h-1 w-1 shrink-0 rounded-full bg-ember" />{t(perk)}</li>)}</ul>
                 {id === 'single' ? (
-                  <Link to="/my-listings" onClick={() => dialogRef.current?.close()} className="flex items-center justify-center gap-2 rounded-xl bg-ember px-4 py-3 font-bold text-white transition hover:brightness-110">{t('Choisir une annonce')}</Link>
+                  <Link to="/my-listings" onClick={() => dialogRef.current?.close()} className={`${cta} btn-accent`}>{t('Choisir une annonce')}</Link>
+                ) : id === 'referral' ? (
+                  <Link to="/account" onClick={() => dialogRef.current?.close()} className={`${cta} btn-accent`}>Obtenir mon code</Link>
                 ) : url ? (
-                  <a href={url} target="_blank" rel="noopener noreferrer" onClick={onDismiss} className="flex items-center justify-center gap-2 rounded-xl bg-ember px-4 py-3 font-bold text-white transition hover:brightness-110">{t('Activer')}</a>
-                ) : (
-                  <Link to="/account" onClick={() => dialogRef.current?.close()} className="flex items-center justify-center gap-2 rounded-xl bg-ember px-4 py-3 font-bold text-white transition hover:brightness-110">Obtenir mon code</Link>
-                )}
+                  <>
+                    <a href={url} target="_blank" rel="noopener noreferrer" onClick={onDismiss} className={`${cta} btn-accent`}>{t('Activer')}</a>
+                    {trialUrl && <a href={trialUrl} target="_blank" rel="noopener noreferrer" onClick={onDismiss} className="text-center text-sm font-semibold text-ember">Essayer 14 jours gratuits</a>}
+                  </>
+                ) : null}
+                <Link to="/subscription" onClick={() => dialogRef.current?.close()} className="text-center text-xs text-stone underline hover:text-white">Comparer toutes les offres</Link>
               </div>
             );
           })}

@@ -42,10 +42,19 @@ export type AppNotification = {
   readAt: string | null;
 };
 
+export type PlanTier = 'PREMIUM' | 'PRO' | 'PRO_PLUS';
+export type CurrentPlan = 'FREE' | PlanTier;
+export type Billing = 'MONTHLY' | 'YEARLY' | 'TRIAL';
+
 export type SubscriptionInfo = {
   isPremium: boolean;
   premiumUntil: string | null;
   pricePerMonth: number;
+  /** Absents tant que l'API n'est pas redéployée. */
+  currentPlan?: CurrentPlan;
+  currentPlanUntil?: string | null;
+  listingLimit?: number | null;
+  activeListings?: number;
   benefits: string[];
 };
 
@@ -334,22 +343,39 @@ export async function setAdminUserPremium(id: number, premiumUntil: string | nul
   });
 }
 
-export async function setAdminUserPro(id: number, proUntil: string | null) {
+export async function setAdminUserPro(id: number, proUntil: string | null, plan?: 'PRO' | 'PRO_PLUS') {
   return request<AdminUser>(`/admin/users/${id}/pro`, {
-    method: 'PATCH', body: JSON.stringify({ active: proUntil !== null, premiumUntil: proUntil })
+    method: 'PATCH', body: JSON.stringify({ active: proUntil !== null, premiumUntil: proUntil, plan })
   });
 }
 
 export type ReferralInfo = { code: string; invited: number; rewarded: number; rewardDays: number };
 export type DealerStoreInput = { name: string; logo: string; phone: string; city: string; address: string; description: string };
 export type DealerStore = DealerStoreInput & { id: number; ownerId: number };
-export type ProStatus = { pro: boolean; proUntil: string | null; price: number; store: DealerStore | null };
+export type ProStatus = {
+  pro: boolean;
+  proUntil: string | null;
+  price: number;
+  store: DealerStore | null;
+  plan?: 'PRO' | 'PRO_PLUS';
+  listingLimit?: number | null;
+  activeListings?: number;
+};
 export type PublicStore = { store: DealerStore; pro: boolean; listings: any[] };
 
 export type BoostDuration = 7 | 15 | 30;
 export const requestListingBoost = ({ id, days }: { id: number; days: BoostDuration }) =>
   request<void>(`/listings/${id}/boost-request`, { method: 'POST', body: JSON.stringify({ days }) });
-export const requestProSubscription = () => request<void>('/pro/request', { method: 'POST' });
+export const requestPlanSubscription = (plan: PlanTier, billing: Billing) =>
+  request<void>('/pro/request', { method: 'POST', body: JSON.stringify({ plan, billing }) });
+export type ListingOption = 'BUMP' | 'URGENT' | 'SHOWCASE';
+export const requestListingOption = ({ id, option }: { id: number; option: ListingOption }) =>
+  request<void>(`/listings/${id}/option-request`, { method: 'POST', body: JSON.stringify({ option }) });
+/** days absent = durée par défaut de l'option ; 0 = retirer. */
+export const setAdminListingOption = (id: number, option: ListingOption, days?: number) =>
+  request<void>(`/admin/listings/${id}/options`, { method: 'PATCH', body: JSON.stringify({ option, days }) });
+export type MonthReport = { month: string; label: string; views: number; whatsapp: number; calls: number; messages: number; contacts: number };
+export const getProReport = () => request<{ current: MonthReport; previous: MonthReport }>('/pro/report');
 export const setAdminListingBoost = (id: number, days: number) => request<void>(`/admin/listings/${id}/boost`, { method: 'PATCH', body: JSON.stringify({ days }) });
 export type ActiveBoost = { id: number; title: string; sellerId: number | null; boostedUntil: string };
 export type AdminListingStats = ListingStats & { realViews: number; viewMultiplier: number; adjustment: number };
@@ -591,6 +617,7 @@ export type AdminUser = {
   premiumUntil: string | null;
   speedshiftCertified: boolean;
   proUntil: string | null;
+  proPlan?: 'PRO' | 'PRO_PLUS';
 };
 
 export type AdminListingStatus = 'PENDING' | 'PUBLISHED' | 'REJECTED' | 'ARCHIVED';
@@ -616,7 +643,8 @@ export type AdminListing = {
   transmission?: string | null;
   sellerId?: number | null;
   sellerCertified?: boolean;
-  sellerSubscription?: 'PREMIUM' | 'PRO' | null;
+  sellerSubscription?: PlanTier | null;
+  urgent?: boolean;
   showPhone?: boolean | null;
   expiresAt?: string | null;
 };
@@ -689,6 +717,8 @@ export type GoogleAnalyticsReport = {
   landingPages: GoogleAnalyticsLandingPage[]; newVsReturning: LabelCount[];
   signups: number; contacts: number; conversionsBySource: GoogleAnalyticsConversionSource[];
   sourceTrends: GoogleAnalyticsSourceDay[]; funnel: GoogleAnalyticsFunnelStep[] | null;
+  /** Part des sessions engagées (0–1) et durée moyenne d'une session en secondes. */
+  engagementRate?: number; averageSessionSeconds?: number;
 };
 export type AdminAuditEntry = {
   id: number; adminEmail: string | null; action: string; targetType: string | null; targetId: number | null; details: string | null; createdAt: string;

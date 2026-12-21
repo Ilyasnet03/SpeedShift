@@ -27,14 +27,11 @@ export function LegalNoticePage() {
   return (
     <InfoPage eyebrow="Informations légales" title="Mentions légales">
       <LastUpdated />
-      <Section title="Éditeur du site">
+      <Section title="Contact">
         <ul className="list-disc space-y-1 pl-5">
-          <li>Nom ou raison sociale : {legalValue(LEGAL.publisherName)}</li>
-          <li>Forme juridique : {legalValue(LEGAL.legalForm)}</li>
-          <li>Adresse : {legalValue(LEGAL.address)}</li>
-          <li>RC : {legalValue(LEGAL.rc)} — ICE : {legalValue(LEGAL.ice)}</li>
-          <li>Responsable de la publication : {legalValue(LEGAL.publicationDirector)}</li>
-          <li>Contact : {LEGAL.email} — {LEGAL.phone}</li>
+          <li>E-mail : <a href={`mailto:${LEGAL.email}`} className="text-ember underline">{LEGAL.email}</a></li>
+          <li>Téléphone : <a href={`tel:${LEGAL.phone.replace(/\s+/g, '')}`} className="text-ember underline">{LEGAL.phone}</a></li>
+          <li>Formulaire : <Link to="/contact" className="text-ember underline">page Contact</Link></li>
         </ul>
       </Section>
       <Section title="Hébergement">

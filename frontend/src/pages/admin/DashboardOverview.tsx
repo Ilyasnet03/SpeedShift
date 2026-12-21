@@ -1,7 +1,34 @@
+import type { ReactNode } from 'react';
+import { Link } from 'react-router-dom';
+import { CalendarDays, Clock, Eye, Flag, Megaphone, MessagesSquare, Tag, UserPlus, Users } from 'lucide-react';
 import { type AdminActivityStats, type AdminDashboardStats, type AdminListing, type AdminListingView, type AdminOverview, type AdminSiteVisit, type AdminUser, type VisitorStats } from '../../services/api';
 import { formatPrice } from '../../lib/listingUtils';
-import { AreaChart, DonutChart } from '../../components/charts';
-import { formatDuration } from './adminUtils';
+import { ColumnChart, DataDetails, Delta, DonutChart, formatNumber, KpiCard, RankList, TrendChart } from '../../components/charts';
+import { daysBetween, deviceFromUserAgent, formatDuration, pageLabel, shiftDay } from './adminUtils';
+
+type Section = 'users' | 'listings' | 'views' | 'visits' | 'reports';
+
+const fmtDate = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+const fmtDateTime = (value: string | null) => (value ? new Date(value).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—');
+
+function Card({ title, subtitle, action, children, className = '' }: { title: string; subtitle?: string; action?: ReactNode; children: ReactNode; className?: string }) {
+  return (
+    <article className={`admin-card ${className}`}>
+      <header className="mb-4 flex items-start justify-between gap-3">
+        <div>
+          <h2 className="admin-card__title">{title}</h2>
+          {subtitle && <p className="admin-card__subtitle">{subtitle}</p>}
+        </div>
+        {action}
+      </header>
+      {children}
+    </article>
+  );
+}
+
+const SeeAll = ({ onClick }: { onClick: () => void }) => (
+  <button type="button" onClick={onClick} className="press shrink-0 rounded-full px-2.5 py-1 text-xs font-medium text-ember hover:bg-ember/10">Tout voir</button>
+);
 
 export function DashboardOverview({ stats, overview, users, listings, views, visits, activity, visitorStats, range, onOpen }: {
   stats: AdminDashboardStats;
@@ -13,171 +40,200 @@ export function DashboardOverview({ stats, overview, users, listings, views, vis
   activity?: AdminActivityStats;
   visitorStats: VisitorStats;
   range: { from: string; to: string };
-  onOpen: (section: 'users' | 'listings' | 'views' | 'visits' | 'reports') => void;
+  onOpen: (section: Section) => void;
 }) {
-  const dailyVisitors = visitorStats.dailyData.filter((day) => day.date >= range.from && day.date <= range.to);
-  const sampleUniqueVisitors = new Set(visits.map((visit) => visit.visitorId)).size;
-  const anonymousVisitors = new Set(visits.filter((visit) => visit.userId == null).map((visit) => visit.visitorId)).size;
-  const admins = users.filter((user) => user.role === 'ADMIN').length;
+  // --- Trafic quotidien (jours sans visite comptés à 0) -----------------------
+  const byDay = new Map(visitorStats.dailyData.map((day) => [day.date, day]));
+  const oldestKept = visitorStats.dailyData[0]?.date ?? range.from;
+  const days = daysBetween(range.from, range.to);
+  const total = days.map((day) => byDay.get(day)?.visitorCount ?? 0);
+  const registered = days.map((day) => byDay.get(day)?.registeredVisitors ?? 0);
+  const sum = (values: number[]) => values.reduce((acc, value) => acc + value, 0);
+  const average = days.length ? sum(total) / days.length : 0;
+  const previousDays = daysBetween(shiftDay(range.from, -days.length), shiftDay(range.from, -1));
+  const previousAvailable = previousDays.length > 0 && previousDays[0] >= oldestKept;
+  const previousAverage = previousAvailable ? sum(previousDays.map((day) => byDay.get(day)?.visitorCount ?? 0)) / previousDays.length : null;
+  const bestIndex = total.reduce((best, value, index) => (value > total[best] ? index : best), 0);
+  const registeredShare = sum(total) > 0 ? sum(registered) / sum(total) : 0;
+
+  const today = days[days.length - 1];
+  const yesterdayCount = byDay.get(shiftDay(today, -1))?.visitorCount ?? 0;
+  const last14 = daysBetween(shiftDay(today, -13), today).map((day) => byDay.get(day)?.visitorCount ?? 0);
+
+  // --- Échantillon des dernières pages vues --------------------------------
+  const hours = Array.from({ length: 24 }, () => 0);
+  visits.forEach((visit) => { hours[new Date(visit.visitedAt).getHours()] += 1; });
+  const peakHour = hours.indexOf(Math.max(...hours));
+  const deviceByVisitor = new Map<string, string>();
+  visits.forEach((visit) => { if (!deviceByVisitor.has(visit.visitorId)) deviceByVisitor.set(visit.visitorId, deviceFromUserAgent(visit.userAgent)); });
+  const deviceCounts = new Map<string, number>();
+  deviceByVisitor.forEach((device) => { if (device !== 'Robot') deviceCounts.set(device, (deviceCounts.get(device) ?? 0) + 1); });
+  const devices = [...deviceCounts.entries()].sort((a, b) => b[1] - a[1]);
+  const devicesTotal = sum(devices.map(([, count]) => count));
+  const mobileShare = devicesTotal ? (deviceCounts.get('Mobile') ?? 0) / devicesTotal : 0;
 
   const countBy = <T,>(items: T[], key: (item: T) => string) => {
     const map = new Map<string, number>();
     items.forEach((item) => map.set(key(item), (map.get(key(item)) ?? 0) + 1));
     return [...map.entries()].sort((a, b) => b[1] - a[1]);
   };
-  const byCategory = countBy(listings, (listing) => listing.category || 'Autre').slice(0, 6);
-  const byCity = countBy(listings.filter((listing) => listing.city), (listing) => listing.city as string).slice(0, 5);
-  const topViewed = countBy(views, (view) => `${view.listingId}|${view.listingTitle}`).slice(0, 5);
-  const topPages = countBy(visits, (visit) => visit.path).slice(0, 5);
-  const visitorName = (visit: AdminSiteVisit) => (visit.email ? `${visit.firstName ?? ''} ${visit.lastName ?? ''}`.trim() || visit.email : `Anonyme #${visit.visitorId.slice(0, 8)}`);
-  const fmt = (value: string | null) => (value ? new Date(value).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : '—');
-
-  const kpis: [string, string | number, string][] = [
-    ['Utilisateurs', stats.totalUsers, `${stats.activeUsers} actifs · ${stats.disabledUsers} suspendus · ${admins} admin`],
-    ['Nouveaux (30 j)', stats.newUsersLast30Days, `${overview?.newUsersLast7Days ?? 0} sur les 7 derniers jours`],
-    ['Annonces', stats.totalListings, `${stats.publishedListings} publiées · ${overview?.newListingsLast7Days ?? 0} nouvelles (7 j)`],
-    ['Réservées / Vendues', `${overview?.reservedListings ?? 0} / ${overview?.soldListings ?? 0}`, `${overview?.archivedListings ?? 0} archivées`],
-    ['Signalements ouverts', overview?.openReports ?? 0, `${overview?.totalReports ?? 0} au total`],
-    ['Conversations', overview?.conversations ?? 0, `${overview?.messages ?? 0} messages échangés`],
-    ['Prix moyen', formatPrice(stats.averagePublishedPrice), 'Annonces publiées'],
-    ['Visiteurs uniques', activity?.visitors ?? 0, 'Navigateurs distincts sur la période'],
-    ['Visites enregistrées', visits.length, 'Dernières 500 pages vues'],
-    ['Consultations d\'annonces', views.length, 'Par utilisateurs connectés'],
-    ['Temps moyen / visiteur', formatDuration(activity?.averageSecondsPerVisitor ?? 0), 'Temps visible estimé sur la période']
-  ];
-  const card = 'rounded-[24px] border border-white/10 bg-[#121416] p-5';
-  const bar = (label: string, value: number, max: number) => (
-    <li key={label} className="space-y-1">
-      <div className="flex justify-between gap-3 text-sm text-white"><span className="truncate">{label}</span><span className="text-stone">{value}</span></div>
-      <div className="h-2 rounded-full bg-white/10"><div className="h-2 rounded-full bg-ember" style={{ width: `${(value / max) * 100}%` }} /></div>
-    </li>
-  );
+  const topPages = countBy(visits, (visit) => pageLabel(visit.path));
+  const byCategory = countBy(listings, (listing) => listing.category || 'Autre');
+  const byCity = countBy(listings.filter((listing) => listing.city), (listing) => listing.city as string);
+  const topViewed = countBy(views, (view) => `${view.listingId}|${view.listingTitle}`);
+  const admins = users.filter((user) => user.role === 'ADMIN').length;
+  const views30 = overview?.views30Days ?? 0;
+  const contacts30 = (overview?.whatsapp30Days ?? 0) + (overview?.calls30Days ?? 0);
+  const visitorName = (visit: AdminSiteVisit) => (visit.email ? `${visit.firstName ?? ''} ${visit.lastName ?? ''}`.trim() || visit.email : 'Visiteur anonyme');
+  const singleDay = days.length <= 1;
 
   return (
     <section aria-label="Dashboard" className="space-y-8">
-      {([['Communauté', [0, 1, 5, 4]], ['Annonces', [2, 3, 6]], ['Audience', [7, 8, 9, 10]]] as [string, number[]][]).map(([group, indexes]) => (
-        <div key={group} className="space-y-3">
-          <h2 className="text-xs uppercase tracking-[0.28em] text-ember">{group}</h2>
-          <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-            {indexes.map((index) => {
-              const [label, value, hint] = kpis[index];
-              return (
-                <article key={label} className={`${card} min-w-0 border-t-2 border-t-ember/60 !p-3 sm:!p-5`}>
-                  <h3 className="text-xs uppercase tracking-[0.12em] text-stone/70 sm:tracking-[0.2em]">{label}</h3>
-                  <p className="mt-2 break-words font-display text-2xl uppercase text-white sm:text-4xl">{value}</p>
-                  <p className="mt-1 text-xs text-stone/70">{hint}</p>
-                </article>
-              );
-            })}
-          </div>
-        </div>
-      ))}
+      {/* Résumé en une phrase */}
+      <p className="admin-summary">
+        {singleDay ? (
+          <>Aujourd'hui, <strong>{formatNumber(total[0] ?? 0)} visiteur{(total[0] ?? 0) > 1 ? 's' : ''}</strong> (contre {formatNumber(yesterdayCount)} hier).</>
+        ) : (
+          <>Sur la période, SpeedShift reçoit en moyenne <strong>{average.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} visiteurs par jour</strong>
+            {previousAverage !== null && previousAverage > 0 && <> ({average >= previousAverage ? 'en hausse' : 'en baisse'} de {Math.abs(((average - previousAverage) / previousAverage) * 100).toLocaleString('fr-FR', { maximumFractionDigits: 0 })} % par rapport à la période précédente)</>}.
+            {total[bestIndex] > 0 && <> Meilleur jour : <strong>{fmtDate(days[bestIndex])}</strong> avec {formatNumber(total[bestIndex])} visiteurs.</>}</>
+        )}
+        {devicesTotal > 0 && <> <strong>{Math.round(mobileShare * 100)} %</strong> des visiteurs récents utilisent un téléphone</>}
+        {visits.length > 0 && <>, l'heure la plus active est <strong>{peakHour} h</strong></>}
+        {topPages[0] && <> et la page la plus vue est <strong>{topPages[0][0]}</strong></>}.
+      </p>
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <article className={`${card} lg:col-span-2`}>
-          <h2 className="font-display text-2xl uppercase text-white">Visiteurs uniques par jour</h2>
-          <p className="text-xs text-stone/70">Période sélectionnée, limitée aux 90 jours conservés. Les visites supprimées auparavant ne sont pas récupérables.</p>
-          {dailyVisitors.length > 0 ? <div className="mt-5"><AreaChart labels={dailyVisitors.map((day) => day.date)} values={dailyVisitors.map((day) => day.visitorCount)} showTotal={false} /></div> : <p className="mt-5 text-sm text-stone">Aucune donnée conservée pour cette période.</p>}
-        </article>
-        <article className={card}>
-          <h2 className="font-display text-2xl uppercase text-white">Visiteurs récents</h2>
-          <p className="text-xs text-stone/70">Échantillon des 500 dernières pages vues.</p>
-          <div className="mt-5"><DonutChart centerLabel="visiteurs" data={[['Connectés uniquement', Math.max(sampleUniqueVisitors - anonymousVisitors, 0)], ['Au moins une visite anonyme', anonymousVisitors]]} /></div>
-        </article>
+      {/* Trafic */}
+      <div className="space-y-3">
+        <h2 className="text-xs font-semibold uppercase tracking-[0.2em] text-stone/70">Trafic</h2>
+        <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+          <KpiCard label="Visiteurs aujourd'hui" icon={<Users size={15} />} value={formatNumber(visitorStats.todayVisitors)} delta={<Delta current={visitorStats.todayVisitors} previous={yesterdayCount} label="vs hier" />} spark={last14} />
+          <KpiCard label="Moyenne par jour" icon={<CalendarDays size={15} />} value={average.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} delta={<Delta current={average} previous={previousAverage} />} hint={previousAverage === null ? 'Pas de période précédente conservée' : undefined} spark={singleDay ? undefined : total} />
+          <KpiCard label="Visiteurs uniques" icon={<Eye size={15} />} value={formatNumber(activity?.visitors ?? 0)} hint={`${Math.round(registeredShare * 100)} % connectés à un compte`} />
+          <KpiCard label="Temps moyen / visiteur" icon={<Clock size={15} />} value={formatDuration(Math.round(activity?.averageSecondsPerVisitor ?? 0))} hint="Temps passé onglet visible" />
+        </div>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <article className={card}>
-          <h2 className="font-display text-2xl uppercase text-white">Statut des annonces</h2>
-          <div className="mt-5"><DonutChart centerLabel="annonces" data={[
+      <Card title="Visiteurs par jour" subtitle="Navigateurs distincts par jour. Survolez la courbe pour le détail.">
+        {singleDay ? (
+          <p className="text-sm text-stone">Choisissez une période de plusieurs jours pour voir l'évolution.</p>
+        ) : (
+          <>
+            <TrendChart dates={days} ariaLabel="Visiteurs uniques par jour" series={[
+              { label: 'Tous les visiteurs', values: total, color: 'var(--accent)' },
+              { label: 'Connectés à un compte', values: registered, color: 'var(--series-1)' }
+            ]} />
+            <div className="mt-3"><DataDetails headers={['Date', 'Visiteurs', 'Connectés']} rows={days.map((day, index) => [day, total[index], registered[index]]).reverse()} /></div>
+          </>
+        )}
+      </Card>
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        <Card title="Heures d'affluence" subtitle="Pages vues par heure (dernières visites de la période).">
+          {visits.length ? <ColumnChart ariaLabel="Pages vues par heure" items={hours.map((count, hour) => ({ key: String(hour), label: hour % 6 === 0 ? `${hour}h` : '', value: count, tooltip: `${hour} h – ${hour + 1} h` }))} /> : <p className="text-sm text-stone">Aucune visite sur la période.</p>}
+        </Card>
+        <Card title="Appareils" subtitle="Visiteurs récents, d'après leur navigateur.">
+          <DonutChart centerLabel="visiteurs" data={devices} />
+        </Card>
+        <Card title="Pages les plus vues" subtitle="Parmi les dernières visites de la période." action={<SeeAll onClick={() => onOpen('visits')} />}>
+          <RankList items={topPages.map(([label, count]) => ({ key: label, label, value: count }))} total={visits.length} />
+        </Card>
+      </div>
+
+      {/* Marketplace */}
+      <div className="space-y-3">
+        <h2 className="text-xs font-semibold uppercase tracking-[0.2em] text-stone/70">Marketplace</h2>
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+          <KpiCard label="Annonces en ligne" icon={<Megaphone size={15} />} value={formatNumber(stats.publishedListings)} hint={`${overview?.newListingsLast7Days ?? 0} nouvelles en 7 j`} />
+          <KpiCard label="Utilisateurs" icon={<Users size={15} />} value={formatNumber(stats.totalUsers)} hint={`${stats.activeUsers} actifs · ${stats.disabledUsers} suspendus`} />
+          <KpiCard label="Inscrits (30 j)" icon={<UserPlus size={15} />} value={formatNumber(stats.newUsersLast30Days)} hint={`${overview?.newUsersLast7Days ?? 0} cette semaine`} />
+          <KpiCard label="Conversations" icon={<MessagesSquare size={15} />} value={formatNumber(overview?.conversations ?? 0)} hint={`${formatNumber(overview?.messages ?? 0)} messages`} />
+          <KpiCard label="Prix moyen" icon={<Tag size={15} />} value={formatPrice(stats.averagePublishedPrice)} hint="Annonces publiées" />
+          <button type="button" onClick={() => onOpen('reports')} className="press block h-full w-full rounded-[18px] text-left">
+            <KpiCard label="Signalements ouverts" icon={<Flag size={15} />} value={formatNumber(overview?.openReports ?? 0)} hint={`${overview?.totalReports ?? 0} au total · traiter →`} />
+          </button>
+        </div>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        <Card title="Intérêt des acheteurs (30 j)" subtitle={views30 > 0 ? `${((contacts30 / views30) * 100).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} % des vues mènent à un appel ou un WhatsApp.` : 'Vues et prises de contact sur les annonces.'}>
+          <RankList total={views30} items={[
+            { key: 'views', label: 'Vues d\'annonces', value: views30 },
+            { key: 'wa', label: 'Contacts WhatsApp', value: overview?.whatsapp30Days ?? 0 },
+            { key: 'calls', label: 'Appels', value: overview?.calls30Days ?? 0 },
+            { key: 'shares', label: 'Partages', value: overview?.shares30Days ?? 0 }
+          ]} />
+        </Card>
+        <Card title="Statut des annonces">
+          <DonutChart centerLabel="annonces" data={[
             ['En ligne', stats.publishedListings],
             ['Réservées', overview?.reservedListings ?? 0],
             ['Vendues', overview?.soldListings ?? 0],
             ['Archivées', overview?.archivedListings ?? 0],
             ['Refusées', stats.rejectedListings]
-          ]} /></div>
-        </article>
-        <article className={card}>
-          <h2 className="font-display text-2xl uppercase text-white">Annonces par catégorie</h2>
-          <div className="mt-5"><DonutChart centerLabel="annonces" data={byCategory as [string, number][]} /></div>
-        </article>
-        <article className={card}>
-          <h2 className="font-display text-2xl uppercase text-white">Comptes utilisateurs</h2>
-          <div className="mt-5"><DonutChart centerLabel="comptes" data={[['Actifs', Math.max(stats.activeUsers - admins, 0)], ['Admins', admins], ['Suspendus', stats.disabledUsers]]} /></div>
-        </article>
+          ]} />
+        </Card>
+        <Card title="Annonces par catégorie">
+          <DonutChart centerLabel="annonces" data={byCategory} />
+        </Card>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <article className={card}>
-          <h2 className="font-display text-2xl uppercase text-white">Engagement (30 jours)</h2>
-          <div className="mt-5"><DonutChart centerLabel="actions" data={[['Vues', overview?.views30Days ?? 0], ['WhatsApp', overview?.whatsapp30Days ?? 0], ['Appels', overview?.calls30Days ?? 0], ['Partages', overview?.shares30Days ?? 0]]} /></div>
-        </article>
-        <article className={card}>
-          <h2 className="font-display text-2xl uppercase text-white">Annonces par ville</h2>
-          <ul className="mt-4 space-y-3">{byCity.length ? byCity.map(([k, n]) => bar(k, n, byCity[0][1])) : <li className="text-sm text-stone">Aucune donnée.</li>}</ul>
-        </article>
-        <article className={card}>
-          <h2 className="font-display text-2xl uppercase text-white">Pages les plus vues (500 dernières visites)</h2>
-          <ul className="mt-4 space-y-3">{topPages.length ? topPages.map(([path, n]) => bar(path, n, topPages[0][1])) : <li className="text-sm text-stone">Aucune donnée.</li>}</ul>
-        </article>
+      <div className="grid gap-4 lg:grid-cols-3">
+        <Card title="Annonces les plus consultées" subtitle="Par des utilisateurs connectés, sur la période." action={<SeeAll onClick={() => onOpen('views')} />}>
+          <RankList items={topViewed.map(([key, count]) => {
+            const [id, title] = key.split('|');
+            return { key, label: <Link to={`/listing/${id}`} className="hover:text-ember">{title}</Link>, value: count };
+          })} />
+        </Card>
+        <Card title="Annonces par ville">
+          <RankList items={byCity.map(([city, count]) => ({ key: city, label: city, value: count }))} total={listings.length} />
+        </Card>
+        <Card title="Vendeurs les plus actifs">
+          <RankList items={(overview?.topSellers ?? []).map((seller) => ({ key: seller.sellerName, label: seller.sellerName, value: seller.listings }))} format={(value) => `${formatNumber(value)} ann.`} />
+        </Card>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <article className={card}>
-          <h2 className="font-display text-2xl uppercase text-white">Annonces les plus consultées</h2>
-          <ul className="mt-4 space-y-3">{topViewed.length ? topViewed.map(([k, n]) => bar(k.split('|')[1], n, topViewed[0][1])) : <li className="text-sm text-stone">Aucune donnée.</li>}</ul>
-        </article>
-        <article className={card}>
-          <h2 className="font-display text-2xl uppercase text-white">Top vendeurs</h2>
-          <ul className="mt-4 space-y-3">
-            {(overview?.topSellers ?? []).length ? (overview?.topSellers ?? []).map((seller) => bar(seller.sellerName, seller.listings, overview?.topSellers[0].listings ?? 1)) : <li className="text-sm text-stone">Aucune donnée.</li>}
-          </ul>
-        </article>
-      </div>
-
-      <div className="grid gap-6 lg:grid-cols-2">
-        <article className={card}>
-          <div className="flex items-center justify-between"><h2 className="font-display text-2xl uppercase text-white">Derniers inscrits</h2><button type="button" onClick={() => onOpen('users')} className="text-xs uppercase tracking-[0.2em] text-ember">Tout voir</button></div>
-          <ul className="mt-4 space-y-3">
+      {/* Activité récente */}
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card title="Derniers inscrits" subtitle={`${admins} administrateur${admins > 1 ? 's' : ''} au total`} action={<SeeAll onClick={() => onOpen('users')} />}>
+          <ul className="divide-y divide-white/5">
             {[...users].sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? '')).slice(0, 5).map((user) => (
-              <li key={user.id} className="flex justify-between gap-3 text-sm"><span className="truncate text-white">{user.firstName} {user.lastName} <span className="text-stone">· {user.email}</span></span><span className="shrink-0 text-xs text-stone">{fmt(user.createdAt)}</span></li>
+              <li key={user.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
+                <span className="flex min-w-0 items-center gap-3">
+                  <span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-ember/15 text-xs font-semibold uppercase text-ember">{user.firstName?.charAt(0)}{user.lastName?.charAt(0)}</span>
+                  <span className="min-w-0"><span className="block truncate text-white">{user.firstName} {user.lastName}</span><span className="block truncate text-xs text-stone/70">{user.email}</span></span>
+                </span>
+                <span className="shrink-0 text-xs text-stone">{fmtDateTime(user.createdAt)}</span>
+              </li>
             ))}
-            {users.length === 0 && <li className="text-sm text-stone">Aucun utilisateur.</li>}
+            {users.length === 0 && <li className="py-2 text-sm text-stone">Aucun utilisateur.</li>}
           </ul>
-        </article>
-      </div>
-
-      <div className="grid gap-6 lg:grid-cols-2">
-        <article className={card}>
-          <h2 className="font-display text-2xl uppercase text-white">Temps actif par utilisateur</h2>
-          <ul className="mt-4 space-y-3">
-            {(activity?.users ?? []).slice(0, 8).map((item) => (
-              <li key={item.userId} className="flex justify-between gap-3 text-sm"><span className="truncate text-white">{item.firstName} {item.lastName} <span className="text-stone">· {item.email}</span></span><span className="shrink-0 text-xs text-stone">{formatDuration(item.totalSeconds)} · {item.activeDays} j</span></li>
-            ))}
-            {!activity?.users.length && <li className="text-sm text-stone">Aucune donnée sur la période.</li>}
-          </ul>
-        </article>
-        <article className={card}>
-          <div className="flex items-center justify-between"><h2 className="font-display text-2xl uppercase text-white">Activité des visiteurs</h2><button type="button" onClick={() => onOpen('visits')} className="text-xs uppercase tracking-[0.2em] text-ember">Tout voir</button></div>
-          <ul className="mt-4 space-y-3">
+        </Card>
+        <Card title="En direct sur le site" subtitle="Dernières pages ouvertes." action={<SeeAll onClick={() => onOpen('visits')} />}>
+          <ul className="divide-y divide-white/5">
             {visits.slice(0, 6).map((visit) => (
-              <li key={visit.id} className="flex justify-between gap-3 text-sm"><span className="truncate text-white">{visitorName(visit)} <span className="text-stone">· {visit.path}</span></span><span className="shrink-0 text-xs text-stone">{fmt(visit.visitedAt)}</span></li>
+              <li key={visit.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
+                <span className="min-w-0"><span className="block truncate text-white">{pageLabel(visit.path)}</span><span className="block truncate text-xs text-stone/70">{visitorName(visit)} · {deviceFromUserAgent(visit.userAgent)}</span></span>
+                <span className="shrink-0 text-xs text-stone">{fmtDateTime(visit.visitedAt)}</span>
+              </li>
             ))}
-            {visits.length === 0 && <li className="text-sm text-stone">Aucune visite.</li>}
+            {visits.length === 0 && <li className="py-2 text-sm text-stone">Aucune visite.</li>}
           </ul>
-        </article>
-      </div>
-
-      <div className="grid gap-6 lg:grid-cols-2">
-        <article className={card}>
-          <div className="flex items-center justify-between"><h2 className="font-display text-2xl uppercase text-white">Dernières consultations</h2><button type="button" onClick={() => onOpen('views')} className="text-xs uppercase tracking-[0.2em] text-ember">Tout voir</button></div>
-          <ul className="mt-4 space-y-3">
+        </Card>
+        <Card title="Utilisateurs les plus actifs" subtitle="Temps passé sur la période.">
+          <RankList items={(activity?.users ?? []).map((item) => ({ key: String(item.userId), label: `${item.firstName} ${item.lastName}`, hint: item.email, value: item.totalSeconds }))} format={(seconds) => formatDuration(Math.round(seconds))} empty="Aucune donnée sur la période." />
+        </Card>
+        <Card title="Dernières consultations d'annonces" action={<SeeAll onClick={() => onOpen('views')} />}>
+          <ul className="divide-y divide-white/5">
             {views.slice(0, 6).map((view) => (
-              <li key={view.id} className="flex justify-between gap-3 text-sm"><span className="truncate text-white">{view.firstName} {view.lastName} <span className="text-stone">→ {view.listingTitle}</span></span><span className="shrink-0 text-xs text-stone">{fmt(view.viewedAt)}</span></li>
+              <li key={view.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
+                <span className="min-w-0"><Link to={`/listing/${view.listingId}`} className="block truncate text-white hover:text-ember">{view.listingTitle}</Link><span className="block truncate text-xs text-stone/70">{view.firstName} {view.lastName}</span></span>
+                <span className="shrink-0 text-xs text-stone">{fmtDateTime(view.viewedAt)}</span>
+              </li>
             ))}
-            {views.length === 0 && <li className="text-sm text-stone">Aucune consultation.</li>}
+            {views.length === 0 && <li className="py-2 text-sm text-stone">Aucune consultation.</li>}
           </ul>
-        </article>
+        </Card>
       </div>
     </section>
   );

@@ -5,6 +5,7 @@ import { useAuthStore } from '../../store/authStore';
 import { useT } from '../../lib/i18n';
 import { useUnreadCount } from '../../features';
 import { enableMessageNotifications } from './Header';
+import { revealSearch } from '../../lib/searchFocus';
 
 export function BottomNavigation() {
   const user = useAuthStore((state) => state.user);
@@ -12,9 +13,12 @@ export function BottomNavigation() {
   const location = useLocation();
   const t = useT();
   const isSearching = location.pathname === '/catalog' && new URLSearchParams(location.search).has('search');
+  const searchParams = new URLSearchParams(location.pathname === '/catalog' ? location.search : '');
+  searchParams.set('search', '1');
+  const searchTo = `/catalog?${searchParams.toString()}`;
   const items = [
     { label: 'Accueil', to: '/catalog', icon: Home, active: (location.pathname === '/catalog' && !isSearching) || location.pathname === '/accueil' },
-    { label: 'Recherche', to: '/catalog?search=1', icon: Search, active: isSearching },
+    { label: 'Recherche', to: searchTo, icon: Search, active: isSearching },
     { label: 'Location', to: '/location', icon: CarFront, active: location.pathname === '/location' || location.pathname.startsWith('/location/') },
     { label: 'Publier', to: '/sell', icon: Plus, active: location.pathname === '/sell' || /^\/listing\/[^/]+\/edit$/.test(location.pathname) },
     { label: 'Messages', to: '/messages', icon: MessageSquare, active: location.pathname === '/messages' || location.pathname.startsWith('/messages/') },
@@ -30,7 +34,11 @@ export function BottomNavigation() {
           state={label === 'Recherche' ? { focusSearch: true } : undefined}
           className={`press bottom-navigation__item${active ? ' is-active' : ''}${label === 'Publier' ? ' is-publish' : ''}`}
           aria-current={active ? 'page' : undefined}
-          onClick={label === 'Messages' && user ? enableMessageNotifications : undefined}
+          onClick={() => {
+            if (label === 'Messages' && user) enableMessageNotifications();
+            // Déjà sur le catalogue : focus immédiat (ouvre le clavier sur mobile).
+            if (label === 'Recherche') revealSearch();
+          }}
         >
           {active && label !== 'Publier' && <motion.span layoutId="bottom-nav-indicator" className="bottom-navigation__indicator" transition={{ type: 'spring', stiffness: 500, damping: 38 }} aria-hidden="true" />}
           <motion.span className="bottom-navigation__icon" animate={{ y: active && label !== 'Publier' ? -1 : 0 }} transition={{ type: 'spring', stiffness: 500, damping: 30 }}>

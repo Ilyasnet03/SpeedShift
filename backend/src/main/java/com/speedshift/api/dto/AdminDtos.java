@@ -37,7 +37,8 @@ public final class AdminDtos {
         LocalDateTime createdAt,
         Instant premiumUntil,
         boolean speedshiftCertified,
-        Instant proUntil
+        Instant proUntil,
+        String proPlan
     ) {}
 
     public record ListingSummary(
@@ -125,6 +126,9 @@ public final class AdminDtos {
     public record EnabledUpdate(@NotNull Boolean enabled) {}
 
     public record PremiumUpdate(@NotNull Boolean active, Instant premiumUntil) {}
+
+    /** plan : PRO ou PRO_PLUS ; absent = conserver le niveau actuel. */
+    public record ProUpdate(@NotNull Boolean active, Instant premiumUntil, com.speedshift.api.entity.User.SubscriptionPlan plan) {}
 
     public record CertificationUpdate(@NotNull Boolean certified) {}
 

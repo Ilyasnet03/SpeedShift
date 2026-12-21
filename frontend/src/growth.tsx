@@ -1,11 +1,14 @@
 import { useState, type ChangeEvent, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
-import { assetUrl, getAdminBoosts, getAdminListings, getAdminUsers, getMyListings, getMyListingStats, getProStatus, getPublicStore, getReferral, requestProSubscription, saveDealerStore, setAdminListingBoost, setAdminUserPremium, setAdminUserPro, uploadImage, type AdminUser, type DealerStoreInput } from './services/api';
+import { Copy, Gift, MessageCircle, Phone, Eye, MessagesSquare, TrendingUp } from 'lucide-react';
+import { assetUrl, getAdminBoosts, getAdminListings, getAdminUsers, getMyListings, getMyListingStats, getProReport, getProStatus, getPublicStore, getReferral, saveDealerStore, setAdminListingBoost, setAdminListingOption, setAdminUserPremium, setAdminUserPro, uploadImage, type AdminUser, type DealerStoreInput, type ListingOption, type MonthReport } from './services/api';
 import { useAuthStore } from './store/authStore';
 import { SUPPORT_PHONE, whatsappUrl } from './lib/whatsapp';
 import { MOROCCAN_CITIES } from './lib/moroccoCities';
-import { proBenefits, SubscriptionBadge } from './lib/subscriptionOffers';
+import { planById, SubscriptionBadge } from './lib/subscriptionOffers';
+import { PlanCard, QuotaMeter } from './components/PlanCards';
+import { LISTING_OPTIONS } from './lib/boost';
 import { useT } from './lib/i18n';
 
 const fieldClass = 'w-full rounded-xl border border-white/10 bg-[#0d0f10] p-3 text-white';
@@ -23,53 +26,93 @@ export function ReferralCard() {
   const link = referralLink(query.data.code);
   const message = `Rejoins SpeedShift, la marketplace auto & moto au Maroc ! Inscris-toi avec mon lien : ${link}`;
   return (
-    <div className="mt-6 space-y-3 rounded-2xl border border-ember/30 bg-ember/5 p-4">
-      <h2 className="text-lg text-white">Parrainez un vendeur</h2>
-      <p className="text-sm text-stone">
-        Quand un ami s’inscrit avec votre code et publie sa première annonce, vous gagnez chacun {query.data.rewardDays} jours de Premium (Boost).
-      </p>
-      <p className="text-sm text-white">Votre code : <span className="font-mono text-lg text-ember">{query.data.code}</span></p>
-      <div className="flex flex-wrap gap-2">
-        <button type="button" className="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-white"
-          onClick={() => { void navigator.clipboard?.writeText(link); setCopied(true); }}>
-          {copied ? 'Lien copié ✓' : 'Copier mon lien'}
-        </button>
-        <a className="rounded-full bg-emerald-600 px-4 py-2 text-sm text-white" target="_blank" rel="noreferrer"
-          href={`https://wa.me/?text=${encodeURIComponent(message)}`}>WhatsApp</a>
+    <section className="surface-card relative overflow-hidden p-5 sm:p-6" aria-labelledby="referral-title">
+      <div aria-hidden="true" className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-ember/20 blur-3xl" />
+      <div className="relative flex flex-wrap items-start gap-4">
+        <span className="plan-card__icon"><Gift size={20} aria-hidden="true" /></span>
+        <div className="min-w-0 flex-1 space-y-1">
+          <h2 id="referral-title" className="text-lg font-semibold text-white">Parrainez un vendeur</h2>
+          <p className="text-sm text-stone">Quand un ami s’inscrit avec votre lien et publie sa première annonce, vous gagnez chacun {query.data.rewardDays} jours de Premium.</p>
+        </div>
       </div>
-      <p className="text-xs text-stone">{query.data.invited} invité(s) · {query.data.rewarded} récompensé(s)</p>
-    </div>
+      <div className="relative mt-4 flex flex-wrap items-center gap-3">
+        <span className="tabular rounded-xl border border-dashed border-ember/50 bg-ember/5 px-4 py-2 font-mono text-lg tracking-widest text-ember">{query.data.code}</span>
+        <button type="button" className="press inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-white hover:bg-white/10"
+          onClick={() => { void navigator.clipboard?.writeText(link); setCopied(true); }}>
+          <Copy size={14} aria-hidden="true" /> {copied ? 'Lien copié ✓' : 'Copier mon lien'}
+        </button>
+        <a className="press inline-flex items-center gap-2 rounded-full bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-500" target="_blank" rel="noreferrer"
+          href={`https://wa.me/?text=${encodeURIComponent(message)}`}><MessageCircle size={14} aria-hidden="true" /> Partager sur WhatsApp</a>
+      </div>
+      <p className="relative mt-3 text-xs text-stone">{query.data.invited} invité(s) · {query.data.rewarded} récompensé(s)</p>
+    </section>
   );
 }
 
+/** Offres professionnelles (Pro et Pro+), affichées aux comptes sans abonnement Pro. */
 export function ProPlanCard() {
   const user = useAuthStore((state) => state.user);
   const t = useT();
   const query = useQuery({ queryKey: ['pro-status', user?.email], queryFn: getProStatus, enabled: Boolean(user) });
-  const request = useMutation({ mutationFn: requestProSubscription });
   if (query.isLoading) return <p className="text-stone">{t('Chargement en cours…')}</p>;
   if (query.isError || !query.data) return <p role="alert" className="text-red-400">{t('Impossible de charger ces données.')} <button type="button" className="underline" onClick={() => void query.refetch()}>{t('Réessayer')}</button></p>;
-  const price = query.data.price;
-  const name = user ? `${user.firstName} ${user.lastName}`.trim() : '';
-  const url = whatsappUrl(SUPPORT_PHONE, `Bonjour SpeedShift, je suis ${name || 'un concessionnaire'}${user?.email ? ` (${user.email})` : ''}. Je souhaite souscrire à l’abonnement Espace Pro (${price} DH/mois) pour avoir ma boutique et des annonces illimitées. Pouvez-vous m’indiquer les étapes ?`);
+  const current = query.data.pro ? query.data.plan ?? 'PRO' : 'FREE';
   return (
-    <div className="space-y-3 rounded-2xl border border-amber-400/30 bg-amber-400/5 p-5">
-      <h2 className="font-display text-2xl uppercase text-white">Abonnement Pro Concessionnaire</h2>
-      <p className="text-2xl text-amber-400">{price} DH <span className="text-sm text-stone">/ mois</span></p>
-      <ul className="list-disc space-y-1 pl-5 text-sm text-stone">
-        {proBenefits.map((benefit) => <li key={benefit}>{t(benefit)}</li>)}
-      </ul>
-      {query.data?.pro && query.data.proUntil ? (
-        <>
-          <p className="text-sm text-white">Pro actif jusqu’au {new Date(query.data.proUntil).toLocaleDateString('fr-MA')}</p>
-          <Link to="/ma-boutique" className={`${buttonClass} inline-flex`}>Gérer ma boutique</Link>
-        </>
-      ) : (
-        url ? <a href={url} target="_blank" rel="noopener noreferrer" className={`${buttonClass} inline-flex`} onClick={() => { if (user && !request.isPending) request.mutate(); }}>{t('Souscrire sur WhatsApp')}</a>
-          : <p role="alert" className="text-red-400">{t('Numéro WhatsApp indisponible.')}</p>
-      )}
-      {request.isError && <p role="alert" className="text-sm text-red-400">{t('Impossible de notifier l’administrateur. Vous pouvez envoyer votre demande sur WhatsApp.')}</p>}
+    <section className="space-y-5" aria-labelledby="pro-offers-title">
+      <div className="text-center">
+        <h2 id="pro-offers-title" className="font-display text-3xl uppercase text-white">Espace Pro</h2>
+        <p className="mt-1 text-sm text-stone">Votre boutique en ligne, vos statistiques et un rapport chaque mois. 14 jours d’essai gratuit.</p>
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <PlanCard plan={planById('pro')} billing="MONTHLY" current={current} />
+        <PlanCard plan={planById('pro_plus')} billing="MONTHLY" current={current} />
+      </div>
+      <p className="text-center text-sm"><Link to="/subscription" className="text-ember underline">Voir toutes les offres et le paiement annuel</Link></p>
+    </section>
+  );
+}
+
+function ReportTile({ label, value, Icon }: { label: string; value: number; Icon: typeof Eye }) {
+  return (
+    <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+      <p className="flex items-center gap-1.5 text-xs text-stone"><Icon size={13} aria-hidden="true" /> {label}</p>
+      <p className="tabular mt-1 text-2xl font-bold text-white">{value.toLocaleString('fr-MA')}</p>
     </div>
+  );
+}
+
+/** Rapport mensuel : mois en cours et mois précédent. */
+export function ProMonthlyReport() {
+  const user = useAuthStore((state) => state.user);
+  const query = useQuery({ queryKey: ['pro-report', user?.email], queryFn: getProReport, enabled: Boolean(user) });
+  const [which, setWhich] = useState<'current' | 'previous'>('current');
+  if (query.isLoading) return <div className={`${panelClass} text-sm text-stone`}>Chargement du rapport…</div>;
+  if (query.isError || !query.data) return null;
+  const report: MonthReport = query.data[which];
+  const previous = query.data.previous;
+  const trend = which === 'current' && previous.contacts > 0 ? Math.round(((report.contacts - previous.contacts) / previous.contacts) * 100) : null;
+  return (
+    <section className={`${panelClass} space-y-4`} aria-labelledby="pro-report-title">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 id="pro-report-title" className="font-display text-2xl uppercase text-white">Rapport mensuel</h2>
+          <p className="text-sm text-stone">En {report.label}, vos annonces ont eu <strong className="text-white">{report.views.toLocaleString('fr-MA')} vues</strong> et <strong className="text-white">{report.contacts} contacts</strong>{which === 'current' ? ' (mois en cours)' : ''}.</p>
+        </div>
+        <div className="admin-segmented" role="tablist" aria-label="Mois du rapport">
+          {([['current', 'Ce mois'], ['previous', 'Mois dernier']] as const).map(([id, label]) => (
+            <button key={id} type="button" role="tab" aria-selected={which === id} onClick={() => setWhich(id)} className={`press rounded-full px-3 py-1.5 text-xs ${which === id ? 'bg-ember text-white' : 'text-stone'}`}>{label}</button>
+          ))}
+        </div>
+      </div>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <ReportTile label="Vues" value={report.views} Icon={Eye} />
+        <ReportTile label="WhatsApp" value={report.whatsapp} Icon={MessageCircle} />
+        <ReportTile label="Appels" value={report.calls} Icon={Phone} />
+        <ReportTile label="Conversations" value={report.messages} Icon={MessagesSquare} />
+      </div>
+      {trend !== null && <p className="inline-flex items-center gap-1.5 text-xs text-stone"><TrendingUp size={13} aria-hidden="true" /> {trend >= 0 ? '+' : ''}{trend} % de contacts par rapport à {previous.label}</p>}
+      <p className="text-xs text-stone">Un résumé vous est aussi envoyé en notification au début de chaque mois.</p>
+    </section>
   );
 }
 
@@ -92,7 +135,7 @@ export function DealerDashboardPage() {
   if (query.isLoading) return <p className="text-stone">Chargement…</p>;
   if (!query.data) return <p role="alert" className="text-red-400">Impossible de charger ces données.</p>;
   if (!query.data.pro) {
-    return <section className="mx-auto max-w-2xl"><ProPlanCard /></section>;
+    return <section className="mx-auto max-w-3xl"><ProPlanCard /></section>;
   }
   const form = draft ?? query.data.store ?? emptyStore;
   const totals = myStats.data?.reduce((sum, item) => ({
@@ -103,7 +146,10 @@ export function DealerDashboardPage() {
     conversations: sum.conversations + item.messages
   }), { views: 0, whatsapp: 0, calls: 0, shares: 0, conversations: 0 });
   const storeUrl = query.data.store ? `${window.location.origin}/boutique/${query.data.store.id}` : null;
-  const supportUrl = user ? whatsappUrl(SUPPORT_PHONE, `Bonjour SpeedShift, je suis ${user.firstName} ${user.lastName} (${user.email}), abonné Pro. Je souhaite une assistance prioritaire.`) : null;
+  const isPlus = query.data.plan === 'PRO_PLUS';
+  const supportUrl = user ? whatsappUrl(SUPPORT_PHONE, isPlus
+    ? `Bonjour SpeedShift, je suis ${user.firstName} ${user.lastName} (${user.email}), abonné Pro+. Je souhaite une assistance prioritaire.`
+    : `Bonjour SpeedShift, je suis ${user.firstName} ${user.lastName} (${user.email}), abonné Pro. J’ai une question sur ma boutique.`) : null;
   const set = (patch: Partial<DealerStoreInput>) => setDraft({ ...form, ...patch });
   async function upload(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -116,8 +162,9 @@ export function DealerDashboardPage() {
       <div className={`${panelClass} flex flex-wrap items-center justify-between gap-3`}>
         <div>
           <h1 className="font-display text-3xl uppercase text-white">{query.data.store?.name ?? 'Ma boutique'}</h1>
-          <div className="mt-1"><SubscriptionBadge plan="PRO" /></div>
-          <p className="text-sm text-stone">Pro actif jusqu’au {query.data.proUntil ? new Date(query.data.proUntil).toLocaleDateString('fr-MA') : ''} · annonces illimitées et mises en avant.</p>
+          <div className="mt-1"><SubscriptionBadge plan={query.data.plan ?? 'PRO'} /></div>
+          <p className="text-sm text-stone">{query.data.plan === 'PRO_PLUS' ? 'Pro+' : 'Pro'} actif jusqu’au {query.data.proUntil ? new Date(query.data.proUntil).toLocaleDateString('fr-MA') : ''} · annonces mises en avant et 1 remontée automatique par jour.</p>
+          <div className="mt-3 max-w-xs"><QuotaMeter used={query.data.activeListings ?? 0} limit={query.data.listingLimit === undefined ? (query.data.plan === 'PRO_PLUS' ? null : 30) : query.data.listingLimit} /></div>
         </div>
         <div className="flex flex-wrap gap-3">
           {query.data.store
@@ -125,9 +172,11 @@ export function DealerDashboardPage() {
             : <span className="text-sm text-amber-300">Enregistrez d’abord votre boutique pour publier.</span>}
           {query.data.store && <Link to={`/boutique/${query.data.store.id}`} className="rounded-full border border-white/10 px-5 py-3 text-sm text-white">Voir ma boutique</Link>}
           {storeUrl && <a href={`https://wa.me/?text=${encodeURIComponent(`Découvrez ma boutique ${query.data.store?.name} sur SpeedShift : ${storeUrl}`)}`} target="_blank" rel="noopener noreferrer" className="rounded-full border border-emerald-500/50 px-5 py-3 text-sm text-emerald-400">{t('Partager ma boutique sur WhatsApp')}</a>}
-          {supportUrl ? <a href={supportUrl} target="_blank" rel="noopener noreferrer" className="rounded-full border border-amber-400/50 px-5 py-3 text-sm text-amber-400">{t('Assistance prioritaire sur WhatsApp')}</a> : <p role="alert" className="text-sm text-red-400">{t('Numéro WhatsApp indisponible.')}</p>}
+          {supportUrl ? <a href={supportUrl} target="_blank" rel="noopener noreferrer" className="rounded-full border border-amber-400/50 px-5 py-3 text-sm text-amber-400">{isPlus ? t('Assistance prioritaire sur WhatsApp') : 'Contacter le support sur WhatsApp'}</a> : <p role="alert" className="text-sm text-red-400">{t('Numéro WhatsApp indisponible.')}</p>}
         </div>
       </div>
+
+      <ProMonthlyReport />
 
       <div className={`${panelClass} space-y-3`}>
         <h2 className="font-display text-2xl uppercase text-white">{t('Statistiques globales des annonces')}</h2>
@@ -190,7 +239,7 @@ export function DealerDashboardPage() {
           {query.data.store && <Link to={`/boutique/${query.data.store.id}`} className="rounded-full border border-white/10 px-5 py-3 text-sm text-white">Voir ma boutique</Link>}
           <Link to="/sell" className="rounded-full border border-white/10 px-5 py-3 text-sm text-white">Publier une annonce</Link>
         </div>
-        <p className="text-xs">Abonnement Pro actif jusqu’au {query.data.proUntil ? new Date(query.data.proUntil).toLocaleDateString('fr-MA') : ''} — annonces illimitées et boostées.</p>
+        <p className="text-xs">Abonnement {query.data.plan === 'PRO_PLUS' ? 'Pro+' : 'Pro'} actif jusqu’au {query.data.proUntil ? new Date(query.data.proUntil).toLocaleDateString('fr-MA') : ''}.</p>
       </form>
     </section>
   );
@@ -231,7 +280,9 @@ const extendFrom = (current: string | null | undefined, days: number) => {
 };
 const smallBtn = 'rounded-full border border-white/15 px-3 py-1.5 text-xs text-white disabled:opacity-50';
 
-type Plan = 'premium' | 'pro' | 'boost';
+type Plan = 'premium' | 'pro' | 'pro_plus' | 'boost' | 'options';
+
+const PLAN_TABS: [Plan, string][] = [['premium', 'Premium'], ['pro', 'Pro'], ['pro_plus', 'Pro+'], ['boost', 'Boost annonce'], ['options', 'Options à l’unité']];
 
 export function AdminSubscriptionsTab() {
   const client = useQueryClient();
@@ -251,12 +302,16 @@ export function AdminSubscriptionsTab() {
   const needle = search.trim().toLowerCase();
   const userMatches = (users.data ?? []).filter((u) => needle && `${u.firstName} ${u.lastName} ${u.email} ${u.phone ?? ''}`.toLowerCase().includes(needle)).slice(0, 6);
   const listingMatches = (listings.data ?? []).filter((l) => needle && `${l.id} ${l.title} ${l.sellerName ?? ''}`.toLowerCase().includes(needle)).slice(0, 6);
-  const durations = plan === 'boost' ? [7, 15, 30] : [30, 90, 365];
-  const planLabel = plan === 'premium' ? 'Premium' : plan === 'pro' ? 'Pro (124 DH)' : 'Boost annonce';
+  const isProPlan = plan === 'pro' || plan === 'pro_plus';
+  const forListings = plan === 'boost' || plan === 'options';
+  const durations = plan === 'boost' ? [7, 15, 30] : isProPlan ? [14, 30, 90, 365] : [30, 90, 365];
+  const planLabel = plan === 'premium' ? 'Premium (99 DH)' : plan === 'pro' ? 'Pro (249 DH)' : plan === 'pro_plus' ? 'Pro+ (499 DH)' : 'Boost annonce';
+  const durationLabel = (value: number) => (isProPlan && value === 14 ? '14 j · essai' : value === 365 ? '1 an' : `${value} j`);
   const changePlan = (next: Plan) => { setPlan(next); setSearch(''); setDays(next === 'boost' ? 7 : 30); setNotice(''); };
-  const activateUser = (user: AdminUser) => run.mutate(() => plan === 'pro'
-    ? setAdminUserPro(user.id, extendFrom(user.proUntil, days))
+  const activateUser = (user: AdminUser) => run.mutate(() => isProPlan
+    ? setAdminUserPro(user.id, extendFrom(user.proUntil, days), plan === 'pro_plus' ? 'PRO_PLUS' : 'PRO')
     : setAdminUserPremium(user.id, extendFrom(user.premiumUntil, days)));
+  const applyOption = (id: number, option: ListingOption) => run.mutate(() => setAdminListingOption(id, option));
   const premiumUsers = (users.data ?? []).filter((u) => isFuture(u.premiumUntil));
   const proUsers = (users.data ?? []).filter((u) => isFuture(u.proUntil));
   const activeBoosts = boosts.data ?? [];
@@ -267,39 +322,58 @@ export function AdminSubscriptionsTab() {
       <div className={`${panelClass} space-y-4`}>
         <h2 className="font-display text-2xl uppercase text-white">Activer un abonnement ou un boost</h2>
         <div className="flex flex-wrap gap-2">
-          {(['premium', 'pro', 'boost'] as Plan[]).map((item) => (
+          {PLAN_TABS.map(([item, label]) => (
             <button key={item} type="button" aria-pressed={plan === item} onClick={() => changePlan(item)}
               className={`rounded-full border px-4 py-2 text-sm ${plan === item ? 'border-ember bg-ember text-white' : 'border-white/15 text-stone'}`}>
-              {item === 'premium' ? 'Premium' : item === 'pro' ? 'Espace Pro' : 'Boost annonce'}
+              {label}
             </button>
           ))}
         </div>
-        <div className="flex flex-wrap items-center gap-2 text-sm text-stone">
-          <span>Durée :</span>
-          {durations.map((value) => (
-            <button key={value} type="button" aria-pressed={days === value} onClick={() => setDays(value)}
-              className={`rounded-full border px-3 py-1.5 text-xs ${days === value ? 'border-amber-400 text-amber-300' : 'border-white/15 text-stone'}`}>{value} j</button>
-          ))}
-        </div>
+        {plan !== 'options' ? (
+          <div className="flex flex-wrap items-center gap-2 text-sm text-stone">
+            <span>Durée :</span>
+            {durations.map((value) => (
+              <button key={value} type="button" aria-pressed={days === value} onClick={() => setDays(value)}
+                className={`rounded-full border px-3 py-1.5 text-xs ${days === value ? 'border-amber-400 text-amber-300' : 'border-white/15 text-stone'}`}>{durationLabel(value)}</button>
+            ))}
+          </div>
+        ) : (
+          <p className="text-xs text-stone">{LISTING_OPTIONS.map((option) => `${option.label} : ${option.price} DH${option.days ? ` / ${option.days} j` : ''}`).join(' · ')}</p>
+        )}
         <input value={search} onChange={(event) => setSearch(event.target.value)} className={fieldClass}
-          placeholder={plan === 'boost' ? 'Rechercher une annonce (n°, titre, vendeur)…' : 'Rechercher un utilisateur (nom, email, téléphone)…'} />
-        {needle && plan !== 'boost' && (
+          placeholder={forListings ? 'Rechercher une annonce (n°, titre, vendeur)…' : 'Rechercher un utilisateur (nom, email, téléphone)…'} />
+        {needle && !forListings && (
           <ul className="space-y-2">
             {userMatches.map((user) => (
               <li key={user.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 p-3 text-sm">
                 <span className="text-white">{user.firstName} {user.lastName} <span className="text-xs text-stone">· {user.email}{user.phone ? ` · ${user.phone}` : ''}</span></span>
-                <button type="button" disabled={run.isPending} className={smallBtn} onClick={() => activateUser(user)}>Activer {planLabel} +{days} j</button>
+                <button type="button" disabled={run.isPending} className={smallBtn} onClick={() => activateUser(user)}>Activer {planLabel} · {durationLabel(days)}</button>
               </li>
             ))}
             {userMatches.length === 0 && <li className="text-sm text-stone">Aucun utilisateur trouvé.</li>}
           </ul>
         )}
-        {needle && plan === 'boost' && (
+        {needle && forListings && (
           <ul className="space-y-2">
             {listingMatches.map((listing) => (
               <li key={listing.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 p-3 text-sm">
                 <span className="text-white">#{listing.id} {listing.title} <span className="text-xs text-stone">· {listing.sellerName ?? 'Vendeur inconnu'}</span></span>
-                <button type="button" disabled={run.isPending} className={smallBtn} onClick={() => run.mutate(() => setAdminListingBoost(listing.id, days))}>Booster +{days} j</button>
+                {plan === 'boost' ? (
+                  <button type="button" disabled={run.isPending} className={smallBtn} onClick={() => run.mutate(() => setAdminListingBoost(listing.id, days))}>Booster +{days} j</button>
+                ) : (
+                  <span className="flex flex-wrap gap-2">
+                    {LISTING_OPTIONS.map((option) => (
+                      <button key={option.id} type="button" disabled={run.isPending} className={smallBtn} onClick={() => applyOption(listing.id, option.id)}>
+                        {option.label}{option.days ? ` +${option.days} j` : ''}
+                      </button>
+                    ))}
+                    {(['URGENT', 'SHOWCASE'] as ListingOption[]).map((option) => (
+                      <button key={`off-${option}`} type="button" disabled={run.isPending} className="rounded-full border border-red-500/40 px-3 py-1.5 text-xs text-red-400 disabled:opacity-50" onClick={() => run.mutate(() => setAdminListingOption(listing.id, option, 0))}>
+                        Retirer {option === 'URGENT' ? 'Urgent' : 'Vitrine'}
+                      </button>
+                    ))}
+                  </span>
+                )}
               </li>
             ))}
             {listingMatches.length === 0 && <li className="text-sm text-stone">Aucune annonce trouvée.</li>}
@@ -316,9 +390,9 @@ export function AdminSubscriptionsTab() {
               onRemove={() => run.mutate(() => setAdminUserPremium(u.id, null))} busy={run.isPending} />
           ))}
         </ActiveList>
-        <ActiveList title={`Pro actifs (${proUsers.length})`} empty="Aucun abonnement Pro actif.">
+        <ActiveList title={`Pro & Pro+ actifs (${proUsers.length})`} empty="Aucun abonnement Pro actif.">
           {proUsers.map((u) => (
-            <ActiveRow key={u.id} label={`${u.firstName} ${u.lastName}`} sub={u.email} until={u.proUntil}
+            <ActiveRow key={u.id} label={`${u.firstName} ${u.lastName} · ${u.proPlan === 'PRO_PLUS' ? 'Pro+' : 'Pro'}`} sub={u.email} until={u.proUntil}
               onExtend={() => run.mutate(() => setAdminUserPro(u.id, extendFrom(u.proUntil, 30)))}
               onRemove={() => run.mutate(() => setAdminUserPro(u.id, null))} busy={run.isPending} />
           ))}

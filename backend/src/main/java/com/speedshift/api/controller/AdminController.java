@@ -7,6 +7,7 @@ import com.speedshift.api.dto.AdminDtos.ListingSummary;
 import com.speedshift.api.dto.AdminDtos.ListingViewSummary;
 import com.speedshift.api.dto.AdminDtos.RoleUpdate;
 import com.speedshift.api.dto.AdminDtos.PremiumUpdate;
+import com.speedshift.api.dto.AdminDtos.ProUpdate;
 import com.speedshift.api.dto.AdminDtos.CertificationUpdate;
 import com.speedshift.api.dto.AdminDtos.SiteVisitSummary;
 import com.speedshift.api.dto.AdminDtos.ActivityStats;
@@ -174,12 +175,15 @@ public class AdminController {
     }
 
     @PatchMapping("/users/{id}/pro")
-    public UserSummary setUserPro(@PathVariable Long id, @Valid @RequestBody PremiumUpdate request, @AuthenticationPrincipal User actor) {
+    public UserSummary setUserPro(@PathVariable Long id, @Valid @RequestBody ProUpdate request, @AuthenticationPrincipal User actor) {
         if (request.active() != (request.premiumUntil() != null)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Une date d'expiration est requise pour activer le Pro.");
         }
-        UserSummary result = adminService.setProUntil(id, request.premiumUntil());
-        auditService.log(actor, "USER_PRO", "USER", id, result.email() + " -> " + request.premiumUntil());
+        if (request.plan() == User.SubscriptionPlan.PREMIUM) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Niveau Pro invalide.");
+        }
+        UserSummary result = adminService.setProUntil(id, request.premiumUntil(), request.plan());
+        auditService.log(actor, "USER_PRO", "USER", id, result.email() + " -> " + result.proPlan() + " " + request.premiumUntil());
         return result;
     }
 

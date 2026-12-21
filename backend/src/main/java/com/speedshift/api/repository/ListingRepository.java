@@ -20,6 +20,18 @@ public interface ListingRepository extends JpaRepository<Listing, Long> {
 
     List<Listing> findByStatusIgnoreCaseOrderByCreatedAtDesc(String status);
 
+    /** Annonces qui occupent un emplacement du quota (publiées, réservées ou en attente). */
+    @Query("select count(l) from Listing l where l.sellerId = :sellerId and lower(l.status) in ('published', 'reserved', 'pending')")
+    long countActiveBySeller(@Param("sellerId") Long sellerId);
+
+    /** Annonces en « Vitrine accueil » (publiées ou réservées), la plus récemment achetée d'abord. */
+    @Query("select l from Listing l where l.showcaseUntil > :now and lower(l.status) in ('published', 'reserved') order by l.showcaseUntil desc")
+    List<Listing> findShowcase(@Param("now") java.time.Instant now, org.springframework.data.domain.Pageable page);
+
+    /** Annonce publiée la moins récemment remontée d'un vendeur (remontée automatique Pro). */
+    @Query("select l from Listing l where l.sellerId = :sellerId and lower(l.status) = 'published' order by coalesce(l.bumpedAt, l.createdAt) asc, l.id asc")
+    List<Listing> findOldestPublishedBySeller(@Param("sellerId") Long sellerId, org.springframework.data.domain.Pageable page);
+
     @Query("select avg(l.price) from Listing l")
     Double averagePrice();
 

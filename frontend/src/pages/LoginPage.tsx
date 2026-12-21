@@ -2,7 +2,7 @@ import { type FormEvent, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ApiError, loginUser, registerUser, requestPasswordReset, resendVerificationCode, resetPassword, verifyEmail } from '../services/api';
 import { type AuthUser, useAuthStore } from '../store/authStore';
-import { trackEvent } from '../lib/analytics';
+import { trackEvent, trackLogin } from '../lib/analytics';
 import { LoadingIndicator } from '../LoadingIndicator';
 
 export function LoginPage() {
@@ -52,6 +52,7 @@ export function LoginPage() {
       refreshToken: response.refreshToken
     };
     setUser(user);
+    trackLogin();
     const from = (location.state as { from?: string } | null)?.from;
     navigate(response.role === 'ADMIN' ? '/admin' : from && from.startsWith('/') ? from : response.role === 'AGENCY' ? '/agence' : '/catalog');
   };

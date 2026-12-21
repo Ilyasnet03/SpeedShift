@@ -249,7 +249,8 @@ public class ListingService {
             isPremium(seller, Instant.now()) || boostedNow(listing),
             seller != null && seller.isSpeedshiftCertified(),
             storeIdFor(seller),
-            seller != null ? seller.activeSubscription(Instant.now()) : null
+            seller != null ? seller.activeSubscription(Instant.now()) : null,
+            urgentNow(listing, Instant.now())
         );
     }
 
@@ -257,7 +258,15 @@ public class ListingService {
         Instant now = Instant.now();
         var highlighted = new ListingSearchRepository.Criteria(null, null, null, "newest",
             null, null, null, null, null, null, null, null, null, true);
-        List<Listing> featuredItems = listingSearch.search(highlighted, now, 0, 4);
+        // La « Vitrine accueil » (option payante) passe avant les autres annonces mises en avant.
+        List<Listing> featuredItems = new ArrayList<>(listingRepository.findShowcase(now, org.springframework.data.domain.PageRequest.of(0, 8)));
+        if (featuredItems.size() < 4) {
+            java.util.Set<Long> taken = featuredItems.stream().map(Listing::getId).collect(Collectors.toSet());
+            listingSearch.search(highlighted, now, 0, 8).stream()
+                .filter(item -> !taken.contains(item.getId()))
+                .limit(4 - featuredItems.size())
+                .forEach(featuredItems::add);
+        }
         List<Listing> latestItems = listingSearch.search(ListingSearchRepository.Criteria.of(null, null, null, "newest"), now, 0, 6);
         List<Listing> shown = new ArrayList<>(featuredItems);
         shown.addAll(latestItems);
@@ -333,7 +342,8 @@ public class ListingService {
             isPremium(seller, now) || boostedNow(listing),
             seller != null && seller.isSpeedshiftCertified(),
             storeIdFor(seller),
-            seller != null ? seller.activeSubscription(now) : null
+            seller != null ? seller.activeSubscription(now) : null,
+            urgentNow(listing, now)
         );
     }
 
@@ -346,21 +356,28 @@ public class ListingService {
         return userRepository.findAllById(ids).stream().collect(Collectors.toMap(User::getId, Function.identity()));
     }
 
-    public static final int FREE_LISTING_LIMIT = 7;
+    public static final int FREE_LISTING_LIMIT = SubscriptionPlans.FREE_LISTING_LIMIT;
+
+    public long activeListingCount(Long sellerId) {
+        return listingRepository.countActiveBySeller(sellerId);
+    }
 
     private void enforceListingLimit(User seller) {
-        if (seller.getRole() == User.Role.ADMIN || seller.boosted(Instant.now())) return;
-        long active = listingRepository.findBySellerIdOrderByCreatedAtDesc(seller.getId()).stream()
-            .filter(item -> item.getStatus() != null
-                && List.of("published", "reserved", "pending").contains(item.getStatus().toLowerCase()))
-            .count();
-        if (active >= FREE_LISTING_LIMIT) {
+        Integer limit = SubscriptionPlans.listingLimit(seller, Instant.now());
+        if (limit == null) return;
+        if (activeListingCount(seller.getId()) >= limit) {
+            User.SubscriptionPlan plan = seller.activeSubscription(Instant.now());
+            String current = plan == null ? "compte gratuit" : "offre " + SubscriptionPlans.label(plan);
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
-                "Limite de " + FREE_LISTING_LIMIT + " annonces atteinte. Passez Premium ou Pro pour publier davantage.");
+                "Limite de " + limit + " annonces actives atteinte (" + current + "). Passez à l'offre supérieure pour publier davantage.");
         }
     }
 
     public static final long BOOST_DAYS = 7;
+
+    private static boolean urgentNow(Listing listing, Instant now) {
+        return listing.getUrgentUntil() != null && listing.getUrgentUntil().isAfter(now);
+    }
 
     private boolean boostedNow(Listing listing) {
         return listing.getBoostedUntil() != null && listing.getBoostedUntil().isAfter(Instant.now());
@@ -389,12 +406,19 @@ public class ListingService {
                 "Demande de Boost", message, id, actor.getId(), "/listing/" + id));
     }
 
-    public void requestPro(User actor) {
-        String message = actor.getFirstName() + " " + actor.getLastName() + " (" + actor.getPhone() + ") demande l'abonnement Espace Pro (124 DH/mois).";
+    public void requestPlan(User actor, User.SubscriptionPlan plan, SubscriptionPlans.Billing billing) {
+        User.SubscriptionPlan wanted = plan == null ? User.SubscriptionPlan.PRO : plan;
+        SubscriptionPlans.Billing period = billing == null ? SubscriptionPlans.Billing.MONTHLY : billing;
+        if (period == SubscriptionPlans.Billing.TRIAL && wanted == User.SubscriptionPlan.PREMIUM) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "L'essai gratuit est réservé aux offres professionnelles.");
+        }
+        String label = SubscriptionPlans.label(wanted);
+        String message = actor.getFirstName() + " " + actor.getLastName() + " (" + actor.getPhone() + ") demande l'offre "
+            + label + " — " + SubscriptionPlans.priceText(wanted, period) + ".";
         userRepository.findByRoleOrderByCreatedAtDesc(User.Role.ADMIN).forEach(admin ->
             notificationService.createNotification(admin.getId(),
                 com.speedshift.api.entity.Notification.NotificationType.SYSTEM_ANNOUNCEMENT,
-                "Demande d'abonnement Pro", message, actor.getId(), actor.getId(), "/admin"));
+                "Demande d'abonnement " + label, message, actor.getId(), actor.getId(), "/admin"));
     }
 
     public record ActiveBoost(Long id, String title, Long sellerId, java.time.Instant boostedUntil) {}

@@ -62,7 +62,8 @@ public class ListingDtos {
         boolean sellerPremium,
         boolean sellerCertified,
         Long storeId,
-        com.speedshift.api.entity.User.SubscriptionPlan sellerSubscription
+        com.speedshift.api.entity.User.SubscriptionPlan sellerSubscription,
+        boolean urgent
     ) {}
 
     /** Page de résultats du catalogue. {@code recentCount} : annonces de moins de 24 h (tri « À la une »). */
@@ -122,7 +123,8 @@ public class ListingDtos {
         boolean sellerPremium,
         boolean sellerCertified,
         Long storeId,
-        com.speedshift.api.entity.User.SubscriptionPlan sellerSubscription
+        com.speedshift.api.entity.User.SubscriptionPlan sellerSubscription,
+        boolean urgent
     ) {}
 
 }

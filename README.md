@@ -99,7 +99,17 @@ L'application utilise le mode sombre par défaut ; le choix du mode clair ou som
 
 Une offre Boost est proposée aux comptes sans abonnement Premium ou Pro actif lors de l'ouverture ou du retour sur le site, au plus une fois par heure et par compte dans le même navigateur. Elle figure également dans la bannière défilante du Market. Le bouton ouvre WhatsApp avec un message prérempli contenant le prénom et l'adresse e-mail du compte ; l'utilisateur peut le modifier avant de l'envoyer. Il ne déclenche ni paiement ni activation automatique.
 
-Premium (99 DH/mois) et Pro (124 DH/mois) incluent des annonces illimitées et prioritaires, un badge correspondant et les statistiques des annonces. Pro ajoute une boutique personnalisable, le partage WhatsApp et des statistiques globales. Son lien d'assistance préremplit une demande identifiée comme prioritaire ; son traitement reste manuel. Les annonces mises en avant, y compris les boosts individuels, portent un contour doré et une étoile.
+Grille des offres (source : `backend/.../service/SubscriptionPlans.java` et `frontend/src/lib/subscriptionOffers.tsx`) :
+
+| Offre | Prix | Annonces actives |
+|---|---|---|
+| Gratuit | 0 | 3 |
+| Premium | 99 DH/mois ou 990 DH/an | 10 |
+| Pro | 249 DH/mois ou 2 490 DH/an, essai 14 jours | 30 |
+| Pro+ | 499 DH/mois ou 4 990 DH/an, essai 14 jours | illimité |
+| Location | sur devis | selon le quota de l'agence |
+
+Les offres payantes mettent les annonces en avant et ajoutent un badge et les statistiques. Pro et Pro+ ajoutent une boutique personnalisable, une remontée automatique par jour et un rapport mensuel (notification au début du mois et carte dans « Ma boutique »). Options à l'unité, activées par un administrateur après paiement : « Remonter en tête » (10 DH), badge « Urgent » (15 DH / 7 j), « Vitrine accueil » (49 DH / 7 j). Son lien d'assistance préremplit une demande identifiée comme prioritaire ; son traitement reste manuel. Les annonces mises en avant, y compris les boosts individuels, portent un contour doré et une étoile.
 
 Un rappel apparaît dans les notifications de l'application au cours des trois jours précédant l'expiration de chaque abonnement Premium ou Pro actif. Le serveur vérifie les échéances au démarrage puis toutes les heures et envoie un seul rappel par échéance ; un renouvellement avec une nouvelle échéance peut générer un nouveau rappel. Si le serveur est indisponible jusqu'à l'expiration, aucun rappel rétroactif n'est envoyé.
 

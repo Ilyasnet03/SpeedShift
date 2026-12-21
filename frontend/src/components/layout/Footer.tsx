@@ -1,3 +1,4 @@
+import { InstallAppButton } from '../PwaPrompts';
 import { Link } from 'react-router-dom';
 import { useT } from '../../lib/i18n';
 import { reopenConsent } from '../../lib/consent';
@@ -19,6 +20,7 @@ export function Footer() {
           <Link to="/confidentialite" className="hover:text-white">Confidentialité</Link>
           <Link to="/mentions-legales" className="hover:text-white">Mentions légales</Link>
           <button type="button" onClick={reopenConsent} className="hover:text-white">Gérer les cookies</button>
+          <InstallAppButton className="hover:text-white" />
         </div>
       </div>
     </footer>

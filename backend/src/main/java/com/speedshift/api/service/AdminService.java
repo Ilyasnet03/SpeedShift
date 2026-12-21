@@ -92,20 +92,30 @@ public class AdminService {
 
     @Transactional
     public UserSummary setProUntil(Long id, Instant proUntil) {
+        return setProUntil(id, proUntil, null);
+    }
+
+    @Transactional
+    public UserSummary setProUntil(Long id, Instant proUntil, User.SubscriptionPlan plan) {
         if (proUntil != null && !proUntil.isAfter(Instant.now())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La date d'expiration doit être dans le futur.");
         }
         User user = userRepository.findById(id)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Utilisateur introuvable."));
         Instant previous = user.getProUntil();
+        User.SubscriptionPlan previousPlan = user.getProPlan();
+        if (plan != null) user.setProPlan(plan);
         user.setProUntil(proUntil);
         user.setUpdatedAt(LocalDateTime.now());
         User saved = userRepository.save(user);
-        if (proUntil != null && !proUntil.equals(previous)) {
+        if (proUntil != null && (!proUntil.equals(previous) || user.getProPlan() != previousPlan)) {
+            boolean plus = user.getProPlan() == User.SubscriptionPlan.PRO_PLUS;
+            String label = plus ? "Pro+" : "Pro";
+            String quota = plus ? "annonces illimitées" : "jusqu'à " + SubscriptionPlans.PRO_LISTING_LIMIT + " annonces actives";
             notificationService.createNotification(user.getId(),
                 com.speedshift.api.entity.Notification.NotificationType.SUBSCRIPTION_PROMOTION,
-                "Abonnement Pro activé",
-                "Votre boutique Pro est activée : annonces illimitées et boostées. Configurez votre boutique.",
+                "Abonnement " + label + " activé",
+                "Votre offre " + label + " est active : " + quota + ", boutique et mise en avant. Configurez votre boutique.",
                 null, null, "/ma-boutique");
         }
         return toUserSummary(saved);
@@ -203,7 +213,8 @@ public class AdminService {
         return new UserSummary(
             user.getId(), user.getFirstName(), user.getLastName(), user.getEmail(),
             user.getPhone(), user.getRole().name(), user.isEnabled(), user.getCreatedAt(),
-            user.getPremiumUntil(), user.isSpeedshiftCertified(), user.getProUntil()
+            user.getPremiumUntil(), user.isSpeedshiftCertified(), user.getProUntil(),
+            user.getProPlan() == null ? User.SubscriptionPlan.PRO.name() : user.getProPlan().name()
         );
     }
 

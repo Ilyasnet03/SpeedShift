@@ -1,9 +1,33 @@
 {
-  "name": "SpeedShift",
+  "id": "/",
+  "name": "SpeedShift — Marketplace auto, moto & loisirs",
   "short_name": "SpeedShift",
-  "start_url": "/catalog",
+  "description": "Achetez, vendez et louez voitures, motos, quads, jet-skis et buggys partout au Maroc.",
+  "lang": "fr-MA",
+  "dir": "ltr",
+  "start_url": "/catalog?source=pwa",
+  "scope": "/",
   "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
   "background_color": "#0b0c0e",
   "theme_color": "#0b0c0e",
-  "icons": [{ "src": "/icon.jpeg", "sizes": "any", "type": "image/jpeg", "purpose": "any" }]
+  "categories": ["shopping", "lifestyle", "travel"],
+  "prefer_related_applications": false,
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Rechercher un véhicule", "short_name": "Rechercher", "url": "/catalog?search=1&source=pwa-shortcut", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Publier une annonce", "short_name": "Publier", "url": "/sell?source=pwa-shortcut", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Mes messages", "short_name": "Messages", "url": "/messages?source=pwa-shortcut", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Location de véhicules", "short_name": "Location", "url": "/location?source=pwa-shortcut", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] }
+  ],
+  "screenshots": [
+    { "src": "/screenshots/mobile-catalogue.png", "sizes": "390x844", "type": "image/png", "form_factor": "narrow", "label": "Le catalogue SpeedShift sur mobile" },
+    { "src": "/screenshots/desktop-catalogue.png", "sizes": "1366x900", "type": "image/png", "form_factor": "wide", "label": "Le catalogue SpeedShift sur ordinateur" }
+  ]
 }

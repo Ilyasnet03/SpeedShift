@@ -2,6 +2,7 @@ package com.speedshift.api.service;
 
 import com.speedshift.api.dto.SubscriptionDtos;
 import com.speedshift.api.entity.User;
+import com.speedshift.api.repository.ListingRepository;
 import com.speedshift.api.repository.UserRepository;
 import jakarta.transaction.Transactional;
 import org.springframework.stereotype.Service;
@@ -9,6 +10,7 @@ import org.springframework.stereotype.Service;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.Objects;
 
 @Service
@@ -16,22 +18,35 @@ public class SubscriptionService {
 
     private final UserRepository userRepository;
     private final NotificationService notificationService;
+    private final ListingRepository listingRepository;
 
-    public SubscriptionService(UserRepository userRepository, NotificationService notificationService) {
+    public SubscriptionService(UserRepository userRepository, NotificationService notificationService,
+                               ListingRepository listingRepository) {
         this.userRepository = userRepository;
         this.notificationService = notificationService;
+        this.listingRepository = listingRepository;
     }
 
-    public SubscriptionDtos.SubscriptionInfoResponse getSubscriptionInfo(User user) {
-        boolean isPremium = user.getPremiumUntil() != null && user.getPremiumUntil().isAfter(Instant.now());
+    public SubscriptionDtos.SubscriptionInfoResponse getSubscriptionInfo(User principal) {
+        User user = userRepository.findById(principal.getId()).orElse(principal);
+        Instant now = Instant.now();
+        boolean isPremium = user.getPremiumUntil() != null && user.getPremiumUntil().isAfter(now);
+        User.SubscriptionPlan plan = user.activeSubscription(now);
+        Instant planUntil = plan == null ? null : plan == User.SubscriptionPlan.PREMIUM ? user.getPremiumUntil() : user.getProUntil();
         return new SubscriptionDtos.SubscriptionInfoResponse(
             isPremium,
             user.getPremiumUntil(),
-            99.00,
-            "Annonces illimitées et mises en avant",
-            "Badge Premium sur le profil et les annonces",
-            "Statistiques des annonces",
-            "Rappel avant la fin de l’abonnement"
+            SubscriptionPlans.monthlyPrice(User.SubscriptionPlan.PREMIUM),
+            plan == null ? "FREE" : plan.name(),
+            planUntil,
+            SubscriptionPlans.listingLimit(user, now),
+            listingRepository.countActiveBySeller(user.getId()),
+            List.of(
+                "Jusqu’à " + SubscriptionPlans.PREMIUM_LISTING_LIMIT + " annonces actives",
+                "Annonces mises en avant dans les résultats",
+                "Badge Premium sur le profil et les annonces",
+                "Statistiques des annonces"
+            )
         );
     }
 
@@ -47,7 +62,8 @@ public class SubscriptionService {
                 user.setPremiumReminderFor(user.getPremiumUntil());
             }
             if (needsReminder(user.getProUntil(), user.getProReminderFor(), checkedAt)) {
-                notificationService.notifySubscriptionExpiring(user, "Pro");
+                notificationService.notifySubscriptionExpiring(user, SubscriptionPlans.label(
+                    user.getProPlan() == User.SubscriptionPlan.PRO_PLUS ? User.SubscriptionPlan.PRO_PLUS : User.SubscriptionPlan.PRO));
                 user.setProReminderFor(user.getProUntil());
             }
         }

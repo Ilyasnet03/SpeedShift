@@ -4,6 +4,7 @@ import { BrowserRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MotionConfig } from 'framer-motion';
 import App from './App';
+import { setupPwa } from './lib/pwa';
 import './index.css';
 import { initAnalytics, isAnalyticsLoaded, trackPageView } from './lib/analytics';
 import { getConsent, onConsentChange } from './lib/consent';
@@ -29,9 +30,7 @@ const queryClient = new QueryClient({
   }
 });
 
-if ('serviceWorker' in navigator && import.meta.env.PROD) {
-  window.addEventListener('load', () => void navigator.serviceWorker.register('/sw.js').catch(() => undefined));
-}
+setupPwa();
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

@@ -139,17 +139,19 @@ public class ListingSearchRepository {
     private List<Order> order(CriteriaBuilder cb, CriteriaQuery<?> query, Root<Listing> listing, String sort, Instant now) {
         List<Order> orders = new ArrayList<>();
         orders.add(cb.asc(rank(cb, highlighted(cb, query, listing, now))));
+        // Une annonce « remontée en tête » est classée à la date de sa remontée.
+        Expression<LocalDateTime> recency = cb.coalesce(listing.<LocalDateTime>get("bumpedAt"), listing.<LocalDateTime>get("createdAt"));
         switch (sort == null ? "featured" : sort) {
             case "price_asc" -> orders.add(cb.asc(listing.<BigDecimal>get("price")));
             case "price_desc" -> orders.add(cb.desc(listing.<BigDecimal>get("price")));
-            case "newest" -> orders.add(cb.desc(listing.<LocalDateTime>get("createdAt")));
+            case "newest" -> orders.add(cb.desc(recency));
             case "popular" -> orders.add(cb.desc(cb.coalesce(listing.<Integer>get("views"), 0)));
             default -> {
                 // « À la une » : annonces de moins de 24 h, puis annonces mises en avant, puis les plus récentes.
                 LocalDateTime dayAgo = LocalDateTime.ofInstant(now, java.time.ZoneId.systemDefault()).minusHours(24);
-                orders.add(cb.asc(rank(cb, cb.greaterThan(listing.<LocalDateTime>get("createdAt"), dayAgo))));
+                orders.add(cb.asc(rank(cb, cb.greaterThan(recency, dayAgo))));
                 orders.add(cb.asc(rank(cb, cb.isTrue(listing.<Boolean>get("featured")))));
-                orders.add(cb.desc(listing.<LocalDateTime>get("createdAt")));
+                orders.add(cb.desc(recency));
             }
         }
         // Départage stable : une pagination sans ordre total peut répéter ou sauter des annonces.

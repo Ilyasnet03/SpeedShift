@@ -128,6 +128,8 @@ public final class FeatureDtos {
         long contacts,
         List<GoogleAnalyticsConversionSource> conversionsBySource,
         List<GoogleAnalyticsSourceDay> sourceTrends,
-        List<GoogleAnalyticsFunnelStep> funnel
+        List<GoogleAnalyticsFunnelStep> funnel,
+        double engagementRate,
+        double averageSessionSeconds
     ) {}
 }

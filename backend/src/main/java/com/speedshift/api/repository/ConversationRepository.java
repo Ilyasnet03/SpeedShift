@@ -12,4 +12,6 @@ public interface ConversationRepository extends JpaRepository<Conversation, Long
     Optional<Conversation> findByListingIdAndBuyerId(Long listingId, Long buyerId);
 
     List<Conversation> findByBuyerIdOrSellerIdOrderByLastMessageAtDesc(Long buyerId, Long sellerId);
+
+    long countBySellerIdAndCreatedAtGreaterThanEqualAndCreatedAtLessThan(Long sellerId, java.time.LocalDateTime from, java.time.LocalDateTime to);
 }

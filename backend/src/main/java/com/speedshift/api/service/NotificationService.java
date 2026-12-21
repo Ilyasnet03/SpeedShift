@@ -81,7 +81,7 @@ public class NotificationService {
             user.getId(),
             NotificationType.SUBSCRIPTION_PROMOTION,
             "Offre Spéciale Premium",
-            "Profitez de notre offre d'abonnement Premium à 99 DH/mois pour afficher vos annonces en premier et atteindre plus de clients.",
+            "Passez Premium à 99 DH/mois (ou 990 DH/an, 2 mois offerts) pour publier jusqu'à 10 annonces mises en avant et atteindre plus d'acheteurs.",
             null,
             null,
             "/subscription"

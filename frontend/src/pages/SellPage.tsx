@@ -1,6 +1,7 @@
 import { type ChangeEvent, type FormEvent, useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { trackPublishListing } from '../lib/analytics';
 import { ApiError, createListing, type CreateListingPayload, getMyListings, updateListing, uploadImage } from '../services/api';
 import { useT } from '../lib/i18n';
 import { CityCombobox } from '../CityCombobox';
@@ -60,7 +61,8 @@ export function SellPage() {
 
   const mutation = useMutation({
     mutationFn: (payload: CreateListingPayload) => editingId !== null ? updateListing(editingId, payload) : createListing(payload),
-    onSuccess: () => {
+    onSuccess: (_result, payload) => {
+      trackPublishListing(payload.category, editingId !== null);
       queryClient.invalidateQueries({ queryKey: ['listing'] });
       queryClient.invalidateQueries({ queryKey: ['home'] });
       queryClient.invalidateQueries({ queryKey: ['listings'] });
@@ -215,7 +217,7 @@ export function SellPage() {
         </label>
         
         {mutation.isError && (mutation.error instanceof ApiError && mutation.error.status === 403
-          ? <p role="alert" className="text-sm text-red-400 md:col-span-2">Limite de 7 annonces atteinte pour un compte gratuit. <Link to="/subscription" className="underline">Passez Premium ou Pro</Link> pour publier davantage.</p>
+          ? <p role="alert" className="text-sm text-red-400 md:col-span-2">Vous avez atteint le nombre maximal d’annonces actives de votre offre (3 en gratuit, 10 en Premium, 30 en Pro). <Link to="/subscription" className="underline">Voir les offres</Link> pour publier davantage.</p>
           : <p role="alert" className="text-sm text-red-400 md:col-span-2">L’annonce n’a pas pu être enregistrée. Vérifiez les champs et réessayez.</p>)}
         <button type="submit" disabled={mutation.isPending || uploading} className="rounded-full bg-ember px-5 py-3 text-sm font-medium text-white disabled:opacity-60 md:col-span-2">
           {mutation.isPending || uploading ? 'Envoi en cours…' : editingId !== null ? 'Enregistrer les modifications' : 'Publier'}

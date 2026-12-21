@@ -75,9 +75,18 @@ public class User implements UserDetails {
 
     private Instant proUntil;
 
+    /** Niveau de l'abonnement pro quand {@link #proUntil} est actif : PRO ou PRO_PLUS. */
+    @Builder.Default
+    @Enumerated(EnumType.STRING)
+    @Column(name = "pro_plan", nullable = false, length = 20)
+    private SubscriptionPlan proPlan = SubscriptionPlan.PRO;
+
     private Instant premiumReminderFor;
 
     private Instant proReminderFor;
+
+    @Column(name = "pro_report_month", length = 7)
+    private String proReportMonth;
 
     @Column(length = 20, unique = true)
     private String referralCode;
@@ -92,7 +101,9 @@ public class User implements UserDetails {
     }
 
     public SubscriptionPlan activeSubscription(Instant now) {
-        if (proUntil != null && proUntil.isAfter(now)) return SubscriptionPlan.PRO;
+        if (proUntil != null && proUntil.isAfter(now)) {
+            return proPlan == SubscriptionPlan.PRO_PLUS ? SubscriptionPlan.PRO_PLUS : SubscriptionPlan.PRO;
+        }
         if (premiumUntil != null && premiumUntil.isAfter(now)) return SubscriptionPlan.PREMIUM;
         return null;
     }
@@ -118,7 +129,8 @@ public class User implements UserDetails {
 
     public enum SubscriptionPlan {
         PREMIUM,
-        PRO
+        PRO,
+        PRO_PLUS
     }
 
     @Override

@@ -17,7 +17,7 @@ import java.util.List;
 
 @Service
 public class DealerStoreService {
-    public static final double PRO_PRICE = 124.0;
+    public static final double PRO_PRICE = SubscriptionPlans.monthlyPrice(User.SubscriptionPlan.PRO);
 
     private final DealerStoreRepository stores;
     private final UserRepository users;
@@ -41,7 +41,9 @@ public class DealerStoreService {
     public record StoreResponse(Long id, Long ownerId, String name, String logo, String phone, String city,
         String address, String description) {}
 
-    public record ProStatus(boolean pro, Instant proUntil, double price, StoreResponse store) {}
+    /** plan : PRO ou PRO_PLUS (niveau enregistré), listingLimit null = illimité. */
+    public record ProStatus(boolean pro, Instant proUntil, double price, StoreResponse store,
+        User.SubscriptionPlan plan, Integer listingLimit, long activeListings) {}
 
     public record PublicStore(StoreResponse store, boolean pro, List<ListingResponse> listings) {}
 
@@ -49,7 +51,9 @@ public class DealerStoreService {
         User current = users.findById(user.getId()).orElse(user);
         StoreResponse store = stores.findByOwnerId(current.getId()).map(this::toResponse).orElse(null);
         boolean pro = current.getProUntil() != null && current.getProUntil().isAfter(Instant.now());
-        return new ProStatus(pro, current.getProUntil(), PRO_PRICE, store);
+        User.SubscriptionPlan plan = current.getProPlan() == User.SubscriptionPlan.PRO_PLUS ? User.SubscriptionPlan.PRO_PLUS : User.SubscriptionPlan.PRO;
+        return new ProStatus(pro, current.getProUntil(), SubscriptionPlans.monthlyPrice(plan), store, plan,
+            SubscriptionPlans.listingLimit(current, Instant.now()), listings.activeListingCount(current.getId()));
     }
 
     @Transactional

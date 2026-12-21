@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { type BoostDuration, deleteMyListing, getMyListings, getMyListingStats, requestListingBoost, thumbUrl, updateListingStatus } from '../services/api';
+import { type BoostDuration, deleteMyListing, getMyListings, getMyListingStats, requestListingBoost, requestListingOption, thumbUrl, updateListingStatus } from '../services/api';
 import { useAuthStore } from '../store/authStore';
 import { useT } from '../lib/i18n';
 import { LoadingIndicator } from '../LoadingIndicator';
@@ -10,7 +10,7 @@ import { whatsappUrl } from '../lib/whatsapp';
 import { SubscriptionBadge } from '../lib/subscriptionOffers';
 import { formatPrice, getListingFirstImage, statusLabels } from '../lib/listingUtils';
 import { CONTACT_PHONE } from '../lib/contact';
-import { BOOST_OPTIONS, BOOST_PRICES } from '../lib/boost';
+import { BOOST_OPTIONS, BOOST_PRICES, LISTING_OPTIONS, listingOptionUrl } from '../lib/boost';
 import { ErrorPanel, LoadingPanel } from '../components/StatusPanels';
 import { AvailabilityBadge, CertifiedBadge } from '../components/listing/ListingCard';
 
@@ -23,6 +23,7 @@ export function MyListingsPage() {
   const statsQuery = useQuery({ queryKey: ['my-listing-stats', user?.email], queryFn: getMyListingStats, enabled: Boolean(user), staleTime: 0, refetchInterval: 30000 });
   const statsById = new Map((statsQuery.data ?? []).map((item) => [item.listingId, item]));
   const boostMutation = useMutation({ mutationFn: requestListingBoost });
+  const optionMutation = useMutation({ mutationFn: requestListingOption });
   const deleteMutation = useMutation({
     mutationFn: deleteMyListing,
     onSuccess: async () => {
@@ -80,6 +81,7 @@ export function MyListingsPage() {
                   </div>
                   <p className="text-xs text-stone">ID #{listing.id}</p>
                   {listing.sellerSubscription && <SubscriptionBadge plan={listing.sellerSubscription} />}
+                  {listing.urgent && <span className="urgent-badge ml-2">Urgent</span>}
                   <p className="text-sm text-stone">{[listing.brand, listing.model, listing.city].filter(Boolean).join(' · ')}</p>
                   {listing.sellerCertified && <CertifiedBadge />}
                   <p className="font-display text-2xl text-ember">{formatPrice(listing.price)}</p>
@@ -126,6 +128,22 @@ export function MyListingsPage() {
                         </a>
                       ) : <p role="alert" className="text-xs text-red-400">{user ? t('Numéro WhatsApp indisponible.') : 'Veuillez vous reconnecter pour demander un boost.'}</p>}
                       {boostMutation.isError && boostMutation.variables?.id === listing.id && <p role="alert" className="text-xs text-red-400">Impossible de notifier l’administrateur. Vous pouvez envoyer votre demande sur WhatsApp.</p>}
+                      {user && (
+                        <div className="space-y-1.5 pt-1">
+                          <p className="text-xs text-stone">Options à l’unité</p>
+                          {LISTING_OPTIONS.map((option) => {
+                            const url = listingOptionUrl(user, listing, option);
+                            return url ? (
+                              <a key={option.id} href={url} target="_blank" rel="noopener noreferrer" title={option.description}
+                                onClick={() => { if (!optionMutation.isPending) optionMutation.mutate({ id: listing.id, option: option.id }); }}
+                                className="press flex w-full items-center justify-between gap-2 rounded-full border border-white/10 px-3 py-2 text-xs text-white hover:bg-white/5">
+                                <span className="inline-flex items-center gap-1.5"><option.Icon size={13} className="text-ember" aria-hidden="true" />{option.label}{option.days ? ` · ${option.days} j` : ''}</span>
+                                <span className="tabular font-semibold">{option.price} DH</span>
+                              </a>
+                            ) : null;
+                          })}
+                        </div>
+                      )}
                     </>
                   )}
                   <button type="button" disabled={deleteMutation.isPending} onClick={() => {

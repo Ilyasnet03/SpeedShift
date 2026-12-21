@@ -1,15 +1,16 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowLeft, ChevronLeft, ChevronRight, MapPin, Star } from 'lucide-react';
+import { ArrowLeft, CalendarDays, Car, ChevronLeft, ChevronRight, Clock, Fuel, Gauge, Hash, Layers, MapPin, MessageCircle, Phone, Settings2, ShieldCheck, Siren, Star, Store, Tag, type LucideIcon } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { addAdminListingViews, assetUrl, cancelAdminViewSchedule, getAdminListingStats, getAdminViewSchedule, getListing, recordListingEvent, setAdminListingBoost, setAdminViewSchedule, thumbUrl } from '../services/api';
 import { useAuthStore } from '../store/authStore';
 import { setPageMeta } from '../lib/seo';
+import { trackPageView, trackViewListing } from '../lib/analytics';
 import { LoadingImage } from '../LoadingImage';
 import { SubscriptionBadge } from '../lib/subscriptionOffers';
 import { CompareToggle, ContactSellerButton, ReportButton, SellerReviews, ShareButtons } from '../features';
-import { buildWhatsAppUrl, formatPrice, getListingImages, statusLabels } from '../lib/listingUtils';
+import { buildWhatsAppUrl, formatPrice, getListingImages, statusLabels, timeAgo } from '../lib/listingUtils';
 import { ErrorPanel } from '../components/StatusPanels';
 import { DetailSkeleton } from '../components/Skeletons';
 import { AvailabilityBadge, CertifiedBadge, StoreBadge } from '../components/listing/ListingCard';
@@ -130,6 +131,46 @@ export function AdminViewAdjustment({ id }: { id: number }) {
   );
 }
 
+type Fact = { label: string; value: string; Icon: LucideIcon };
+
+const present = (value: unknown) => value != null && String(value).trim() !== '' && value !== '-';
+
+function factGroups(data: any): { title: string; facts: Fact[] }[] {
+  const fact = (label: string, value: unknown, Icon: LucideIcon, format?: (value: any) => string): Fact | null =>
+    present(value) ? { label, value: format ? format(value) : String(value), Icon } : null;
+  const groups = [
+    { title: 'Véhicule', facts: [fact('Marque', data.brand, Tag), fact('Modèle', data.model, Car), fact('Année', data.year, CalendarDays), fact('Kilométrage', data.mileage, Gauge, (km: number) => `${Number(km).toLocaleString('fr-MA')} km`)] },
+    { title: 'Motorisation', facts: [fact('Carburant', data.fuel, Fuel), fact('Boîte de vitesses', data.transmission, Settings2)] },
+    { title: 'Annonce', facts: [
+      fact('Catégorie', [data.category, data.subcategory].filter(present).join(' · '), Layers),
+      fact('Ville', data.city, MapPin),
+      fact('Référence', `#${data.id}`, Hash),
+      fact('Publiée le', data.createdAt, Clock, (date: string) => new Date(date).toLocaleDateString('fr-MA', { day: 'numeric', month: 'long', year: 'numeric' }))
+    ] }
+  ];
+  return groups.map((group) => ({ ...group, facts: group.facts.filter(Boolean) as Fact[] })).filter((group) => group.facts.length > 0);
+}
+
+function StatusPill({ status }: { status: string }) {
+  const tone = status === 'sold' ? 'bg-neutral-400' : status === 'reserved' ? 'bg-amber-400' : 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.9)]';
+  return (
+    <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-xs font-semibold text-white">
+      <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${tone}`} />{statusLabels[status] ?? status}
+    </span>
+  );
+}
+
+function Description({ text }: { text: string }) {
+  const [open, setOpen] = useState(false);
+  const long = text.length > 520;
+  return (
+    <div>
+      <p className={`whitespace-pre-line leading-relaxed text-stone/90 ${long && !open ? 'line-clamp-6' : ''}`}>{text}</p>
+      {long && <button type="button" onClick={() => setOpen((value) => !value)} className="mt-2 text-sm font-semibold text-ember">{open ? 'Réduire' : 'Lire la suite'}</button>}
+    </div>
+  );
+}
+
 export function ListingDetailPage() {
   const { id } = useParams();
   const isAdmin = useAuthStore((state) => state.user?.role === 'ADMIN');
@@ -139,6 +180,13 @@ export function ListingDetailPage() {
   useEffect(() => {
     if (data?.title) setPageMeta(`${data.title}${data.city ? ` - ${data.city}` : ''}`, `${data.title}${data.city ? ` à ${data.city}` : ''} — annonce sur SpeedShift`);
   }, [data?.title, data?.city]);
+  useEffect(() => {
+    if (!data?.id) return;
+    trackPageView(window.location.pathname + window.location.search);
+    trackViewListing(data);
+    // Une seule fois par annonce affichée.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data?.id]);
 
   if (isLoading || !data) {
     if (isError) return <ErrorPanel />;
@@ -149,156 +197,200 @@ export function ListingDetailPage() {
   const selectedIndex = Math.min(activeImage, Math.max(images.length - 1, 0));
   const selectedImage = images[selectedIndex];
   const showImage = (index: number) => setActiveImage((index + images.length) % images.length);
+  const status = String(data.status).toLowerCase();
+  const sold = status === 'sold';
+  const whatsapp = buildWhatsAppUrl(data.sellerPhone, data);
+  const groups = factGroups(data);
+  const keyFacts = [
+    present(data.year) && { label: 'Année', value: String(data.year), Icon: CalendarDays },
+    present(data.mileage) && { label: 'Kilométrage', value: `${Number(data.mileage).toLocaleString('fr-MA')} km`, Icon: Gauge },
+    present(data.fuel) && { label: 'Carburant', value: String(data.fuel), Icon: Fuel },
+    present(data.transmission) && { label: 'Boîte', value: String(data.transmission), Icon: Settings2 }
+  ].filter(Boolean) as Fact[];
+  const ago = timeAgo(data.createdAt);
+  const sellerInitials = String(data.sellerName ?? '?').split(/\s+/).map((part: string) => part[0]).join('').slice(0, 2).toUpperCase();
+  const rating = Number(data.sellerRating);
 
   return (
-    <div className="space-y-8">
-      <button type="button" onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/catalog'))} className="press group inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-stone hover:text-white">
-        <ArrowLeft size={16} className="transition-transform duration-300 group-hover:-translate-x-0.5" /> Retour
-      </button>
+    <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="tabular font-display text-4xl uppercase tracking-tight text-ember sm:text-5xl">{formatPrice(data.price)}</div>
-        {data.availability && <AvailabilityBadge value={data.availability} />}
+        <button type="button" onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/catalog'))} className="press group inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-stone hover:text-white">
+          <ArrowLeft size={16} className="transition-transform duration-300 group-hover:-translate-x-0.5" /> Retour
+        </button>
+        <nav aria-label="Fil d’Ariane" className="flex min-w-0 items-center gap-1.5 text-xs text-stone">
+          <Link to="/catalog" className="hover:text-white">Catalogue</Link>
+          {data.category && <><ChevronRight size={12} aria-hidden="true" /><Link to={`/catalog?category=${encodeURIComponent(data.category)}`} className="truncate hover:text-white">{data.category}</Link></>}
+          <ChevronRight size={12} aria-hidden="true" /><span className="tabular text-stone/70">Réf. #{data.id}</span>
+        </nav>
       </div>
-      {isAdmin && <AdminListingPanel id={data.id} />}
-      <section
-        className="gallery-stage rounded-[24px] border border-white/10"
-        aria-roledescription="galerie"
-        aria-label={images.length > 1 ? `Photo ${selectedIndex + 1} sur ${images.length}` : 'Photo'}
-        tabIndex={images.length > 1 ? 0 : undefined}
-        onKeyDown={(event) => {
-          if (images.length < 2) return;
-          if (event.key === 'ArrowRight') { event.preventDefault(); showImage(selectedIndex + 1); }
-          if (event.key === 'ArrowLeft') { event.preventDefault(); showImage(selectedIndex - 1); }
-        }}
-      >
-        {selectedImage && <div className="gallery-stage__backdrop" aria-hidden="true" style={{ backgroundImage: `url("${thumbUrl(selectedImage)}")` }} />}
-        {selectedImage ? (
-          <AnimatePresence initial={false} mode="popLayout">
-            <motion.div
-              key={selectedIndex}
-              initial={{ opacity: 0, scale: 1.02 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-              drag={images.length > 1 ? 'x' : false}
-              dragConstraints={{ left: 0, right: 0 }}
-              dragElastic={0.18}
-              onDragEnd={(_, info) => {
-                if (info.offset.x < -60) showImage(selectedIndex + 1);
-                else if (info.offset.x > 60) showImage(selectedIndex - 1);
-              }}
-              className="touch-pan-y"
-            >
-              <LoadingImage src={assetUrl(selectedImage)} alt={data.title} className="mx-auto aspect-square w-full max-w-[560px] drop-shadow-[0_24px_40px_rgba(0,0,0,0.55)]" />
-            </motion.div>
-          </AnimatePresence>
-        ) : <div className="flex aspect-square items-center justify-center text-stone">Aucune photo disponible</div>}
-        {images.length > 1 && (
-          <>
-            <button type="button" onClick={() => showImage(selectedIndex - 1)} aria-label="Photo précédente" className="press absolute left-3 top-1/2 z-10 -translate-y-1/2 rounded-full bg-black/45 p-2.5 text-white backdrop-blur-md hover:bg-black/65"><ChevronLeft size={20} /></button>
-            <button type="button" onClick={() => showImage(selectedIndex + 1)} aria-label="Photo suivante" className="press absolute right-3 top-1/2 z-10 -translate-y-1/2 rounded-full bg-black/45 p-2.5 text-white backdrop-blur-md hover:bg-black/65"><ChevronRight size={20} /></button>
-            <span className="tabular absolute bottom-3 right-3 z-10 rounded-full bg-black/55 px-2.5 py-1 text-xs font-medium text-white backdrop-blur-md" aria-hidden="true">{selectedIndex + 1} / {images.length}</span>
-          </>
-        )}
-      </section>
-      {images.length > 1 && (
-        <div className="flex gap-2.5 overflow-x-auto pb-1">
-          {images.map((image, index) => (
-            <button key={image.slice(0, 80) + index} type="button" onClick={() => setActiveImage(index)} aria-label={`Afficher la photo ${index + 1}`} aria-pressed={index === selectedIndex} className={`press shrink-0 overflow-hidden rounded-xl border-2 transition-[opacity,border-color] ${index === selectedIndex ? 'border-ember opacity-100' : 'border-transparent opacity-60 hover:opacity-100'}`}>
-              <LoadingImage src={thumbUrl(image)} alt="" className="h-20 w-20" />
-            </button>
-          ))}
-        </div>
-      )}
 
-      <section className="grid gap-6 lg:grid-cols-[1.4fr_0.6fr]">
-        <div className="surface-card space-y-6 p-5 sm:p-6">
-          <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <div className="text-[10px] uppercase tracking-[0.26em] text-ember">{data.category}</div>
-              <h1 className="mt-2 break-words text-3xl uppercase text-white sm:text-5xl">{data.title}</h1>
-              <p className="mt-2 text-xs tracking-wide text-stone/60">Réf. #{data.id}</p>
+      <div className="listing-detail-grid">
+        <div className="ld-gallery min-w-0 space-y-3">
+          <section
+            className="gallery-stage rounded-[24px] border border-white/10"
+            aria-roledescription="galerie"
+            aria-label={images.length > 1 ? `Photo ${selectedIndex + 1} sur ${images.length}` : 'Photo'}
+            tabIndex={images.length > 1 ? 0 : undefined}
+            onKeyDown={(event) => {
+              if (images.length < 2) return;
+              if (event.key === 'ArrowRight') { event.preventDefault(); showImage(selectedIndex + 1); }
+              if (event.key === 'ArrowLeft') { event.preventDefault(); showImage(selectedIndex - 1); }
+            }}
+          >
+            {selectedImage && <div className="gallery-stage__backdrop" aria-hidden="true" style={{ backgroundImage: `url("${thumbUrl(selectedImage)}")` }} />}
+            {data.urgent && <span className="urgent-badge absolute left-4 top-4 z-10"><Siren size={12} aria-hidden="true" /> Urgent</span>}
+            {selectedImage ? (
+              <AnimatePresence initial={false} mode="popLayout">
+                <motion.div
+                  key={selectedIndex}
+                  initial={{ opacity: 0, scale: 1.02 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+                  drag={images.length > 1 ? 'x' : false}
+                  dragConstraints={{ left: 0, right: 0 }}
+                  dragElastic={0.18}
+                  onDragEnd={(_, info) => {
+                    if (info.offset.x < -60) showImage(selectedIndex + 1);
+                    else if (info.offset.x > 60) showImage(selectedIndex - 1);
+                  }}
+                  className="touch-pan-y"
+                >
+                  <LoadingImage src={assetUrl(selectedImage)} alt={data.title} className="mx-auto aspect-[4/3] w-full max-w-[720px] drop-shadow-[0_24px_40px_rgba(0,0,0,0.55)]" />
+                </motion.div>
+              </AnimatePresence>
+            ) : <div className="flex aspect-[4/3] items-center justify-center text-stone">Aucune photo disponible</div>}
+            {images.length > 1 && (
+              <>
+                <button type="button" onClick={() => showImage(selectedIndex - 1)} aria-label="Photo précédente" className="press absolute left-3 top-1/2 z-10 -translate-y-1/2 rounded-full bg-black/45 p-2.5 text-white backdrop-blur-md hover:bg-black/65"><ChevronLeft size={20} /></button>
+                <button type="button" onClick={() => showImage(selectedIndex + 1)} aria-label="Photo suivante" className="press absolute right-3 top-1/2 z-10 -translate-y-1/2 rounded-full bg-black/45 p-2.5 text-white backdrop-blur-md hover:bg-black/65"><ChevronRight size={20} /></button>
+                <span className="tabular absolute bottom-3 right-3 z-10 rounded-full bg-black/55 px-2.5 py-1 text-xs font-medium text-white backdrop-blur-md" aria-hidden="true">{selectedIndex + 1} / {images.length}</span>
+              </>
+            )}
+          </section>
+          {images.length > 1 && (
+            <div className="flex gap-2.5 overflow-x-auto pb-1">
+              {images.map((image, index) => (
+                <button key={image.slice(0, 80) + index} type="button" onClick={() => setActiveImage(index)} aria-label={`Afficher la photo ${index + 1}`} aria-pressed={index === selectedIndex} className={`press shrink-0 overflow-hidden rounded-xl border-2 transition-[opacity,border-color] ${index === selectedIndex ? 'border-ember opacity-100' : 'border-transparent opacity-60 hover:opacity-100'}`}>
+                  <LoadingImage src={thumbUrl(image)} alt="" className="h-16 w-16 sm:h-20 sm:w-20" />
+                </button>
+              ))}
             </div>
-            <div className="rounded-full border border-white/10 bg-white/5 px-3 py-2 text-sm text-stone">{statusLabels[String(data.status).toLowerCase()] ?? data.status}</div>
-          </div>
+          )}
+        </div>
 
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-stone/80">
-            <span className="flex items-center gap-2"><MapPin size={16} /> {data.city}</span>
-            {data.year ? <span>{data.year}</span> : null}
-            {data.mileage != null ? <span>{`${data.mileage.toLocaleString()} km`}</span> : null}
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            {Object.entries(data.specs).filter(([, value]) => value != null && String(value).trim() !== '' && value !== '-').map(([label, value]) => (
-              <div key={label} className="rounded-2xl border border-white/10 bg-[#0d0f10] p-3 transition-colors hover:border-white/20">
-                <div className="text-[10px] uppercase tracking-[0.22em] text-stone/70">{label}</div>
-                <div className="mt-2 text-lg text-white">{String(value)}</div>
-              </div>
-            ))}
-          </div>
-
-          {data.description?.trim() && (
+        <aside className="ld-summary space-y-4">
+          <section className="surface-card space-y-5 p-5 sm:p-6" aria-labelledby="listing-title">
             <div className="space-y-2">
-              <h3 className="font-display text-3xl uppercase text-white">Description</h3>
-              <p className="max-w-3xl text-stone/85">{data.description}</p>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-ember">{[data.category, data.subcategory].filter(present).join(' · ')}</p>
+              <h1 id="listing-title" className="break-words text-2xl font-bold leading-tight text-white sm:text-3xl">{data.title}</h1>
+              <div className="flex flex-wrap items-center gap-2">
+                <StatusPill status={status} />
+                {data.availability && <AvailabilityBadge value={data.availability} />}
+                {data.urgent && <span className="urgent-badge"><Siren size={12} aria-hidden="true" /> Urgent</span>}
+              </div>
             </div>
-          )}
-
-          {data.features?.length > 0 && (
-            <div>
-              <h3 className="font-display text-3xl uppercase text-white">Équipements</h3>
-              <div className="mt-3 flex flex-wrap gap-2">
-                {data.features.map((feature: string) => (
-                  <span key={feature} className="rounded-full border border-white/10 bg-white/5 px-3 py-2 text-xs uppercase tracking-[0.2em] text-stone">{feature}</span>
+            <div className="tabular text-4xl font-bold tracking-tight text-white">{formatPrice(data.price)}</div>
+            {keyFacts.length > 0 && (
+              <dl className="grid grid-cols-2 gap-2">
+                {keyFacts.map(({ label, value, Icon }) => (
+                  <div key={label} className="ld-fact">
+                    <Icon size={16} className="shrink-0 text-ember" aria-hidden="true" />
+                    <div className="min-w-0"><dt className="text-[11px] text-stone">{label}</dt><dd className="truncate text-sm font-semibold text-white">{value}</dd></div>
+                  </div>
                 ))}
-              </div>
-            </div>
-          )}
-        </div>
-
-        <aside className="space-y-5 rounded-[28px] border border-white/10 bg-[#121416] p-6">
-          <div className="rounded-2xl border border-white/10 bg-[#0d0f10] p-4">
-            <div className="flex items-center justify-between text-sm text-stone/80">
-              <span>Vendeur</span>
-              <span className="flex flex-wrap items-center justify-end gap-2 text-white">{data.sellerName} {data.sellerCertified && <CertifiedBadge />}</span>
-            </div>
-            {data.sellerSubscription && <div className="mt-3"><SubscriptionBadge plan={data.sellerSubscription} /></div>}
-            {data.storeId && (
-              <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-                <StoreBadge />
-                <Link to={`/boutique/${data.storeId}`} className="rounded-full border border-amber-400/50 px-4 py-2 text-sm text-amber-300">Voir la boutique</Link>
-              </div>
+              </dl>
             )}
-            <div className="mt-4 flex items-center justify-between text-sm text-stone/80">
-              <span>Note</span>
-              <span className="inline-flex items-center gap-1 text-white"><Star size={14} className="fill-current text-yellow-400" /> {data.sellerRating}</span>
+            <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-stone">
+              {data.city && <span className="inline-flex items-center gap-1.5"><MapPin size={14} aria-hidden="true" />{data.city}</span>}
+              {ago && <span className="inline-flex items-center gap-1.5"><Clock size={14} aria-hidden="true" />Publiée {ago}</span>}
+            </p>
+            <div className="space-y-2.5">
+              {sold ? (
+                <p className="rounded-2xl border border-white/10 bg-white/5 p-4 text-center text-sm text-stone">Ce véhicule a été vendu.</p>
+              ) : (<>
+                {whatsapp && (
+                  <a href={whatsapp} target="_blank" rel="noopener noreferrer" onClick={() => recordListingEvent(data.id, 'WHATSAPP')} className="press flex w-full items-center justify-center gap-2 rounded-xl bg-[#25D366] px-4 py-3 text-sm font-bold text-white shadow-[0_10px_24px_-12px_rgba(37,211,102,0.9)] hover:brightness-105">
+                    <MessageCircle size={17} aria-hidden="true" /> Contacter sur WhatsApp
+                  </a>
+                )}
+                {data.sellerPhone && (
+                  <a href={`tel:${data.sellerPhone}`} onClick={() => recordListingEvent(data.id, 'CALL')} className="press btn-accent flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-bold">
+                    <Phone size={17} aria-hidden="true" /> Appeler le vendeur
+                  </a>
+                )}
+                <div className="ld-contact-secondary"><ContactSellerButton listingId={data.id} /></div>
+              </>)}
             </div>
-          </div>
-          <div className="space-y-3">
-            {String(data.status).toLowerCase() === 'sold' ? (
-              <p className="rounded-2xl border border-white/10 bg-[#0d0f10] p-4 text-center text-sm text-stone">Cette annonce est vendue.</p>
-            ) : (<>
-            {buildWhatsAppUrl(data.sellerPhone, data) && (
-              <a href={buildWhatsAppUrl(data.sellerPhone, data)!} target="_blank" rel="noopener noreferrer" onClick={() => recordListingEvent(data.id, 'WHATSAPP')} className="block w-full rounded-full bg-[#25D366] px-4 py-3 text-center text-sm font-medium text-white">Contacter sur WhatsApp</a>
-            )}
-            {data.sellerPhone && (
-              <a href={`tel:${data.sellerPhone}`} onClick={() => recordListingEvent(data.id, 'CALL')} className="block w-full rounded-full bg-ember px-4 py-3 text-center text-sm font-medium text-white">Appeler le vendeur</a>
-            )}
-            <ContactSellerButton listingId={data.id} />
-            </>)}
-            <p className="text-center text-xs text-stone/70">Contactez le vendeur pour discuter de cette annonce.</p>
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center justify-between gap-2 border-t border-white/5 pt-4">
               <CompareToggle listingId={data.id} />
               <ReportButton listingId={data.id} />
             </div>
-          </div>
-        </aside>
-      </section>
+          </section>
 
-      <div className="rounded-[28px] border border-white/10 bg-[#121416] p-6">
-        <ShareButtons listingId={data.id} title={data.title} />
+          <section className="surface-card space-y-4 p-5" aria-labelledby="seller-title">
+            <h2 id="seller-title" className="text-xs font-semibold uppercase tracking-[0.18em] text-stone">Vendeur</h2>
+            <div className="flex items-center gap-3">
+              <span aria-hidden="true" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-ember to-amber-500 text-base font-bold text-white">{sellerInitials}</span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-semibold text-white">{data.sellerName ?? 'Vendeur'}</p>
+                {Number.isFinite(rating) && rating > 0 && <p className="inline-flex items-center gap-1 text-sm text-stone"><Star size={14} className="fill-current text-yellow-400" aria-hidden="true" /> {rating.toFixed(1)} / 5</p>}
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {data.sellerCertified && <CertifiedBadge />}
+              {data.sellerSubscription && <SubscriptionBadge plan={data.sellerSubscription} />}
+              {data.storeId && <StoreBadge />}
+            </div>
+            {data.storeId && <Link to={`/boutique/${data.storeId}`} className="press flex w-full items-center justify-center gap-2 rounded-xl border border-white/15 px-4 py-2.5 text-sm font-semibold text-white hover:bg-white/5"><Store size={16} aria-hidden="true" /> Voir la boutique</Link>}
+          </section>
+        </aside>
+
+        <div className="ld-details min-w-0 space-y-6">
+          {isAdmin && <AdminListingPanel id={data.id} />}
+          {groups.length > 0 && (
+            <section className="surface-card p-5 sm:p-6" aria-labelledby="specs-title">
+              <h2 id="specs-title" className="text-lg font-semibold text-white">Caractéristiques</h2>
+              <div className="mt-4 grid gap-6 md:grid-cols-2">
+                {groups.map((group) => (
+                  <div key={group.title} className={group.title === 'Annonce' ? 'md:col-span-2' : ''}>
+                    <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-stone/70">{group.title}</h3>
+                    <dl className={`ld-spec-list ${group.title === 'Annonce' ? 'md:grid-cols-2' : ''}`}>
+                      {group.facts.map(({ label, value, Icon }) => (
+                        <div key={label} className="ld-spec-row">
+                          <dt className="flex items-center gap-2 text-sm text-stone"><Icon size={15} aria-hidden="true" />{label}</dt>
+                          <dd className="text-right text-sm font-semibold text-white">{value}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {data.description?.trim() && (
+            <section className="surface-card p-5 sm:p-6" aria-labelledby="description-title">
+              <h2 id="description-title" className="mb-3 text-lg font-semibold text-white">Description</h2>
+              <Description text={data.description.trim()} />
+            </section>
+          )}
+
+          <section className="ld-safety" aria-labelledby="safety-title">
+            <ShieldCheck size={22} className="shrink-0 text-emerald-400" aria-hidden="true" />
+            <div className="space-y-1">
+              <h2 id="safety-title" className="font-semibold text-white">Achetez en toute sécurité</h2>
+              <p className="text-sm text-stone">Voyez le véhicule avant tout paiement, vérifiez la carte grise et ne versez jamais d’acompte à distance.</p>
+              <Link to="/safety" className="text-sm font-semibold text-emerald-400 hover:underline">Nos conseils de sécurité</Link>
+            </div>
+          </section>
+
+          <section className="surface-card p-5 sm:p-6" aria-label="Partager l’annonce">
+            <ShareButtons listingId={data.id} title={data.title} />
+          </section>
+          {data.sellerId != null && <SellerReviews sellerId={data.sellerId} />}
+        </div>
       </div>
-      {data.sellerId != null && <SellerReviews sellerId={data.sellerId} />}
     </div>
   );
 }
