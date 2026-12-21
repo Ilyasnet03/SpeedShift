@@ -10,7 +10,7 @@ import { SUPPORT_PHONE, whatsappUrl } from './whatsapp';
 export type SubscriptionPlan = PlanTier;
 
 export const FREE_LISTING_LIMIT = 3;
-export const PRO_TRIAL_DAYS = 14;
+export const PRO_TRIAL_DAYS = 7;
 /** Paiement annuel : 10 mois payés, 2 offerts. */
 export const YEARLY_MONTHS_PAID = 10;
 

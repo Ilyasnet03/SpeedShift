@@ -2,7 +2,7 @@ import { ArrowUpToLine, LayoutTemplate, Rocket, Siren, Star, Store, TrendingUp, 
 import { type BoostDuration, type ListingOption } from '../services/api';
 import { type AuthUser } from '../store/authStore';
 import { whatsappUrl } from './whatsapp';
-import { planById, planWhatsappUrl, yearlyPrice } from './subscriptionOffers';
+import { planById, planWhatsappUrl, PRO_TRIAL_DAYS, yearlyPrice } from './subscriptionOffers';
 import { CONTACT_PHONE } from './contact';
 
 export const BOOST_INTERVAL_MS = 60 * 60 * 1000;
@@ -39,7 +39,7 @@ const pro = planById('pro');
 /** Offres poussées dans la fenêtre « Boostez vos ventes » et le profil. */
 export const boostOffers = [
   { id: 'premium', title: premium.name, price: `${premium.monthly} DH/mois`, note: `ou ${yearlyPrice(premium.monthly ?? 0)} DH/an`, Icon: Star, perks: premium.perks },
-  { id: 'pro', title: pro.name, price: `${pro.monthly} DH/mois`, note: '14 jours d’essai gratuit', Icon: Store, perks: pro.perks.slice(0, 4) },
+  { id: 'pro', title: pro.name, price: `${pro.monthly} DH/mois`, note: `${PRO_TRIAL_DAYS} jours d’essai gratuit`, Icon: Store, perks: pro.perks.slice(0, 4) },
   { id: 'single', title: 'Options à l’unité', price: 'Dès 10 DH', note: 'Sans abonnement', Icon: Rocket, perks: [...LISTING_OPTIONS.map((option) => `${option.label} — ${option.price} DH`), `Boost 7 jours — ${BOOST_PRICES[7]} DH`] },
   { id: 'referral', title: 'Parrainage', price: 'Gratuit', note: '7 jours de Premium offerts', Icon: TrendingUp, perks: ['Invitez un vendeur avec votre code', '7 jours de Premium pour vous deux', 'À sa 1re annonce publiée'] }
 ] as const;

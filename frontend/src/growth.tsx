@@ -6,7 +6,7 @@ import { assetUrl, getAdminBoosts, getAdminListings, getAdminUsers, getMyListing
 import { useAuthStore } from './store/authStore';
 import { SUPPORT_PHONE, whatsappUrl } from './lib/whatsapp';
 import { MOROCCAN_CITIES } from './lib/moroccoCities';
-import { planById, SubscriptionBadge } from './lib/subscriptionOffers';
+import { planById, PRO_TRIAL_DAYS, SubscriptionBadge } from './lib/subscriptionOffers';
 import { PlanCard, QuotaMeter } from './components/PlanCards';
 import { LISTING_OPTIONS } from './lib/boost';
 import { useT } from './lib/i18n';
@@ -61,7 +61,7 @@ export function ProPlanCard() {
     <section className="space-y-5" aria-labelledby="pro-offers-title">
       <div className="text-center">
         <h2 id="pro-offers-title" className="font-display text-3xl uppercase text-white">Espace Pro</h2>
-        <p className="mt-1 text-sm text-stone">Votre boutique en ligne, vos statistiques et un rapport chaque mois. 14 jours d’essai gratuit.</p>
+        <p className="mt-1 text-sm text-stone">Votre boutique en ligne, vos statistiques et un rapport chaque mois. {PRO_TRIAL_DAYS} jours d’essai gratuit.</p>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
         <PlanCard plan={planById('pro')} billing="MONTHLY" current={current} />
@@ -304,9 +304,9 @@ export function AdminSubscriptionsTab() {
   const listingMatches = (listings.data ?? []).filter((l) => needle && `${l.id} ${l.title} ${l.sellerName ?? ''}`.toLowerCase().includes(needle)).slice(0, 6);
   const isProPlan = plan === 'pro' || plan === 'pro_plus';
   const forListings = plan === 'boost' || plan === 'options';
-  const durations = plan === 'boost' ? [7, 15, 30] : isProPlan ? [14, 30, 90, 365] : [30, 90, 365];
+  const durations = plan === 'boost' ? [7, 15, 30] : isProPlan ? [PRO_TRIAL_DAYS, 30, 90, 365] : [30, 90, 365];
   const planLabel = plan === 'premium' ? 'Premium (99 DH)' : plan === 'pro' ? 'Pro (249 DH)' : plan === 'pro_plus' ? 'Pro+ (499 DH)' : 'Boost annonce';
-  const durationLabel = (value: number) => (isProPlan && value === 14 ? '14 j · essai' : value === 365 ? '1 an' : `${value} j`);
+  const durationLabel = (value: number) => (isProPlan && value === PRO_TRIAL_DAYS ? `${PRO_TRIAL_DAYS} j · essai` : value === 365 ? '1 an' : `${value} j`);
   const changePlan = (next: Plan) => { setPlan(next); setSearch(''); setDays(next === 'boost' ? 7 : 30); setNotice(''); };
   const activateUser = (user: AdminUser) => run.mutate(() => isProPlan
     ? setAdminUserPro(user.id, extendFrom(user.proUntil, days), plan === 'pro_plus' ? 'PRO_PLUS' : 'PRO')

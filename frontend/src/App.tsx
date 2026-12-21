@@ -12,7 +12,9 @@ import { RentalCatalogPage, RentalDashboardPage, RentalStorePage } from './renta
 import { NotificationsPage } from './Notifications';
 import { SubscriptionPage } from './Subscription';
 import { DealerDashboardPage, DealerStorePage } from './growth';
-import { CompareBar, ComparePage, MessageNotifier, MessagesPage, MessageThreadPage, useDocumentDirection } from './features';
+import { CompareBar, ComparePage, useDocumentDirection } from './features';
+import { MessagesPage, MessageThreadPage } from './pages/Messages';
+import { MessageNotifier } from './components/MessageNotifier';
 import { isBoostDue } from './lib/boost';
 import { Header } from './components/layout/Header';
 import { Footer } from './components/layout/Footer';

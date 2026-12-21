@@ -14,7 +14,7 @@ public final class SubscriptionPlans {
     public static final int FREE_LISTING_LIMIT = 3;
     public static final int PREMIUM_LISTING_LIMIT = 10;
     public static final int PRO_LISTING_LIMIT = 30;
-    public static final int PRO_TRIAL_DAYS = 14;
+    public static final int PRO_TRIAL_DAYS = 7;
 
     private SubscriptionPlans() {}
 

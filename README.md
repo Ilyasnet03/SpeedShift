@@ -105,8 +105,8 @@ Grille des offres (source : `backend/.../service/SubscriptionPlans.java` et `fro
 |---|---|---|
 | Gratuit | 0 | 3 |
 | Premium | 99 DH/mois ou 990 DH/an | 10 |
-| Pro | 249 DH/mois ou 2 490 DH/an, essai 14 jours | 30 |
-| Pro+ | 499 DH/mois ou 4 990 DH/an, essai 14 jours | illimité |
+| Pro | 249 DH/mois ou 2 490 DH/an, essai 7 jours | 30 |
+| Pro+ | 499 DH/mois ou 4 990 DH/an, essai 7 jours | illimité |
 | Location | sur devis | selon le quota de l'agence |
 
 Les offres payantes mettent les annonces en avant et ajoutent un badge et les statistiques. Pro et Pro+ ajoutent une boutique personnalisable, une remontée automatique par jour et un rapport mensuel (notification au début du mois et carte dans « Ma boutique »). Options à l'unité, activées par un administrateur après paiement : « Remonter en tête » (10 DH), badge « Urgent » (15 DH / 7 j), « Vitrine accueil » (49 DH / 7 j). Son lien d'assistance préremplit une demande identifiée comme prioritaire ; son traitement reste manuel. Les annonces mises en avant, y compris les boosts individuels, portent un contour doré et une étoile.

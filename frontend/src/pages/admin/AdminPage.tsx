@@ -10,10 +10,11 @@ import { LoadingImage } from '../../LoadingImage';
 import { AdminAgenciesTab } from '../../AdminAgenciesTab';
 import { AdminSubscriptionsTab } from '../../growth';
 import { AdminAuditTab, AdminReportsTab } from '../../features';
-import { AdminAnalyticsTab } from './AnalyticsTab';
+import { AdminAnalyticsTab, AdminGoogleAnalyticsTab } from './AnalyticsTab';
 import { formatPrice, getListingFirstImage } from '../../lib/listingUtils';
 import { ErrorPanel, LoadingPanel } from '../../components/StatusPanels';
 import { CertifiedBadge } from '../../components/listing/ListingCard';
+import { PRO_TRIAL_DAYS } from '../../lib/subscriptionOffers';
 import { AreaChart } from '../../components/charts';
 import { AdminViewAdjustment } from '../ListingDetailPage';
 import { deviceFromUserAgent, formatDuration, localDay, pageLabel, type Period, periodRange } from './adminUtils';
@@ -65,7 +66,7 @@ export function UserPremiumControls({ user, refresh }: { user: AdminUser; refres
         </span>
         <button type="button" disabled={pro.isPending} onClick={() => pro.mutate({ until: new Date(Date.now() + 30 * 86400000).toISOString(), plan: 'PRO' })} className="rounded-full border border-amber-400/40 px-3 py-2 text-xs text-white disabled:opacity-50">Pro 30 j (249 DH)</button>
         <button type="button" disabled={pro.isPending} onClick={() => pro.mutate({ until: new Date(Date.now() + 30 * 86400000).toISOString(), plan: 'PRO_PLUS' })} className="rounded-full border border-amber-400/40 px-3 py-2 text-xs text-white disabled:opacity-50">Pro+ 30 j (499 DH)</button>
-        <button type="button" disabled={pro.isPending} onClick={() => pro.mutate({ until: new Date(Date.now() + 14 * 86400000).toISOString(), plan: 'PRO' })} className="rounded-full border border-emerald-400/40 px-3 py-2 text-xs text-white disabled:opacity-50">Essai Pro 14 j</button>
+        <button type="button" disabled={pro.isPending} onClick={() => pro.mutate({ until: new Date(Date.now() + PRO_TRIAL_DAYS * 86400000).toISOString(), plan: 'PRO' })} className="rounded-full border border-emerald-400/40 px-3 py-2 text-xs text-white disabled:opacity-50">Essai Pro {PRO_TRIAL_DAYS} j</button>
         {user.proUntil && <button type="button" disabled={pro.isPending} onClick={() => pro.mutate({ until: null })} className="rounded-full border border-white/10 px-3 py-2 text-xs text-white disabled:opacity-50">Retirer Pro</button>}
       </div>
       {user.speedshiftCertified && <CertifiedBadge />}
@@ -78,7 +79,7 @@ export function AdminPage() {
   const t = useT();
   const currentUserEmail = useAuthStore((state) => state.user?.email);
   const queryClient = useQueryClient();
-  const [section, setSection] = useState<'stats' | 'users' | 'agencies' | 'listings' | 'subscriptions' | 'views' | 'visits' | 'reports' | 'analytics' | 'audit'>('stats');
+  const [section, setSection] = useState<'stats' | 'users' | 'agencies' | 'listings' | 'subscriptions' | 'views' | 'visits' | 'reports' | 'analytics' | 'google' | 'audit'>('stats');
   const visitsQuery = useQuery({ queryKey: ['admin', 'visits'], queryFn: getAdminSiteVisits, enabled: section === 'visits' || section === 'stats' });
   const visitorStatsQuery = useQuery({ queryKey: ['admin', 'visitor-stats'], queryFn: () => getVisitorStats(), enabled: section === 'visits' || section === 'stats' });
   const [search, setSearch] = useState('');
@@ -201,6 +202,7 @@ export function AdminPage() {
     { id: 'views', label: 'Consultations' },
     { id: 'visits', label: 'Visiteurs' },
     { id: 'analytics', label: t('Analyses') },
+    { id: 'google', label: 'Google Analytics' },
     { id: 'reports', label: t('Signalements') },
     { id: 'audit', label: t("Journal d'audit") }
   ];
@@ -237,6 +239,7 @@ export function AdminPage() {
       </nav>
 
       {section === 'analytics' && <AdminAnalyticsTab />}
+      {section === 'google' && <AdminGoogleAnalyticsTab />}
       {section === 'agencies' && <AdminAgenciesTab />}
       {section === 'reports' && <AdminReportsTab />}
       {section === 'audit' && <AdminAuditTab />}

@@ -152,6 +152,26 @@ function GoogleReport({ data }: { data: GoogleAnalyticsReport }) {
   );
 }
 
+export function AdminGoogleAnalyticsTab() {
+  const [days, setDays] = useState<7 | 30 | 90>(30);
+  const google = useQuery({ queryKey: ['admin-google-analytics', days], queryFn: () => getAdminGoogleAnalytics(days), staleTime: 5 * 60_000 });
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="text-lg font-semibold text-white">Google Analytics</p>
+          <p className="text-sm text-stone">Trafic du site mesuré par Google : visiteurs, sources, appareils, pages d'entrée et conversions.</p>
+        </div>
+        <Segmented id="google-days" label="Période" value={days} onChange={setDays} options={[[7, '7 jours'], [30, '30 jours'], [90, '90 jours']]} />
+      </div>
+      {google.isLoading ? <LoadingPanel /> : google.isError || !google.data ? <ErrorPanel error={google.error} onRetry={() => void google.refetch()} />
+        : google.data.configured ? <GoogleReport data={google.data} />
+        : <Card title="Connecter Google Analytics"><GoogleSetup /></Card>}
+    </div>
+  );
+}
+
 export function AdminAnalyticsTab() {
   const [days, setDays] = useState<7 | 30 | 90>(30);
   const [internalMetric, setInternalMetric] = useState<'viewsByDay' | 'listingsByDay' | 'usersByDay'>('viewsByDay');
@@ -164,7 +184,6 @@ export function AdminAnalyticsTab() {
       return { visitors, activity };
     }
   });
-  const google = useQuery({ queryKey: ['admin-google-analytics', days], queryFn: () => getAdminGoogleAnalytics(days), staleTime: 5 * 60_000 });
 
   const metricNames = { viewsByDay: 'Vues d\'annonces', listingsByDay: 'Annonces publiées', usersByDay: 'Inscriptions' } as const;
   const fill = (series: { date: string; count: number }[]) => {
@@ -182,14 +201,6 @@ export function AdminAnalyticsTab() {
           <button type="button" onClick={() => void downloadAdminCsv('listings')} className="press inline-flex items-center gap-1.5 rounded-full border border-white/10 px-3.5 py-2 text-sm text-white hover:bg-white/5"><Download size={14} aria-hidden="true" /> Annonces</button>
         </div>
       </div>
-
-      {/* Google Analytics */}
-      <section className="space-y-3">
-        <h2 className="text-xs font-semibold uppercase tracking-[0.2em] text-stone/70">Google Analytics</h2>
-        {google.isLoading ? <LoadingPanel /> : google.isError || !google.data ? <ErrorPanel error={google.error} onRetry={() => void google.refetch()} />
-          : google.data.configured ? <GoogleReport data={google.data} />
-          : <Card title="Connecter Google Analytics"><GoogleSetup /></Card>}
-      </section>
 
       {/* Données internes */}
       <section className="space-y-3">

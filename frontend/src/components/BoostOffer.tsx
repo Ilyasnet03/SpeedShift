@@ -7,7 +7,7 @@ import { Link } from 'react-router-dom';
 import { getProStatus, getSubscriptionInfo } from '../services/api';
 import { type AuthUser } from '../store/authStore';
 import { useT } from '../lib/i18n';
-import { planById, planWhatsappUrl } from '../lib/subscriptionOffers';
+import { planById, planWhatsappUrl, PRO_TRIAL_DAYS } from '../lib/subscriptionOffers';
 import { boostOffers, boostStorageKey, isBoostDue } from '../lib/boost';
 
 export function BoostOffer({ user, onDismiss }: { user: AuthUser; onDismiss: () => void }) {
@@ -135,7 +135,7 @@ export function BoostDialog({ user, onDismiss }: { user: AuthUser; onDismiss: ()
                 ) : url ? (
                   <>
                     <a href={url} target="_blank" rel="noopener noreferrer" onClick={onDismiss} className={`${cta} btn-accent`}>{t('Activer')}</a>
-                    {trialUrl && <a href={trialUrl} target="_blank" rel="noopener noreferrer" onClick={onDismiss} className="text-center text-sm font-semibold text-ember">Essayer 14 jours gratuits</a>}
+                    {trialUrl && <a href={trialUrl} target="_blank" rel="noopener noreferrer" onClick={onDismiss} className="text-center text-sm font-semibold text-ember">Essayer {PRO_TRIAL_DAYS} jours gratuits</a>}
                   </>
                 ) : null}
                 <Link to="/subscription" onClick={() => dialogRef.current?.close()} className="text-center text-xs text-stone underline hover:text-white">Comparer toutes les offres</Link>
