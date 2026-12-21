@@ -2,8 +2,8 @@ import logoSpeedshift from '../assets/logo-speedshift.jpeg';
 import { useEffect, useRef, useState } from 'react';
 import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useDebouncedValue } from '../hooks/useDebouncedValue';
-import { motion } from 'framer-motion';
-import { ChevronRight, Rocket, Search, ShieldCheck, SlidersHorizontal, Zap } from 'lucide-react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { ArrowRight, ChevronRight, Rocket, RotateCcw, Search, SearchX, ShieldCheck, SlidersHorizontal, Zap } from 'lucide-react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { getListings, getProStatus, getSubscriptionInfo, type ListingFilters } from '../services/api';
 import { useAuthStore } from '../store/authStore';
@@ -11,7 +11,8 @@ import { useT } from '../lib/i18n';
 import { CityCombobox } from '../CityCombobox';
 import { availabilityOptions, fuelOptions, transmissionOptions } from '../lib/listingUtils';
 import { boostContactUrl } from '../lib/boost';
-import { ErrorPanel, LoadingPanel } from '../components/StatusPanels';
+import { ErrorPanel } from '../components/StatusPanels';
+import { CatalogSkeleton, ListingCardSkeleton } from '../components/Skeletons';
 import { ListingCard } from '../components/listing/ListingCard';
 import { CategoryWheel } from '../components/CategoryWheel';
 
@@ -138,7 +139,7 @@ export function CatalogPage() {
 
   if (isLoading || !data) {
     if (!isLoading) return <ErrorPanel />;
-    return <LoadingPanel />;
+    return <CatalogSkeleton />;
   }
 
   const applySearch = () => setSearchParams((previous) => {
@@ -157,121 +158,127 @@ export function CatalogPage() {
   return (
     <div className="catalog-page space-y-5">
       <CatalogBanner />
-      <section className="catalog-search-panel rounded-[26px] border border-white/10 bg-[#121416] p-5">
-        <div className="text-[10px] uppercase tracking-[0.28em] text-ember">Recherche</div>
-        <h1 className="mt-1 font-display text-4xl uppercase text-white">Marketplace</h1>
-        <div className="catalog-search-bar mt-4 flex w-full items-center gap-2 rounded-xl border border-white/10 bg-black/20 p-1.5">
-          <Search size={18} className="ml-2 shrink-0 text-stone" />
-          <input ref={searchInputRef} value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') applySearch(); }} placeholder="Marque, modèle ou mots-clés…" className="w-full bg-transparent text-sm text-white placeholder:text-stone/60 focus:outline-none" />
-          <button type="button" onClick={applySearch} className="rounded-lg bg-ember px-4 py-2 text-sm font-semibold text-white">GO</button>
+      <section className="catalog-search-panel surface-card p-3 sm:p-4" aria-label="Recherche">
+        <div className="catalog-search-bar flex w-full items-center gap-2 rounded-2xl border border-white/10 bg-black/20 p-1.5">
+          <Search size={18} className="ml-2.5 shrink-0 text-stone" aria-hidden="true" />
+          <label htmlFor="catalog-query" className="sr-only">Rechercher</label>
+          <input id="catalog-query" ref={searchInputRef} type="search" enterKeyHint="search" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') applySearch(); }} placeholder="Marque, modèle ou mots-clés…" className="w-full bg-transparent text-[15px] text-white placeholder:text-stone/60 focus:outline-none focus-visible:outline-none" />
+          <button type="button" onClick={applySearch} className="btn-accent inline-flex shrink-0 items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold"><span className="hidden sm:inline">Rechercher</span><ArrowRight size={16} aria-hidden="true" /><span className="sr-only sm:hidden">Rechercher</span></button>
         </div>
+        <div className="catalog-toolbar">
+          <div className="catalog-toolbar__city"><CityCombobox value={city} onChange={selectCity} placeholder="Ville" aria-label="Rechercher une ville" className="catalog-select catalog-city-combobox" /></div>
+          <label className="sr-only" htmlFor="catalog-sort">Trier par</label>
+          <select id="catalog-sort" value={sort} onChange={(e) => setSort(e.target.value)} className="catalog-select catalog-toolbar__sort">
+            <option value="featured">À la une</option>
+            <option value="price_asc">Prix ↑</option>
+            <option value="price_desc">Prix ↓</option>
+            <option value="newest">Nouveautés</option>
+            <option value="popular">Populaires</option>
+          </select>
+          <CategoryWheel value={category ?? ''} onChange={(value) => setSearchParams((previous) => {
+            const next = new URLSearchParams(previous);
+            if (value) next.set('category', value); else next.delete('category');
+            return next;
+          })} />
+          <button type="button" onClick={() => setFiltersOpen((open) => !open)} className="catalog-filter-toggle catalog-toolbar__filters press" aria-label={activeFilterCount ? `Filtres (${activeFilterCount} actifs)` : "Filtres"} aria-expanded={filtersOpen} aria-controls="catalog-detailed-filters">
+            <SlidersHorizontal size={16} aria-hidden="true" /> <span className="catalog-toolbar__filters-label">Filtres</span>
+            {activeFilterCount > 0 && <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-ember px-1.5 text-[11px] font-bold text-white">{activeFilterCount}</span>}
+          </button>
+        </div>
+        <AnimatePresence initial={false}>
+          {filtersOpen && (
+            <motion.div id="catalog-detailed-filters" key="filters" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }} className="overflow-hidden">
+              <div className="mt-4 border-t border-white/10 pt-4">
+              <div className="grid gap-4 text-sm text-stone sm:grid-cols-2 lg:grid-cols-3">
+                <label className="block space-y-2">
+                  <span>Catégorie</span>
+                  <select value={category ?? ''} onChange={(event) => setSearchParams((previous) => { const next = new URLSearchParams(previous); event.target.value ? next.set('category', event.target.value) : next.delete('category'); return next; })} className="w-full rounded-xl border border-white/10 bg-[#0b0c0e] p-3 text-white">
+                    <option value="">Toutes</option>
+                    {['Motos', 'Voitures', 'Jet Skis', 'Quads', 'Buggys', 'Pièces & Accessoires'].map((item) => <option key={item} value={item}>{item}</option>)}
+                  </select>
+                </label>
+                <div className="space-y-2">
+                  <span>Prix (DH)</span>
+                  <div className="grid grid-cols-2 gap-2">
+                    <input type="number" min="0" inputMode="numeric" value={filters.priceMin} onChange={(event) => setFilter('priceMin', event.target.value)} placeholder="Min" aria-label="Prix minimum" className={filterInput} />
+                    <input type="number" min="0" inputMode="numeric" value={filters.priceMax} onChange={(event) => setFilter('priceMax', event.target.value)} placeholder="Max" aria-label="Prix maximum" className={filterInput} />
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <span>Année</span>
+                  <div className="grid grid-cols-2 gap-2">
+                    <input type="number" min="1900" max="2100" value={filters.yearMin} onChange={(event) => setFilter('yearMin', event.target.value)} placeholder="De" aria-label="Année minimum" className={filterInput} />
+                    <input type="number" min="1900" max="2100" value={filters.yearMax} onChange={(event) => setFilter('yearMax', event.target.value)} placeholder="À" aria-label="Année maximum" className={filterInput} />
+                  </div>
+                </div>
+                <label className="block space-y-2">
+                  <span>Kilométrage max</span>
+                  <input type="number" min="0" inputMode="numeric" value={filters.mileageMax} onChange={(event) => setFilter('mileageMax', event.target.value)} placeholder="Ex. 80000" className={filterInput} />
+                </label>
+                <label className="block space-y-2">
+                  <span>Carburant</span>
+                  <select value={filters.fuel} onChange={(event) => setFilter('fuel', event.target.value)} className="w-full rounded-xl border border-white/10 bg-[#0b0c0e] p-3 text-white">
+                    <option value="">Tous</option>
+                    {fuelOptions.map((item) => <option key={item} value={item}>{item}</option>)}
+                  </select>
+                </label>
+                <label className="block space-y-2">
+                  <span>Boîte de vitesses</span>
+                  <select value={filters.transmission} onChange={(event) => setFilter('transmission', event.target.value)} className="w-full rounded-xl border border-white/10 bg-[#0b0c0e] p-3 text-white">
+                    <option value="">Toutes</option>
+                    {transmissionOptions.map((item) => <option key={item} value={item}>{item}</option>)}
+                  </select>
+                </label>
+                {(!category || category === 'Pièces & Accessoires') && (
+                  <label className="block space-y-2">
+                    <span>Disponibilité (pièces)</span>
+                    <select value={filters.availability} onChange={(event) => setFilter('availability', event.target.value)} className="w-full rounded-xl border border-white/10 bg-[#0b0c0e] p-3 text-white">
+                      <option value="">Toutes</option>
+                      {availabilityOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                    </select>
+                  </label>
+                )}
+                {activeFilterCount > 0 && (
+                  <button type="button" onClick={() => setFilters(emptyFilters)} className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-white/10 px-4 py-2 text-sm text-white">
+                    <SlidersHorizontal size={14} /> Réinitialiser ({activeFilterCount})
+                  </button>
+                )}
+              </div>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </section>
 
       <section className="space-y-4">
-        {filtersOpen && <aside id="catalog-detailed-filters" className="rounded-[26px] border border-white/10 bg-[#121416] p-5">
-          <div className="mb-4 flex items-center justify-between">
-            <div className="text-[10px] uppercase tracking-[0.3em] text-ember">Critères de recherche</div>
-            <button type="button" onClick={() => setFiltersOpen(false)} className="text-xs uppercase tracking-[0.2em] text-stone hover:text-white">Fermer</button>
-          </div>
-          <div className="grid gap-4 text-sm text-stone sm:grid-cols-2 lg:grid-cols-3">
-            <label className="block space-y-2">
-              <span>Catégorie</span>
-              <select value={category ?? ''} onChange={(event) => setSearchParams((previous) => { const next = new URLSearchParams(previous); event.target.value ? next.set('category', event.target.value) : next.delete('category'); return next; })} className="w-full rounded-xl border border-white/10 bg-[#0b0c0e] p-3 text-white">
-                <option value="">Toutes</option>
-                {['Motos', 'Voitures', 'Jet Skis', 'Quads', 'Buggys', 'Pièces & Accessoires'].map((item) => <option key={item} value={item}>{item}</option>)}
-              </select>
-            </label>
-            <div className="space-y-2">
-              <span>Prix (DH)</span>
-              <div className="grid grid-cols-2 gap-2">
-                <input type="number" min="0" inputMode="numeric" value={filters.priceMin} onChange={(event) => setFilter('priceMin', event.target.value)} placeholder="Min" aria-label="Prix minimum" className={filterInput} />
-                <input type="number" min="0" inputMode="numeric" value={filters.priceMax} onChange={(event) => setFilter('priceMax', event.target.value)} placeholder="Max" aria-label="Prix maximum" className={filterInput} />
-              </div>
-            </div>
-            <div className="space-y-2">
-              <span>Année</span>
-              <div className="grid grid-cols-2 gap-2">
-                <input type="number" min="1900" max="2100" value={filters.yearMin} onChange={(event) => setFilter('yearMin', event.target.value)} placeholder="De" aria-label="Année minimum" className={filterInput} />
-                <input type="number" min="1900" max="2100" value={filters.yearMax} onChange={(event) => setFilter('yearMax', event.target.value)} placeholder="À" aria-label="Année maximum" className={filterInput} />
-              </div>
-            </div>
-            <label className="block space-y-2">
-              <span>Kilométrage max</span>
-              <input type="number" min="0" inputMode="numeric" value={filters.mileageMax} onChange={(event) => setFilter('mileageMax', event.target.value)} placeholder="Ex. 80000" className={filterInput} />
-            </label>
-            <label className="block space-y-2">
-              <span>Carburant</span>
-              <select value={filters.fuel} onChange={(event) => setFilter('fuel', event.target.value)} className="w-full rounded-xl border border-white/10 bg-[#0b0c0e] p-3 text-white">
-                <option value="">Tous</option>
-                {fuelOptions.map((item) => <option key={item} value={item}>{item}</option>)}
-              </select>
-            </label>
-            <label className="block space-y-2">
-              <span>Boîte de vitesses</span>
-              <select value={filters.transmission} onChange={(event) => setFilter('transmission', event.target.value)} className="w-full rounded-xl border border-white/10 bg-[#0b0c0e] p-3 text-white">
-                <option value="">Toutes</option>
-                {transmissionOptions.map((item) => <option key={item} value={item}>{item}</option>)}
-              </select>
-            </label>
-            {(!category || category === 'Pièces & Accessoires') && (
-              <label className="block space-y-2">
-                <span>Disponibilité (pièces)</span>
-                <select value={filters.availability} onChange={(event) => setFilter('availability', event.target.value)} className="w-full rounded-xl border border-white/10 bg-[#0b0c0e] p-3 text-white">
-                  <option value="">Toutes</option>
-                  {availabilityOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-                </select>
-              </label>
-            )}
-            {activeFilterCount > 0 && (
-              <button type="button" onClick={() => setFilters(emptyFilters)} className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-white/10 px-4 py-2 text-sm text-white">
-                <SlidersHorizontal size={14} /> Réinitialiser ({activeFilterCount})
-              </button>
-            )}
-          </div>
-        </aside>}
-
-        <div className="space-y-5">
-          <div className="catalog-controls">
-            <div className="catalog-select-row">
-              <CityCombobox value={city} onChange={selectCity} placeholder="Toutes les villes" aria-label="Rechercher une ville" className="catalog-select catalog-city-combobox" />
-              <label className="sr-only" htmlFor="catalog-sort">Trier par</label>
-              <select id="catalog-sort" value={sort} onChange={(e) => setSort(e.target.value)} className="catalog-select">
-                <option value="featured">À la une</option>
-                <option value="price_asc">Prix ↑</option>
-                <option value="price_desc">Prix ↓</option>
-                <option value="newest">Nouveautés</option>
-                <option value="popular">Populaires</option>
-              </select>
-            </div>
-            <CategoryWheel value={category ?? ''} onChange={(value) => setSearchParams((previous) => {
-              const next = new URLSearchParams(previous);
-              if (value) next.set('category', value); else next.delete('category');
-              return next;
-            })} />
-            <div className="catalog-result-row">
-              <button type="button" onClick={() => setFiltersOpen((open) => !open)} className="inline-flex items-center gap-1 text-sm text-stone hover:text-white" aria-expanded={filtersOpen} aria-controls="catalog-detailed-filters">
-                <SlidersHorizontal size={14} /> Filtres{activeFilterCount ? ` (${activeFilterCount})` : ''}
-              </button>
-              <button type="button" onClick={resetSearch} className="text-sm text-ember hover:text-white">Réinitialiser</button>
-            </div>
+        <div className="space-y-4">
+          <div className="flex min-h-[28px] items-center justify-between gap-3 px-0.5">
+            <p className="text-sm text-stone" aria-live="polite">
+              {totalResults > 0 ? <><span className="tabular font-semibold text-white">{totalResults.toLocaleString('fr-FR')}</span> annonce{totalResults > 1 ? 's' : ''}{category ? <> · {category}</> : null}</> : 'Aucun résultat'}
+            </p>
+            {(appliedQuery || appliedCity || category || activeFilterCount > 0 || sort !== 'newest') && <button type="button" onClick={resetSearch} className="press inline-flex items-center gap-1 rounded-full px-3 py-1 text-sm text-ember hover:bg-ember/10"><RotateCcw size={14} aria-hidden="true" /> Réinitialiser</button>}
           </div>
           {sort === 'featured' && recentCount > 0 && (
-            <p className="flex items-center gap-2 rounded-[24px] border border-ember/40 bg-ember/10 px-4 py-3 text-sm text-white">
+            <p className="flex items-center gap-2 rounded-2xl border border-ember/30 bg-ember/10 px-4 py-3 text-sm text-white">
               <Zap size={16} className="text-ember" /> Annonces récentes affichées en premier — {recentCount} publiée{recentCount > 1 ? 's' : ''} il y a moins de 24 h
             </p>
           )}
-          {totalResults > 0 && (
-            <p className="text-sm text-stone" aria-live="polite">{totalResults} annonce{totalResults > 1 ? 's' : ''}</p>
-          )}
-          <div className={`grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4${listingsQuery.isPlaceholderData ? ' opacity-60' : ''}`}>
-            {data.map((item: any) => (
-              <ListingCard key={item.id} listing={item} compact />
+          <div className={`grid grid-cols-2 gap-3 transition-opacity duration-300 sm:gap-5 lg:grid-cols-4${listingsQuery.isPlaceholderData ? ' opacity-50' : ''}`} aria-busy={listingsQuery.isPlaceholderData}>
+            {data.map((item: any, index: number) => (
+              <ListingCard key={item.id} listing={item} compact index={index} />
             ))}
+            {listingsQuery.isFetchingNextPage && Array.from({ length: 4 }, (_, index) => <ListingCardSkeleton key={`more-${index}`} />)}
           </div>
-          {data.length === 0 && <div className="rounded-[24px] border border-white/10 bg-[#121416] p-8 text-center text-stone">Aucune annonce ne correspond à votre recherche.</div>}
+          {data.length === 0 && (
+            <div className="surface-card flex flex-col items-center gap-3 p-10 text-center text-stone">
+              <span className="flex h-12 w-12 items-center justify-center rounded-full bg-ember/10 text-ember"><SearchX size={22} aria-hidden="true" /></span>
+              <p className="font-medium text-white">Aucune annonce ne correspond à votre recherche.</p>
+              <button type="button" onClick={resetSearch} className="press rounded-full border border-white/10 px-4 py-2 text-sm text-white hover:border-ember">Effacer les critères</button>
+            </div>
+          )}
           {listingsQuery.hasNextPage && (
             <div className="flex justify-center">
-              <button type="button" onClick={() => void listingsQuery.fetchNextPage()} disabled={listingsQuery.isFetchingNextPage} className="rounded-full border border-white/10 px-6 py-3 text-sm font-medium text-white hover:border-ember disabled:opacity-60">
+              <button type="button" onClick={() => void listingsQuery.fetchNextPage()} disabled={listingsQuery.isFetchingNextPage} className="press rounded-full border border-white/10 bg-white/5 px-6 py-3 text-sm font-medium text-white hover:border-ember/60 hover:bg-ember/10 disabled:opacity-60">
                 {listingsQuery.isFetchingNextPage ? 'Chargement…' : `Voir plus (${data.length} / ${totalResults})`}
               </button>
             </div>

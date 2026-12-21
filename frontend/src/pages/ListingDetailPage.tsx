@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, MapPin, Star } from 'lucide-react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { ArrowLeft, ChevronLeft, ChevronRight, MapPin, Star } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { addAdminListingViews, assetUrl, cancelAdminViewSchedule, getAdminListingStats, getAdminViewSchedule, getListing, recordListingEvent, setAdminListingBoost, setAdminViewSchedule, thumbUrl } from '../services/api';
 import { useAuthStore } from '../store/authStore';
@@ -9,7 +10,8 @@ import { LoadingImage } from '../LoadingImage';
 import { SubscriptionBadge } from '../lib/subscriptionOffers';
 import { CompareToggle, ContactSellerButton, ReportButton, SellerReviews, ShareButtons } from '../features';
 import { buildWhatsAppUrl, formatPrice, getListingImages, statusLabels } from '../lib/listingUtils';
-import { ErrorPanel, LoadingPanel } from '../components/StatusPanels';
+import { ErrorPanel } from '../components/StatusPanels';
+import { DetailSkeleton } from '../components/Skeletons';
 import { AvailabilityBadge, CertifiedBadge, StoreBadge } from '../components/listing/ListingCard';
 
 export function AdminListingPanel({ id }: { id: number }) {
@@ -140,29 +142,69 @@ export function ListingDetailPage() {
 
   if (isLoading || !data) {
     if (isError) return <ErrorPanel />;
-    return <LoadingPanel />;
+    return <DetailSkeleton />;
   }
 
   const images = getListingImages(data.imageUrl);
-  const selectedImage = images[Math.min(activeImage, Math.max(images.length - 1, 0))];
+  const selectedIndex = Math.min(activeImage, Math.max(images.length - 1, 0));
+  const selectedImage = images[selectedIndex];
+  const showImage = (index: number) => setActiveImage((index + images.length) % images.length);
 
   return (
     <div className="space-y-8">
-      <button type="button" onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/catalog'))} className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-stone transition hover:text-white">
-        <ArrowLeft size={16} /> Retour
+      <button type="button" onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/catalog'))} className="press group inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-stone hover:text-white">
+        <ArrowLeft size={16} className="transition-transform duration-300 group-hover:-translate-x-0.5" /> Retour
       </button>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="font-display text-4xl uppercase text-ember sm:text-5xl">{formatPrice(data.price)}</div>
+        <div className="tabular font-display text-4xl uppercase tracking-tight text-ember sm:text-5xl">{formatPrice(data.price)}</div>
         {data.availability && <AvailabilityBadge value={data.availability} />}
       </div>
       {isAdmin && <AdminListingPanel id={data.id} />}
-      <section className="overflow-hidden rounded-[30px] border border-white/10 bg-[#121416]">
-        {selectedImage ? <LoadingImage src={assetUrl(selectedImage)} alt={data.title} className="mx-auto aspect-square w-full max-w-[560px]" /> : <div className="flex aspect-square items-center justify-center text-stone">Aucune photo disponible</div>}
+      <section
+        className="gallery-stage rounded-[24px] border border-white/10"
+        aria-roledescription="galerie"
+        aria-label={images.length > 1 ? `Photo ${selectedIndex + 1} sur ${images.length}` : 'Photo'}
+        tabIndex={images.length > 1 ? 0 : undefined}
+        onKeyDown={(event) => {
+          if (images.length < 2) return;
+          if (event.key === 'ArrowRight') { event.preventDefault(); showImage(selectedIndex + 1); }
+          if (event.key === 'ArrowLeft') { event.preventDefault(); showImage(selectedIndex - 1); }
+        }}
+      >
+        {selectedImage && <div className="gallery-stage__backdrop" aria-hidden="true" style={{ backgroundImage: `url("${thumbUrl(selectedImage)}")` }} />}
+        {selectedImage ? (
+          <AnimatePresence initial={false} mode="popLayout">
+            <motion.div
+              key={selectedIndex}
+              initial={{ opacity: 0, scale: 1.02 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+              drag={images.length > 1 ? 'x' : false}
+              dragConstraints={{ left: 0, right: 0 }}
+              dragElastic={0.18}
+              onDragEnd={(_, info) => {
+                if (info.offset.x < -60) showImage(selectedIndex + 1);
+                else if (info.offset.x > 60) showImage(selectedIndex - 1);
+              }}
+              className="touch-pan-y"
+            >
+              <LoadingImage src={assetUrl(selectedImage)} alt={data.title} className="mx-auto aspect-square w-full max-w-[560px] drop-shadow-[0_24px_40px_rgba(0,0,0,0.55)]" />
+            </motion.div>
+          </AnimatePresence>
+        ) : <div className="flex aspect-square items-center justify-center text-stone">Aucune photo disponible</div>}
+        {images.length > 1 && (
+          <>
+            <button type="button" onClick={() => showImage(selectedIndex - 1)} aria-label="Photo précédente" className="press absolute left-3 top-1/2 z-10 -translate-y-1/2 rounded-full bg-black/45 p-2.5 text-white backdrop-blur-md hover:bg-black/65"><ChevronLeft size={20} /></button>
+            <button type="button" onClick={() => showImage(selectedIndex + 1)} aria-label="Photo suivante" className="press absolute right-3 top-1/2 z-10 -translate-y-1/2 rounded-full bg-black/45 p-2.5 text-white backdrop-blur-md hover:bg-black/65"><ChevronRight size={20} /></button>
+            <span className="tabular absolute bottom-3 right-3 z-10 rounded-full bg-black/55 px-2.5 py-1 text-xs font-medium text-white backdrop-blur-md" aria-hidden="true">{selectedIndex + 1} / {images.length}</span>
+          </>
+        )}
       </section>
       {images.length > 1 && (
-        <div className="flex gap-3 overflow-x-auto">
+        <div className="flex gap-2.5 overflow-x-auto pb-1">
           {images.map((image, index) => (
-            <button key={image.slice(0, 80) + index} type="button" onClick={() => setActiveImage(index)} aria-label={`Afficher la photo ${index + 1}`} aria-pressed={index === activeImage} className={`shrink-0 overflow-hidden rounded-xl border-2 ${index === activeImage ? 'border-ember' : 'border-white/10'}`}>
+            <button key={image.slice(0, 80) + index} type="button" onClick={() => setActiveImage(index)} aria-label={`Afficher la photo ${index + 1}`} aria-pressed={index === selectedIndex} className={`press shrink-0 overflow-hidden rounded-xl border-2 transition-[opacity,border-color] ${index === selectedIndex ? 'border-ember opacity-100' : 'border-transparent opacity-60 hover:opacity-100'}`}>
               <LoadingImage src={thumbUrl(image)} alt="" className="h-20 w-20" />
             </button>
           ))}
@@ -170,12 +212,12 @@ export function ListingDetailPage() {
       )}
 
       <section className="grid gap-6 lg:grid-cols-[1.4fr_0.6fr]">
-        <div className="space-y-6 rounded-[28px] border border-white/10 bg-[#121416] p-6">
+        <div className="surface-card space-y-6 p-5 sm:p-6">
           <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <div className="text-[10px] uppercase tracking-[0.26em] text-ember">{data.category}</div>
               <h1 className="mt-2 break-words text-3xl uppercase text-white sm:text-5xl">{data.title}</h1>
-              <p className="mt-2 text-sm text-stone">ID #{data.id}</p>
+              <p className="mt-2 text-xs tracking-wide text-stone/60">Réf. #{data.id}</p>
             </div>
             <div className="rounded-full border border-white/10 bg-white/5 px-3 py-2 text-sm text-stone">{statusLabels[String(data.status).toLowerCase()] ?? data.status}</div>
           </div>
@@ -188,7 +230,7 @@ export function ListingDetailPage() {
 
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {Object.entries(data.specs).filter(([, value]) => value != null && String(value).trim() !== '' && value !== '-').map(([label, value]) => (
-              <div key={label} className="rounded-2xl border border-white/10 bg-[#0d0f10] p-3">
+              <div key={label} className="rounded-2xl border border-white/10 bg-[#0d0f10] p-3 transition-colors hover:border-white/20">
                 <div className="text-[10px] uppercase tracking-[0.22em] text-stone/70">{label}</div>
                 <div className="mt-2 text-lg text-white">{String(value)}</div>
               </div>

@@ -1,6 +1,7 @@
 import logoSpeedshift from './assets/logo-speedshift.jpeg';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import { startHeartbeat, trackVisit } from './services/api';
 import { type AuthUser, useAuthStore } from './store/authStore';
 import { useT } from './lib/i18n';
@@ -93,7 +94,8 @@ function App() {
       {boostStorageError && <p role="alert" className="mx-auto mt-4 max-w-3xl rounded-xl border border-red-500/40 bg-[#121416] p-4 text-sm text-white">{t("Impossible de vérifier l'affichage de l'offre Boost.")} <button type="button" className="underline" onClick={() => setBoostRetry((value) => value + 1)}>{t('Réessayer')}</button></p>}
       {user && boostCandidate?.email === user.email && <BoostOffer key={user.email} user={boostCandidate} onDismiss={() => setBoostCandidate(null)} />}
       <main className="mx-auto max-w-7xl px-4 pb-16 pt-8 sm:px-6 lg:px-8">
-        <Routes>
+        <motion.div key={location.pathname} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}>
+        <Routes location={location}>
           <Route path="/" element={<Navigate to="/catalog" replace />} />
           <Route path="/accueil" element={<LandingPage />} />
           <Route path="/login" element={<LoginPage />} />
@@ -124,6 +126,7 @@ function App() {
           <Route path="/mentions-legales" element={<LegalNoticePage />} />
           <Route path="*" element={<Navigate to="/catalog" replace />} />
         </Routes>
+        </motion.div>
       </main>
       <Footer />
       <CompareBar />

@@ -219,7 +219,7 @@ function WheelOverlay({ value, onClose, onChoose }: { value: string; onClose: ()
         <svg viewBox="0 0 100 100" className="category-wheel__svg" aria-hidden="true">
           <defs>
             <radialGradient id={`${titleId}-active`} cx="50%" cy="50%" r="50%">
-              <stop offset="55%" stopColor="#e5091b" stopOpacity="0.15" />
+              <stop offset="55%" stopColor="#e63b2e" stopOpacity="0.15" />
               <stop offset="100%" stopColor="#ff3b3b" stopOpacity="0.65" />
             </radialGradient>
           </defs>

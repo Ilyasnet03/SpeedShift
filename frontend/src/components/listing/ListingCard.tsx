@@ -35,9 +35,10 @@ export function VehicleCategoryIcon({ type }: { type: 'moto' | 'quad' | 'jet' | 
   );
 }
 
-export const ListingCard = memo(function ListingCard({ listing, compact = false }: { listing: any; compact?: boolean }) {
+export const ListingCard = memo(function ListingCard({ listing, compact = false, index = 0 }: { listing: any; compact?: boolean; index?: number }) {
   const t = useT();
   const [activeImage, setActiveImage] = useState(0);
+  const [popKey, setPopKey] = useState(0);
   const userKey = useAuthStore((state) => state.user?.email) ?? 'guest';
   const liked = useFavoritesStore((state) => (state.byUser[userKey] ?? []).includes(listing.id));
   const toggleFavorite = useFavoritesStore((state) => state.toggle);
@@ -57,14 +58,14 @@ export const ListingCard = memo(function ListingCard({ listing, compact = false 
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 32 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.15 }}
-      transition={{ duration: 0.5, ease: 'easeOut' }}
+      initial={{ opacity: 0, y: 24, scale: 0.98 }}
+      whileInView={{ opacity: 1, y: 0, scale: 1 }}
+      viewport={{ once: true, amount: 0.12 }}
+      transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1], delay: (index % 4) * 0.06 }}
       className={`h-full${compact ? ' listing-card--compact' : ''}`}
     >
-      <div className={`group flex h-full flex-col overflow-hidden rounded-xl border bg-[#121416] transition duration-300 hover:-translate-y-1 hover:shadow-soft ${listing.sellerPremium ? 'border-amber-400/60 hover:border-amber-400' : 'border-white/10 hover:border-ember/40'}`}>
-        <div className="relative overflow-hidden">
+      <div className={`listing-card group flex h-full flex-col overflow-hidden border bg-[#121416] ${listing.sellerPremium ? 'border-amber-400/50' : 'border-white/10'}`}>
+        <div className="listing-card__media relative overflow-hidden">
           {images.length > 0 ? (
             <div
               className="listing-gallery"
@@ -99,21 +100,21 @@ export const ListingCard = memo(function ListingCard({ listing, compact = false 
           {compact && listing.sellerCertified && <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-md bg-emerald-700 px-2 py-1 text-[10px] font-semibold text-white"><ShieldCheck size={13} /> Certifié</span>}
           {listing.sellerPremium && <span role="img" aria-label={t('Annonce mise en avant')} title={t('Annonce mise en avant')} className="absolute bottom-2 right-2 rounded-full bg-black/70 p-1 text-amber-400"><Star size={12} className="fill-current" aria-hidden="true" /></span>}
           {!compact && (!isPart || status === 'sold' || status === 'reserved') && (
-            <span className={`absolute left-3 top-3 rounded-lg px-3 py-1 text-xs font-semibold text-white ${status === 'sold' ? 'bg-neutral-800' : status === 'reserved' ? 'bg-amber-500' : 'bg-emerald-600'}`}>{status === 'sold' ? 'Vendu' : status === 'reserved' ? 'Réservé' : 'Disponible'}</span>
+            <span className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-black/55 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-md"><span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${status === 'sold' ? 'bg-neutral-400' : status === 'reserved' ? 'bg-amber-400' : 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.9)]'}`} />{status === 'sold' ? 'Vendu' : status === 'reserved' ? 'Réservé' : 'Disponible'}</span>
           )}
           <button
             type="button"
             aria-label={liked ? 'Retirer des favoris' : 'Ajouter aux favoris'}
             aria-pressed={liked}
-            onClick={() => toggleFavorite(userKey, listing.id)}
-            className="absolute right-3 top-3 rounded-full bg-black/30 p-2 text-white backdrop-blur transition hover:bg-black/50"
+            onClick={() => { if (!liked) setPopKey((value) => value + 1); toggleFavorite(userKey, listing.id); }}
+            className="press absolute right-3 top-3 rounded-full bg-black/40 p-2 text-white backdrop-blur-md hover:bg-black/60"
           >
-            <Heart size={18} className={liked ? 'fill-red-500 text-red-500' : ''} />
+            <Heart key={popKey} size={18} className={`${liked ? 'fill-ember text-ember' : ''}${popKey > 0 && liked ? ' heart-pop' : ''}`} />
           </button>
         </div>
         <Link to={`/listing/${listing.id}`} className={`flex flex-1 flex-col gap-2 p-3 sm:p-4${compact ? ' listing-card__content' : ''}`}>
           <h3 className={`line-clamp-1 font-semibold text-white ${compact ? 'text-sm sm:text-base' : 'text-base sm:text-lg'}`}>{heading}</h3>
-          <span className="text-xs text-stone">ID #{listing.id}</span>
+          <span className="text-[11px] tracking-wide text-stone/60">Réf. #{listing.id}</span>
           {listing.sellerSubscription && <SubscriptionBadge plan={listing.sellerSubscription} />}
           {!compact && listing.sellerCertified && <CertifiedBadge />}
           {listing.storeId && <StoreBadge />}
@@ -123,10 +124,10 @@ export const ListingCard = memo(function ListingCard({ listing, compact = false 
             {listing.city && <span className="inline-flex items-center gap-1"><MapPin size={compact ? 13 : 14} />{listing.city}</span>}
             {!compact && ago && <span className="inline-flex items-center gap-1"><Clock size={14} />{ago}</span>}
           </div>
-          <div className={`font-bold text-white ${compact ? 'text-base sm:text-lg' : 'text-xl sm:text-2xl'}`}>{formatPrice(listing.price)}</div>
+          <div className={`tabular font-bold tracking-tight text-white ${compact ? 'text-base sm:text-lg' : 'text-xl sm:text-2xl'}`}>{formatPrice(listing.price)}</div>
           {!compact && chips.length > 0 && (
-            <div className="mt-auto flex flex-wrap gap-2 pt-1">
-              {chips.map((chip) => <span key={chip} className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-xs text-stone">{chip}</span>)}
+            <div className="mt-auto flex flex-wrap gap-1.5 border-t border-white/5 pt-3">
+              {chips.map((chip) => <span key={chip} className="rounded-full bg-white/5 px-2.5 py-1 text-[11px] font-medium text-stone">{chip}</span>)}
             </div>
           )}
         </Link>

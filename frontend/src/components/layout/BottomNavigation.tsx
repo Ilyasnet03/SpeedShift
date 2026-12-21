@@ -1,4 +1,5 @@
 import { CarFront, Home, MessageSquare, Plus, Search, UserRound } from 'lucide-react';
+import { motion } from 'framer-motion';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuthStore } from '../../store/authStore';
 import { useT } from '../../lib/i18n';
@@ -27,11 +28,12 @@ export function BottomNavigation() {
           key={label}
           to={to}
           state={label === 'Recherche' ? { focusSearch: true } : undefined}
-          className={`bottom-navigation__item${active ? ' is-active' : ''}${label === 'Publier' ? ' is-publish' : ''}`}
+          className={`press bottom-navigation__item${active ? ' is-active' : ''}${label === 'Publier' ? ' is-publish' : ''}`}
           aria-current={active ? 'page' : undefined}
           onClick={label === 'Messages' && user ? enableMessageNotifications : undefined}
         >
-          <span className="bottom-navigation__icon">
+          {active && label !== 'Publier' && <motion.span layoutId="bottom-nav-indicator" className="bottom-navigation__indicator" transition={{ type: 'spring', stiffness: 500, damping: 38 }} aria-hidden="true" />}
+          <motion.span className="bottom-navigation__icon" animate={{ y: active && label !== 'Publier' ? -1 : 0 }} transition={{ type: 'spring', stiffness: 500, damping: 30 }}>
             <Icon size={20} strokeWidth={label === 'Publier' ? 2.5 : 2} aria-hidden="true" />
             {label === 'Messages' && unread && unread.count > 0 && (
               <span className="bottom-navigation__badge">
@@ -39,8 +41,8 @@ export function BottomNavigation() {
                 <span className="sr-only">{unread.count} {t('messages non lus')}</span>
               </span>
             )}
-          </span>
-          <span>{t(label)}</span>
+          </motion.span>
+          <span className="relative">{t(label)}</span>
         </Link>
       ))}
     </nav>

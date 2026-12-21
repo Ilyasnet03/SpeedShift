@@ -1,5 +1,5 @@
 import logoSpeedshift from '../../assets/logo-speedshift.jpeg';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Menu, Moon, Sun } from 'lucide-react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
@@ -25,8 +25,16 @@ export function enableMessageNotifications() {
 
 export function Header({ theme, onToggleTheme }: { theme: 'dark' | 'light'; onToggleTheme: () => void }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
   const { user, logout } = useAuthStore();
   const { pathname } = useLocation();
+  useEffect(() => setMenuOpen(false), [pathname]);
   const isAdminPage = pathname === '/admin';
   const isRentalPage = pathname === '/location' || pathname.startsWith('/location/') || pathname === '/agence';
   const t = useT();
@@ -45,10 +53,10 @@ export function Header({ theme, onToggleTheme }: { theme: 'dark' | 'light'; onTo
   );
 
   return (
-    <header className={`sticky top-0 z-40 border-b border-white/10 bg-carbon/90 backdrop-blur${isAdminPage ? ' admin-header' : ''}`}>
-      <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 sm:px-6 lg:px-8">
-        <Link to="/catalog" className="admin-header__brand flex items-center gap-2 sm:gap-3">
-          <img src={logoSpeedshift} alt="SpeedShift" className="h-9 w-9 rounded-full object-cover sm:h-10 sm:w-10" />
+    <header className={`site-header sticky top-0 z-40 border-b backdrop-blur-xl backdrop-saturate-150 ${scrolled ? 'is-scrolled border-white/10 bg-carbon/85' : 'border-transparent bg-carbon/60'}${isAdminPage ? ' admin-header' : ''}`}>
+      <div className={`mx-auto flex max-w-7xl items-center justify-between px-4 transition-[padding] duration-300 sm:px-6 lg:px-8 ${scrolled ? 'py-2.5' : 'py-4'}`}>
+        <Link to="/catalog" className="admin-header__brand group flex items-center gap-2 sm:gap-3">
+          <img src={logoSpeedshift} alt="SpeedShift" className="h-9 w-9 rounded-full object-cover ring-1 ring-white/10 transition duration-500 group-hover:rotate-[-8deg] sm:h-10 sm:w-10" />
           <div>
             <div className="font-display text-2xl uppercase leading-none text-white sm:text-3xl">SpeedShift</div>
             <div className="text-[10px] uppercase tracking-[0.32em] text-stone">{isRentalPage ? t('Location') : 'Marketplace'}</div>
@@ -57,8 +65,13 @@ export function Header({ theme, onToggleTheme }: { theme: 'dark' | 'light'; onTo
 
         <nav aria-label="Navigation principale" className="admin-header__desktop hidden items-center gap-1 rounded-full border border-white/10 bg-white/5 p-1 md:flex">
           {navItems.map((item) => (
-            <NavLink key={item.to} to={item.to} end={item.to === '/'} onClick={item.to === '/messages' ? enableMessageNotifications : undefined} className={({ isActive }) => `rounded-full px-4 py-2 text-sm transition ${isActive ? 'bg-ember text-white' : 'text-stone hover:text-white'}`}>
-              {navLabel(item)}
+            <NavLink key={item.to} to={item.to} end={item.to === '/'} onClick={item.to === '/messages' ? enableMessageNotifications : undefined} className={({ isActive }) => `press relative rounded-full px-4 py-2 text-sm transition-colors ${isActive ? 'text-white' : 'text-stone hover:text-white'}`}>
+              {({ isActive }) => (
+                <>
+                  {isActive && <motion.span layoutId="header-nav-pill" className="absolute inset-0 rounded-full bg-ember shadow-[0_6px_18px_-6px_rgb(var(--accent-rgb)/0.7)]" transition={{ type: 'spring', stiffness: 420, damping: 34 }} />}
+                  <span className="relative">{navLabel(item)}</span>
+                </>
+              )}
             </NavLink>
           ))}
         </nav>
@@ -69,13 +82,16 @@ export function Header({ theme, onToggleTheme }: { theme: 'dark' | 'light'; onTo
           {compareCount > 0 && <Link to="/compare" className="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-white">{t('Comparateur')} ({compareCount})</Link>}
           {user ? (
             <div className="flex items-center gap-3">
-              <span className="text-sm text-white">{user.firstName}</span>
-              <button onClick={logout} className="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm font-medium text-white">{t('Déconnexion')}</button>
+              <Link to="/account" className="press flex items-center gap-2 rounded-full py-1 pl-1 pr-3 text-sm text-white hover:bg-white/5">
+                <span aria-hidden="true" className="flex h-7 w-7 items-center justify-center rounded-full bg-ember/15 text-xs font-semibold uppercase text-ember">{user.firstName?.charAt(0)}</span>
+                {user.firstName}
+              </Link>
+              <button onClick={logout} className="press rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm font-medium text-white hover:bg-white/10">{t('Déconnexion')}</button>
             </div>
           ) : (
-            <Link to="/login" className="rounded-full bg-ember px-4 py-2 text-sm font-medium text-white">{t('Connexion')}</Link>
+            <Link to="/login" className="btn-accent rounded-full px-4 py-2 text-sm font-medium">{t('Connexion')}</Link>
           )}
-          <button type="button" onClick={onToggleTheme} aria-label={theme === 'dark' ? 'Activer le mode clair' : 'Activer le mode sombre'} title={theme === 'dark' ? 'Mode clair' : 'Mode sombre'} className="rounded-full border border-white/10 bg-white/5 p-2 text-stone transition hover:text-white">
+          <button type="button" onClick={onToggleTheme} aria-label={theme === 'dark' ? 'Activer le mode clair' : 'Activer le mode sombre'} title={theme === 'dark' ? 'Mode clair' : 'Mode sombre'} className="press rounded-full border border-white/10 bg-white/5 p-2 text-stone hover:text-white">
             {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
           </button>
         </div>
@@ -94,7 +110,7 @@ export function Header({ theme, onToggleTheme }: { theme: 'dark' | 'light'; onTo
 
       <AnimatePresence>
         {menuOpen && (
-          <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="admin-header__mobile-menu border-t border-white/10 bg-carbon md:hidden">
+          <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }} className="admin-header__mobile-menu overflow-hidden border-t border-white/10 bg-carbon md:hidden">
             <nav aria-label="Navigation mobile" className="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-4">
               {isAdminPage && <div className="admin-header__menu-language"><LanguageSwitcher /></div>}
               {navItems.map((item) => (

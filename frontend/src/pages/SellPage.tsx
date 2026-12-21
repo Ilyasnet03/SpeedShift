@@ -210,7 +210,7 @@ export function SellPage() {
           <textarea maxLength={2000} rows={5} value={form.description} onChange={(event) => updateField('description', event.target.value)} className="w-full rounded-xl border border-white/10 bg-[#0d0f10] p-3 text-white" />
         </label>
         <label className="flex items-center gap-3 text-sm text-stone md:col-span-2">
-          <input type="checkbox" checked={form.showPhone} onChange={(event) => setForm((previous) => ({ ...previous, showPhone: event.target.checked }))} className="h-4 w-4 accent-[#D94A2B]" />
+          <input type="checkbox" checked={form.showPhone} onChange={(event) => setForm((previous) => ({ ...previous, showPhone: event.target.checked }))} className="h-4 w-4 accent-ember" />
           {t('Afficher mon numéro de téléphone')}
         </label>
         

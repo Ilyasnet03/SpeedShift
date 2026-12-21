@@ -7,7 +7,7 @@ export default {
         carbon: '#0E0F11',
         ink: '#191B1F',
         stone: '#C8C4BC',
-        ember: '#D94A2B',
+        ember: 'rgb(var(--accent-rgb) / <alpha-value>)',
         smoke: '#F4F2EE'
       },
       fontFamily: {
