@@ -36,8 +36,14 @@ public class ListingController {
 
     private final com.speedshift.api.service.SubscriptionBoostService boostService;
 
+    private final com.speedshift.api.security.RateLimiter rateLimiter;
+    private final com.speedshift.api.security.ActionLimiter actionLimiter;
+
     public ListingController(ListingService listingService, ListingViewRepository listingViewRepository, ListingEventService eventService,
-        com.speedshift.api.service.ReferralService referralService, com.speedshift.api.service.SubscriptionBoostService boostService) {
+        com.speedshift.api.service.ReferralService referralService, com.speedshift.api.service.SubscriptionBoostService boostService,
+        com.speedshift.api.security.RateLimiter rateLimiter, com.speedshift.api.security.ActionLimiter actionLimiter) {
+        this.rateLimiter = rateLimiter;
+        this.actionLimiter = actionLimiter;
         this.referralService = referralService;
         this.boostService = boostService;
         this.listingService = listingService;
@@ -134,6 +140,7 @@ public class ListingController {
 
     @PostMapping("/listings/{id}/boost-request")
     public ResponseEntity<Void> requestBoost(@PathVariable Long id, @RequestBody(required = false) BoostRequest request, @AuthenticationPrincipal User actor) {
+        actionLimiter.check(actor, com.speedshift.api.security.ActionLimiter.Action.ADMIN_REQUEST);
         listingService.requestBoost(id, actor, request == null ? 7 : request.days());
         return ResponseEntity.noContent().build();
     }
@@ -182,11 +189,17 @@ public class ListingController {
     }
 
     @GetMapping("/listings/{id}")
-    public ResponseEntity<ListingDetailResponse> getListing(@PathVariable Long id, @AuthenticationPrincipal User viewer) {
+    public ResponseEntity<ListingDetailResponse> getListing(@PathVariable Long id, @AuthenticationPrincipal User viewer,
+                                                            jakarta.servlet.http.HttpServletRequest http) {
         ListingDetailResponse detail = listingService.getListingById(id);
-        eventService.recordView(id, detail.sellerId(), viewer);
-        if (viewer != null) {
-            listingViewRepository.save(new ListingView(id, viewer.getId()));
+        // Une vue par visiteur et par annonce toutes les 10 minutes : recharger la page en boucle ne gonfle plus le compteur.
+        String visitor = viewer != null ? "u" + viewer.getId()
+            : com.speedshift.api.security.RateLimitFilter.clientIp(http) + "|" + java.util.Objects.hashCode(http.getHeader("User-Agent"));
+        if (rateLimiter.tryAcquire("listing-view:" + visitor + ":" + id, 1, java.time.Duration.ofMinutes(10)) == 0) {
+            eventService.recordView(id, detail.sellerId(), viewer);
+            if (viewer != null) {
+                listingViewRepository.save(new ListingView(id, viewer.getId()));
+            }
         }
         return ResponseEntity.ok(detail);
     }

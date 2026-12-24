@@ -49,7 +49,7 @@ class ListingServiceTest {
     void createsListingWithZeroRenewals() {
         User seller = user(7L, Role.CLIENT);
         CreateListingRequest request = new CreateListingRequest("Moto", "Motos", null, null, null,
-            null, null, null, null, null, BigDecimal.TEN, "photo.jpg", null, null, true);
+            null, null, null, null, null, BigDecimal.TEN, "/uploads/photo.jpg", null, null, true);
         when(listingRepository.save(any(Listing.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(userRepository.findById(seller.getId())).thenReturn(Optional.of(seller));
 

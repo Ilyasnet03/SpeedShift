@@ -80,8 +80,9 @@ class AdminPremiumIntegrationTest {
         String ownerToken = "Bearer " + jwt.generateToken(owner);
         String path = "/api/admin/listings/" + id + "/view-schedule";
 
-        mvc.perform(get("/api/listings/{id}", id)).andExpect(status().isOk());
-        mvc.perform(get("/api/listings/{id}", id)).andExpect(status().isOk());
+        // Deux visiteurs distincts : les vues d'un même visiteur sont comptées une fois toutes les 10 minutes.
+        mvc.perform(get("/api/listings/{id}", id).with(visitor("198.51.100.1"))).andExpect(status().isOk());
+        mvc.perform(get("/api/listings/{id}", id).with(visitor("198.51.100.2"))).andExpect(status().isOk());
         mvc.perform(post("/api/admin/listings/{id}/view-adjustments", id).header("Authorization", ownerToken)
             .contentType(MediaType.APPLICATION_JSON).content("{\"amount\":4}")).andExpect(status().isForbidden());
         mvc.perform(post("/api/admin/listings/{id}/view-adjustments", id).header("Authorization", adminToken)
@@ -228,8 +229,9 @@ class AdminPremiumIntegrationTest {
         User admin = createUser("anonymous-views-admin@example.test", User.Role.ADMIN);
         Listing listing = listings.saveAndFlush(testListing(owner.getId(), "published", null));
 
-        mvc.perform(get("/api/listings/{id}", listing.getId())).andExpect(status().isOk());
-        mvc.perform(get("/api/listings/{id}", listing.getId())).andExpect(status().isOk());
+        // Deux visiteurs distincts : les vues d'un même visiteur sont comptées une fois toutes les 10 minutes.
+        mvc.perform(get("/api/listings/{id}", listing.getId()).with(visitor("198.51.100.1"))).andExpect(status().isOk());
+        mvc.perform(get("/api/listings/{id}", listing.getId()).with(visitor("198.51.100.2"))).andExpect(status().isOk());
         mvc.perform(get("/api/listings/{id}", listing.getId())
             .header("Authorization", "Bearer " + jwt.generateToken(owner))).andExpect(status().isOk());
 
@@ -452,5 +454,12 @@ class AdminPremiumIntegrationTest {
         LocalDateTime now = LocalDateTime.now();
         return users.save(User.builder().email(email).password("unused").firstName("Test").lastName("User")
             .role(role).enabled(true).emailVerified(true).createdAt(now).updatedAt(now).build());
+    }
+
+    private static org.springframework.test.web.servlet.request.RequestPostProcessor visitor(String ip) {
+        return request -> {
+            request.setRemoteAddr(ip);
+            return request;
+        };
     }
 }

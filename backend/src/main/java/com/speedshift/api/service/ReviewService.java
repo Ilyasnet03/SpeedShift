@@ -28,7 +28,11 @@ public class ReviewService {
     private final UserRepository userRepository;
     private final ListingRepository listingRepository;
 
-    public ReviewService(SellerReviewRepository reviewRepository, UserRepository userRepository, ListingRepository listingRepository) {
+    private final com.speedshift.api.repository.ConversationRepository conversationRepository;
+
+    public ReviewService(SellerReviewRepository reviewRepository, UserRepository userRepository, ListingRepository listingRepository,
+                         com.speedshift.api.repository.ConversationRepository conversationRepository) {
+        this.conversationRepository = conversationRepository;
         this.reviewRepository = reviewRepository;
         this.userRepository = userRepository;
         this.listingRepository = listingRepository;
@@ -63,7 +67,15 @@ public class ReviewService {
         }
         LocalDateTime now = LocalDateTime.now();
         String comment = request.comment() == null || request.comment().isBlank() ? null : request.comment().trim();
-        SellerReview review = reviewRepository.findBySellerIdAndReviewerId(sellerId, reviewer.getId())
+        java.util.Optional<SellerReview> existing = reviewRepository.findBySellerIdAndReviewerId(sellerId, reviewer.getId());
+        // Un avis n'est possible qu'après avoir contacté le vendeur par la messagerie : sans échange réel,
+        // n'importe qui (ou une série de faux comptes) pourrait noter un vendeur qu'il ne connaît pas.
+        // Un avis déjà publié reste modifiable.
+        if (existing.isEmpty() && !conversationRepository.existsByBuyerIdAndSellerId(reviewer.getId(), sellerId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                "Contactez d'abord ce vendeur par la messagerie SpeedShift pour pouvoir lui laisser un avis.");
+        }
+        SellerReview review = existing
             .orElseGet(() -> SellerReview.builder().sellerId(sellerId).reviewerId(reviewer.getId()).createdAt(now).build());
         review.setRating(request.rating());
         review.setComment(comment);

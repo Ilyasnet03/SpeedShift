@@ -6,7 +6,7 @@ SpeedShift est une marketplace premium pour motos, voitures, jet-skis, quads et 
 
 - Frontend: React, TypeScript, Vite, Tailwind CSS, React Router, TanStack Query, Zustand, Framer Motion, Lucide
 - Backend: Java 17, Spring Boot 4, Spring Security, JPA/Hibernate, Flyway, PostgreSQL
-- Infrastructure: Docker + docker-compose, Redis
+- Infrastructure: Docker + docker-compose
 
 ## Démarrage rapide
 
@@ -152,6 +152,11 @@ Dans **Administration → Agences**, l’administrateur consulte les comptes, vi
   | `/api/auth/register`, `/api/auth/resend-code`, `/api/auth/forgot-password` | 5 / heure |
   | `/api/auth/verify-email`, `/api/auth/reset-password` | 10 / 15 min |
   | `/api/uploads` | 60 / heure |
+  | `/api/public/visits` · `/api/public/heartbeat` · `/api/listings/{id}/events` | 600 · 2 400 · 30 / heure, au-delà rien n'est enregistré (réponse 204) |
+
+  Par compte connecté : 30 messages, 10 nouvelles conversations, 10 signalements, 10 avis et 10 demandes (boost, option, abonnement) par heure.
+  Une vue d'annonce est comptée une fois par visiteur toutes les 10 minutes, un clic WhatsApp / appel / partage une fois toutes les 30 minutes.
+  L'adresse du client est lue dans `CF-Connecting-IP` puis `X-Forwarded-For` (Render + Cloudflare). Sans proxy qui réécrit ces en-têtes, mettez `TRUST_PROXY_HEADERS=false`.
 
   Les compteurs sont en mémoire : ils conviennent à une seule instance de l'API et repartent de zéro à chaque redémarrage. Avec plusieurs instances, il faudra un stockage partagé (Redis). `RATE_LIMIT_ENABLED=false` les désactive (utilisé par les tests).
 

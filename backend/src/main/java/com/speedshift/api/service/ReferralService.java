@@ -14,6 +14,11 @@ import java.time.temporal.ChronoUnit;
 @Service
 public class ReferralService {
     public static final long REWARD_DAYS = 7;
+    /**
+     * Récompenses au plus par parrain : au-delà, ses filleuls gardent leur bonus mais lui n'en reçoit plus.
+     * Empêche de cumuler du Premium sans fin avec des comptes créés sur des adresses jetables.
+     */
+    public static final int MAX_REWARDED_REFERRALS = 10;
     private static final String ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     private static final SecureRandom RANDOM = new SecureRandom();
 
@@ -46,12 +51,16 @@ public class ReferralService {
 
     @Transactional
     public void onListingPublished(User seller) {
-        User referred = users.findById(seller.getId()).orElse(null);
+        // Verrou sur le filleul : deux annonces publiées en même temps ne déclenchent qu'une seule récompense.
+        User referred = users.findByIdForUpdate(seller.getId()).orElse(null);
         if (referred == null || referred.getReferredById() == null || referred.isReferralRewarded()) return;
-        User referrer = users.findById(referred.getReferredById()).orElse(null);
+        // Verrou sur le parrain : son compteur de récompenses est lu et respecté une seule fois à la fois.
+        User referrer = users.findByIdForUpdate(referred.getReferredById()).orElse(null);
+        boolean referrerEligible = referrer != null
+            && users.countByReferredByIdAndReferralRewardedTrue(referrer.getId()) < MAX_REWARDED_REFERRALS;
         referred.setReferralRewarded(true);
         grant(referred, "Bienvenue chez SpeedShift ! Votre première annonce vous offre " + REWARD_DAYS + " jours de Premium (parrainage).");
-        if (referrer != null) {
+        if (referrerEligible) {
             grant(referrer, referred.getFirstName() + " a publié sa première annonce : " + REWARD_DAYS + " jours de Premium offerts grâce à votre parrainage !");
         }
     }

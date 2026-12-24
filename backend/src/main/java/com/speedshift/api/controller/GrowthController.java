@@ -21,7 +21,9 @@ public class GrowthController {
     private final ProReportService reports;
 
     public GrowthController(ReferralService referrals, DealerStoreService stores, com.speedshift.api.service.ListingService listings,
-                            ListingOptionService options, ProReportService reports) {
+                            ListingOptionService options, ProReportService reports,
+                            com.speedshift.api.security.ActionLimiter limits) {
+        this.limits = limits;
         this.referrals = referrals;
         this.stores = stores;
         this.listings = listings;
@@ -29,11 +31,14 @@ public class GrowthController {
         this.reports = reports;
     }
 
+    private final com.speedshift.api.security.ActionLimiter limits;
+
     public record OptionRequest(ListingOptionService.ListingOption option, Integer days) {}
 
     @PostMapping("/listings/{id}/option-request")
     public org.springframework.http.ResponseEntity<Void> requestOption(@PathVariable Long id, @RequestBody OptionRequest request,
                                                                        @AuthenticationPrincipal User user) {
+        limits.check(user, com.speedshift.api.security.ActionLimiter.Action.ADMIN_REQUEST);
         options.request(id, user, request.option());
         return org.springframework.http.ResponseEntity.noContent().build();
     }
@@ -80,6 +85,7 @@ public class GrowthController {
     @PostMapping("/pro/request")
     public org.springframework.http.ResponseEntity<Void> requestPro(@AuthenticationPrincipal User user,
                                                                     @RequestBody(required = false) PlanRequest request) {
+        limits.check(user, com.speedshift.api.security.ActionLimiter.Action.ADMIN_REQUEST);
         listings.requestPlan(user, request == null ? null : request.plan(), request == null ? null : request.billing());
         return org.springframework.http.ResponseEntity.noContent().build();
     }

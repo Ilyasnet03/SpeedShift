@@ -36,9 +36,16 @@ public class EngagementController {
     private final MessagingService messagingService;
     private final ListingViewScheduleService viewScheduleService;
 
+    private final com.speedshift.api.security.RateLimiter rateLimiter;
+    private final com.speedshift.api.security.ActionLimiter limits;
+
     public EngagementController(ReviewService reviewService, ReportService reportService,
                                 ListingEventService eventService, MessagingService messagingService,
-                                ListingViewScheduleService viewScheduleService) {
+                                ListingViewScheduleService viewScheduleService,
+                                com.speedshift.api.security.RateLimiter rateLimiter,
+                                com.speedshift.api.security.ActionLimiter limits) {
+        this.rateLimiter = rateLimiter;
+        this.limits = limits;
         this.reviewService = reviewService;
         this.reportService = reportService;
         this.eventService = eventService;
@@ -53,6 +60,7 @@ public class EngagementController {
 
     @PostMapping("/sellers/{sellerId}/reviews")
     public ReviewsResponse saveReview(@PathVariable Long sellerId, @Valid @RequestBody ReviewRequest request, @AuthenticationPrincipal User reviewer) {
+        limits.check(reviewer, com.speedshift.api.security.ActionLimiter.Action.REVIEW);
         return reviewService.saveReview(sellerId, request, reviewer);
     }
 
@@ -63,13 +71,19 @@ public class EngagementController {
 
     @PostMapping("/listings/{id}/report")
     public ResponseEntity<Void> report(@PathVariable Long id, @Valid @RequestBody ReportRequest request, @AuthenticationPrincipal User reporter) {
+        limits.check(reporter, com.speedshift.api.security.ActionLimiter.Action.REPORT);
         reportService.report(id, request, reporter);
         return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/listings/{id}/events")
-    public ResponseEntity<Void> recordEvent(@PathVariable Long id, @Valid @RequestBody EventRequest request, @AuthenticationPrincipal User actor) {
-        eventService.record(id, request.type(), actor);
+    public ResponseEntity<Void> recordEvent(@PathVariable Long id, @Valid @RequestBody EventRequest request, @AuthenticationPrincipal User actor,
+                                            jakarta.servlet.http.HttpServletRequest http) {
+        // Un clic de chaque type par visiteur et par annonce toutes les 30 minutes, comme pour les locations.
+        String visitor = actor != null ? "u" + actor.getId() : com.speedshift.api.security.RateLimitFilter.clientIp(http);
+        if (rateLimiter.tryAcquire("listing-event:" + visitor + ":" + id + ":" + request.type(), 1, java.time.Duration.ofMinutes(30)) == 0) {
+            eventService.record(id, request.type(), actor);
+        }
         return ResponseEntity.noContent().build();
     }
 
@@ -130,11 +144,13 @@ public class EngagementController {
 
     @PostMapping("/conversations/{id}/messages")
     public ConversationDetail sendMessage(@PathVariable Long id, @Valid @RequestBody MessageRequest request, @AuthenticationPrincipal User user) {
+        limits.check(user, com.speedshift.api.security.ActionLimiter.Action.MESSAGE);
         return messagingService.send(id, request.body(), user);
     }
 
     @PostMapping("/listings/{id}/conversations")
     public ConversationDetail startConversation(@PathVariable Long id, @Valid @RequestBody MessageRequest request, @AuthenticationPrincipal User buyer) {
+        limits.check(buyer, com.speedshift.api.security.ActionLimiter.Action.CONVERSATION);
         return messagingService.start(id, request.body(), buyer);
     }
 }

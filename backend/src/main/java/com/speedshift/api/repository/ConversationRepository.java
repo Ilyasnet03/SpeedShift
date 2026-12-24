@@ -11,6 +11,8 @@ import java.util.Optional;
 public interface ConversationRepository extends JpaRepository<Conversation, Long> {
     Optional<Conversation> findByListingIdAndBuyerId(Long listingId, Long buyerId);
 
+    boolean existsByBuyerIdAndSellerId(Long buyerId, Long sellerId);
+
     List<Conversation> findByBuyerIdOrSellerIdOrderByLastMessageAtDesc(Long buyerId, Long sellerId);
 
     long countBySellerIdAndCreatedAtGreaterThanEqualAndCreatedAtLessThan(Long sellerId, java.time.LocalDateTime from, java.time.LocalDateTime to);

@@ -15,7 +15,23 @@ import com.speedshift.api.entity.User.Role;
 
 @Repository
 public interface UserRepository extends JpaRepository<User, Long> {
-    Optional<User> findByEmail(String email);
+    Optional<User> findFirstByEmail(String email);
+
+    @Query("select u from User u where lower(u.email) = lower(:email) order by u.id")
+    List<User> findAllByEmailIgnoringCase(@Param("email") String email);
+
+    /**
+     * Recherche par e-mail sans tenir compte des majuscules : « Ali@Mail.ma » et « ali@mail.ma » désignent le même compte.
+     * L'égalité exacte (index unique) est essayée d'abord ; la recherche insensible à la casse ne sert qu'aux
+     * adresses saisies avec une autre casse. Si d'anciens doublons existent, la correspondance exacte l'emporte.
+     */
+    default Optional<User> findByEmail(String email) {
+        if (email == null || email.isBlank()) return Optional.empty();
+        String trimmed = email.trim();
+        Optional<User> exact = findFirstByEmail(trimmed);
+        if (exact.isPresent()) return exact;
+        return findAllByEmailIgnoringCase(trimmed).stream().findFirst();
+    }
     boolean existsByEmail(String email);
     Optional<User> findByReferralCode(String referralCode);
     long countByReferredByIdAndReferralRewardedTrue(Long referredById);

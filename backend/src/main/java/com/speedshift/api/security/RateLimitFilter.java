@@ -14,7 +14,9 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 /**
  * Limite, par adresse IP, les routes sensibles aux abus : authentification
@@ -36,17 +38,50 @@ public class RateLimitFilter extends OncePerRequestFilter {
         "/api/uploads", new Rule(60, Duration.ofHours(1))
     );
 
+    /**
+     * Routes publiques de mesure d'audience (visites, temps actif, clics WhatsApp / appel / partage).
+     * Au-delà de la limite, la requête est acceptée (204) mais rien n'est enregistré : les compteurs
+     * des vendeurs et l'analytics restent fiables et la base ne grossit pas, sans erreur pour le visiteur.
+     * Limites larges : au Maroc, beaucoup d'abonnés mobiles partagent la même adresse IP (CGNAT).
+     */
+    record QuietRule(Pattern path, int limit, Duration window) {}
+
+    static final List<QuietRule> QUIET_RULES = List.of(
+        new QuietRule(Pattern.compile("/api/public/visits"), 600, Duration.ofHours(1)),
+        // Un onglet actif envoie un battement toutes les 15 s, soit 240 par heure.
+        new QuietRule(Pattern.compile("/api/public/heartbeat"), 2400, Duration.ofHours(1)),
+        new QuietRule(Pattern.compile("/api/listings/\\d+/events"), 30, Duration.ofHours(1))
+    );
+
+    private static volatile boolean trustProxyHeaders = true;
+
     private final RateLimiter rateLimiter;
     private final boolean enabled;
 
-    public RateLimitFilter(RateLimiter rateLimiter, @Value("${app.rate-limit.enabled:true}") boolean enabled) {
+    public RateLimitFilter(RateLimiter rateLimiter, boolean enabled) {
+        this(rateLimiter, enabled, true);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public RateLimitFilter(RateLimiter rateLimiter, @Value("${app.rate-limit.enabled:true}") boolean enabled,
+                           @Value("${app.trust-proxy-headers:true}") boolean trustProxy) {
         this.rateLimiter = rateLimiter;
         this.enabled = enabled;
+        trustProxyHeaders = trustProxy;
     }
 
     @Override
     protected boolean shouldNotFilter(@NonNull HttpServletRequest request) {
-        return !enabled || !"POST".equalsIgnoreCase(request.getMethod()) || !RULES.containsKey(request.getRequestURI());
+        if (!enabled || !"POST".equalsIgnoreCase(request.getMethod())) return true;
+        String path = request.getRequestURI();
+        return !RULES.containsKey(path) && quietRule(path) == null;
+    }
+
+    static QuietRule quietRule(String path) {
+        for (QuietRule rule : QUIET_RULES) {
+            if (rule.path().matcher(path).matches()) return rule;
+        }
+        return null;
     }
 
     @Override
@@ -57,6 +92,15 @@ public class RateLimitFilter extends OncePerRequestFilter {
     ) throws ServletException, IOException {
         String path = request.getRequestURI();
         Rule rule = RULES.get(path);
+        if (rule == null) {
+            QuietRule quiet = quietRule(path);
+            if (rateLimiter.tryAcquire("ip:" + clientIp(request) + ":" + path, quiet.limit(), quiet.window()) > 0) {
+                response.setStatus(HttpServletResponse.SC_NO_CONTENT);
+                return;
+            }
+            filterChain.doFilter(request, response);
+            return;
+        }
         long retryAfter = rateLimiter.tryAcquire("ip:" + clientIp(request) + ":" + path, rule.limit(), rule.window());
         if (retryAfter > 0) {
             reject(response, retryAfter);
@@ -75,14 +119,15 @@ public class RateLimitFilter extends OncePerRequestFilter {
     }
 
     /**
-     * Adresse du client. Render passe par Cloudflare, qui renseigne CF-Connecting-IP et
-     * True-Client-IP ; à défaut, on prend le premier maillon de X-Forwarded-For.
+     * Adresse du client. Render passe par Cloudflare, qui écrase toujours CF-Connecting-IP avec la vraie
+     * adresse ; à défaut, on prend le premier maillon de X-Forwarded-For.
+     * Ces en-têtes sont falsifiables quand l'API n'est pas derrière un proxy qui les réécrit :
+     * dans ce cas, mettre {@code TRUST_PROXY_HEADERS=false} pour n'utiliser que l'adresse de connexion.
      */
     public static String clientIp(HttpServletRequest request) {
-        for (String header : new String[] {"CF-Connecting-IP", "True-Client-IP"}) {
-            String value = request.getHeader(header);
-            if (value != null && !value.isBlank()) return value.trim();
-        }
+        if (!trustProxyHeaders) return request.getRemoteAddr();
+        String cloudflare = request.getHeader("CF-Connecting-IP");
+        if (cloudflare != null && !cloudflare.isBlank()) return cloudflare.trim();
         String forwarded = request.getHeader("X-Forwarded-For");
         if (forwarded != null && !forwarded.isBlank()) {
             return forwarded.split(",")[0].trim();

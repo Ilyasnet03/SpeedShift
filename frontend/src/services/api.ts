@@ -91,6 +91,8 @@ export type Profile = { email: string; firstName: string; lastName: string; phon
 export const getProfile = () => request<Profile>('/profile');
 export const updateProfile = (profile: { firstName: string; lastName: string; phone: string }) =>
   request<Profile>('/profile', { method: 'PUT', body: JSON.stringify(profile) });
+/** Invalide toutes les sessions du compte, sur tous les appareils (y compris celui-ci). */
+export const revokeAllSessions = () => request<void>('/profile/sessions/revoke', { method: 'POST' });
 export const getSubscriptionInfo = () => request<SubscriptionInfo>('/subscriptions/info');
 export const getVisitorStats = (days = 90) => request<VisitorStats>(`/admin/visitors/stats?days=${days}`);
 

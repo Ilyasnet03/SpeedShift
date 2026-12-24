@@ -55,7 +55,7 @@ class AgencyPlansTest {
         RentalAgencyRepository agencies = mock(RentalAgencyRepository.class);
         RentalService service = new RentalService(agencies, vehicles, users, mock(RentalEventRepository.class), mock(NotificationService.class));
         VehicleRequest request = new VehicleRequest("Clio", "Renault", "Clio", 2022, "Citadine", new BigDecimal("250"),
-            "Diesel", "Manuelle", RentalVehicle.Status.ACTIVE, List.of("photo.jpg"));
+            "Diesel", "Manuelle", RentalVehicle.Status.ACTIVE, List.of("/uploads/photo.jpg"));
         RentalAgency store = new RentalAgency();
         store.setId(9L);
         when(vehicles.countByAgencyOwnerId(1L)).thenReturn(40L);

@@ -87,7 +87,8 @@ public class AuthenticationService {
             throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "Trop de codes demandés pour cette adresse. Réessayez dans une heure.");
         }
         if (user == null) {
-            user = User.builder().email(request.email()).enabled(true)
+            // Les nouveaux comptes sont enregistrés en minuscules : plus de doublon possible selon la casse.
+            user = User.builder().email(request.email().trim().toLowerCase(java.util.Locale.ROOT)).enabled(true)
                 .twoFactorEnabled(false).createdAt(LocalDateTime.now()).build();
         }
         user.setRole(Boolean.TRUE.equals(request.agency()) ? User.Role.AGENCY : User.Role.CLIENT);
@@ -265,12 +266,10 @@ public class AuthenticationService {
 
     private AuthResponse issueTokens(User user) {
         String accessToken = jwtService.generateToken(user);
-        String refreshToken = jwtService.generateRefreshToken(user);
         boolean isPremium = user.getPremiumUntil() != null && user.getPremiumUntil().isAfter(java.time.Instant.now());
         long unreadCount = notificationService.getUnreadCount(user.getId());
         return new AuthResponse(
             accessToken,
-            refreshToken,
             user.getEmail(),
             user.getFirstName(),
             user.getLastName(),

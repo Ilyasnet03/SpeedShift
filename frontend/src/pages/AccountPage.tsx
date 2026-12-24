@@ -1,9 +1,9 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
-import { ArrowRight, Bell, Building2, CalendarClock, ChevronLeft, ChevronRight, FileText, Heart, LogOut, MessageCircle, PlusCircle, Shield, Sparkles, Store } from 'lucide-react';
+import { ArrowRight, Bell, Building2, CalendarClock, ChevronLeft, ChevronRight, FileText, Heart, LogOut, MessageCircle, MonitorSmartphone, PlusCircle, Shield, Sparkles, Store } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { getProStatus, getSubscriptionInfo, type CurrentPlan } from '../services/api';
+import { getProStatus, getSubscriptionInfo, revokeAllSessions, type CurrentPlan } from '../services/api';
 import { type AuthUser, useAuthStore } from '../store/authStore';
 import { useT } from '../lib/i18n';
 import { planById, planOf, planWhatsappUrl, SubscriptionBadge, tierRank } from '../lib/subscriptionOffers';
@@ -120,6 +120,8 @@ export function AccountPage() {
 
       <ProfileInfoCard />
 
+      <SessionsCard />
+
       <section aria-labelledby="my-plan-title" className="surface-card grid gap-5 p-5 sm:p-6 md:grid-cols-[1.1fr_1fr]">
         {subscription.isLoading ? <p className="text-sm text-stone">Chargement de votre offre…</p> : subscription.isError || !info ? (
           <p role="alert" className="text-sm text-red-400">{t('Impossible de vérifier votre abonnement.')} <button type="button" className="underline" onClick={() => void subscription.refetch()}>{t('Réessayer')}</button></p>
@@ -162,5 +164,38 @@ export function AccountPage() {
       <AccountOffers user={user} current={current} />
       <div id="referral"><ReferralCard /></div>
     </div>
+  );
+}
+
+/** Déconnexion de tous les appareils : utile après la perte d'un téléphone ou une connexion sur un appareil partagé. */
+function SessionsCard() {
+  const logout = useAuthStore((state) => state.logout);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState('');
+  const revoke = async () => {
+    if (pending || !window.confirm('Vous serez déconnecté de tous vos appareils, y compris celui-ci. Continuer ?')) return;
+    setPending(true);
+    setError('');
+    try {
+      await revokeAllSessions();
+      logout();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'La déconnexion a échoué. Réessayez.');
+      setPending(false);
+    }
+  };
+  return (
+    <section aria-labelledby="sessions-title" className="surface-card flex flex-wrap items-center gap-4 p-5 sm:p-6">
+      <span className="plan-card__icon"><MonitorSmartphone size={20} aria-hidden="true" /></span>
+      <div className="min-w-0 flex-1 basis-56 space-y-1">
+        <h2 id="sessions-title" className="text-base font-semibold text-white">Appareils connectés</h2>
+        <p className="text-sm text-stone">Téléphone perdu ou connexion sur un appareil partagé ? Fermez toutes les sessions ouvertes sur votre compte.</p>
+        {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
+      </div>
+      <button type="button" onClick={() => void revoke()} disabled={pending}
+        className="press rounded-full border border-white/10 px-4 py-2 text-sm font-semibold text-white hover:bg-white/5 disabled:opacity-60">
+        {pending ? 'Déconnexion…' : 'Déconnecter tous les appareils'}
+      </button>
+    </section>
   );
 }

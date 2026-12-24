@@ -26,9 +26,6 @@ spring:
       hibernate:
         format_sql: true
         dialect: org.hibernate.dialect.PostgreSQLDialect
-  redis:
-    host: localhost
-    port: 6379
   sql:
     init:
       mode: never
@@ -55,6 +52,9 @@ app:
   brevo-api-key: ${BREVO_API_KEY:}
   rate-limit:
     enabled: ${RATE_LIMIT_ENABLED:true}
+  # Lire l'adresse du client dans CF-Connecting-IP / X-Forwarded-For (vrai derrière Render + Cloudflare).
+  # Mettre false si l'API est exposée sans proxy qui réécrit ces en-têtes : ils seraient falsifiables.
+  trust-proxy-headers: ${TRUST_PROXY_HEADERS:true}
   google-analytics:
     property-id: ${GOOGLE_ANALYTICS_PROPERTY_ID:}
     credentials-json: ${GOOGLE_ANALYTICS_CREDENTIALS_JSON:}

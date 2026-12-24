@@ -20,7 +20,10 @@ public class RentalController {
     private final RentalService rentals;
     private final RateLimiter rateLimiter;
 
-    public RentalController(RentalService rentals, RateLimiter rateLimiter) {
+    private final com.speedshift.api.security.ActionLimiter limits;
+
+    public RentalController(RentalService rentals, RateLimiter rateLimiter, com.speedshift.api.security.ActionLimiter limits) {
+        this.limits = limits;
         this.rentals = rentals;
         this.rateLimiter = rateLimiter;
     }
@@ -79,6 +82,7 @@ public class RentalController {
 
     @PostMapping("/agency/plan-request")
     public ResponseEntity<Void> planRequest(@AuthenticationPrincipal User user, @Valid @RequestBody AgencyPlanRequest request) {
+        limits.check(user, com.speedshift.api.security.ActionLimiter.Action.ADMIN_REQUEST);
         rentals.requestPlan(user, request.plan(), request.billing());
         return ResponseEntity.noContent().build();
     }

@@ -52,8 +52,7 @@ export function LoginPage() {
       firstName: response.firstName,
       lastName: response.lastName,
       role: response.role,
-      token: response.token,
-      refreshToken: response.refreshToken
+      token: response.token
     };
     setUser(user);
     trackLogin();

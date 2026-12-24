@@ -7,7 +7,6 @@ export type AuthUser = {
   lastName: string;
   role: string;
   token: string;
-  refreshToken: string;
 };
 
 type AuthState = {
@@ -25,7 +24,12 @@ export const useAuthStore = create<AuthState>()(
     }),
     {
       name: 'speedshift-auth',
-      partialize: (state) => ({ user: state.user })
+      // Seuls les champs utiles sont gardés : un ancien « refreshToken » encore présent dans le navigateur est effacé.
+      partialize: (state) => ({
+        user: state.user
+          ? { email: state.user.email, firstName: state.user.firstName, lastName: state.user.lastName, role: state.user.role, token: state.user.token }
+          : null
+      })
     }
   )
 );

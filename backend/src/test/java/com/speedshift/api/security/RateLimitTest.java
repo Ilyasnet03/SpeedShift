@@ -87,6 +87,54 @@ class RateLimitTest {
         assertEquals("8.8.8.8", RateLimitFilter.clientIp(request));
     }
 
+    @Test
+    void trackingRoutesAreSilentlyIgnoredBeyondTheirLimit() throws Exception {
+        RateLimitFilter filter = new RateLimitFilter(new RateLimiter(), true);
+        for (int i = 0; i < 30; i++) {
+            assertEquals(200, run(filter, "POST", "/api/listings/42/events", "1.2.3.4").getStatus());
+        }
+        // Au-delà : 204 sans passer au contrôleur (rien n'est enregistré), pas d'erreur côté visiteur.
+        assertEquals(204, run(filter, "POST", "/api/listings/42/events", "1.2.3.4").getStatus());
+        assertEquals(200, run(filter, "POST", "/api/listings/43/events", "1.2.3.4").getStatus());
+        assertEquals(200, run(filter, "POST", "/api/listings/42/events", "5.6.7.8").getStatus());
+    }
+
+    @Test
+    void visitsAreLimitedPerIp() throws Exception {
+        RateLimitFilter filter = new RateLimitFilter(new RateLimiter(), true);
+        for (int i = 0; i < 600; i++) {
+            assertEquals(200, run(filter, "POST", "/api/public/visits", "1.2.3.4").getStatus());
+        }
+        assertEquals(204, run(filter, "POST", "/api/public/visits", "1.2.3.4").getStatus());
+    }
+
+    @Test
+    void proxyHeadersAreIgnoredWhenNotTrusted() {
+        new RateLimitFilter(new RateLimiter(), true, false);
+        try {
+            MockHttpServletRequest request = new MockHttpServletRequest();
+            request.setRemoteAddr("10.0.0.1");
+            request.addHeader("CF-Connecting-IP", "8.8.8.8");
+            request.addHeader("X-Forwarded-For", "9.9.9.9");
+            assertEquals("10.0.0.1", RateLimitFilter.clientIp(request));
+        } finally {
+            new RateLimitFilter(new RateLimiter(), true, true);
+        }
+    }
+
+    @Test
+    void actionLimiterBlocksAnAccountBeyondItsLimit() {
+        ActionLimiter limiter = new ActionLimiter(new RateLimiter(), true);
+        com.speedshift.api.entity.User spammer = com.speedshift.api.entity.User.builder().id(7L).build();
+        com.speedshift.api.entity.User other = com.speedshift.api.entity.User.builder().id(8L).build();
+        for (int i = 0; i < 30; i++) limiter.check(spammer, ActionLimiter.Action.MESSAGE);
+        var error = org.junit.jupiter.api.Assertions.assertThrows(org.springframework.web.server.ResponseStatusException.class,
+            () -> limiter.check(spammer, ActionLimiter.Action.MESSAGE));
+        assertEquals(429, error.getStatusCode().value());
+        limiter.check(other, ActionLimiter.Action.MESSAGE);
+        limiter.check(spammer, ActionLimiter.Action.REPORT);
+    }
+
     private static MockHttpServletResponse run(RateLimitFilter filter, String method, String uri, String ip) throws Exception {
         MockHttpServletRequest request = new MockHttpServletRequest(method, uri);
         request.addHeader("CF-Connecting-IP", ip);

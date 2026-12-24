@@ -52,6 +52,7 @@ public class RentalService {
         RentalAgency agency = agencies.findByOwnerId(user.getId()).orElseGet(RentalAgency::new);
         agency.setOwner(user);
         agency.setName(request.name().trim());
+        ImageUrls.requireAllowed(request.logo().trim(), agency.getLogo());
         agency.setLogo(request.logo().trim());
         agency.setPhone(PhoneNumbers.normalizeMoroccan(request.phone()));
         agency.setEmail(request.email().trim());
@@ -104,6 +105,7 @@ public class RentalService {
         vehicle.setFuel(request.fuel());
         vehicle.setTransmission(request.transmission());
         vehicle.setStatus(request.status());
+        ImageUrls.requireAll(request.photos(), List.copyOf(vehicle.getPhotos()));
         vehicle.getPhotos().clear();
         vehicle.getPhotos().addAll(request.photos());
         return vehicleResponse(vehicles.save(vehicle));

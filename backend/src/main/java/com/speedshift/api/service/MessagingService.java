@@ -41,7 +41,11 @@ public class MessagingService {
 
     @Transactional
     public ConversationDetail start(Long listingId, String body, User buyer) {
+        // Seules les annonces visibles du public peuvent être contactées : un brouillon ou une annonce
+        // en attente reste introuvable, même pour qui devine son identifiant.
         Listing listing = listingRepository.findById(listingId)
+            .filter(item -> item.getStatus() != null
+                && java.util.Set.of("published", "reserved", "sold").contains(item.getStatus().toLowerCase(java.util.Locale.ROOT)))
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Annonce introuvable."));
         if (listing.getSellerId() == null) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Ce vendeur ne peut pas être contacté par message.");

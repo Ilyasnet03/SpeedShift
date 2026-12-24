@@ -25,7 +25,8 @@ public class ListingDtos {
         @Size(max = 60) String transmission,
         @Size(max = 120) String city,
         @NotNull @DecimalMin("0.01") BigDecimal price,
-        @Size(max = 8000000) String imageUrl,
+        // 10 photos Cloudinary tiennent largement dans 4 000 caractères ; l'ancienne limite (8 Mo) permettait de remplir la base.
+        @Size(max = 4000) String imageUrl,
         @Size(max = 2000) String description,
         @Pattern(regexp = "DISPONIBLE|SUR_COMMANDE|RUPTURE") String availability,
         Boolean showPhone

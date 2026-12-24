@@ -52,6 +52,17 @@ public class ProfileService {
         return toResponse(user);
     }
 
+    /**
+     * Invalide tous les jetons déjà émis pour ce compte. Les jetons portent une date d'émission à la seconde :
+     * la limite est placée à la seconde suivante pour qu'un jeton émis dans la même seconde soit aussi révoqué.
+     */
+    public void revokeSessions(User principal) {
+        User user = load(principal);
+        user.setTokensValidAfter(java.time.Instant.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS).plusSeconds(1));
+        user.setUpdatedAt(LocalDateTime.now());
+        userRepository.save(user);
+    }
+
     private User load(User principal) {
         return userRepository.findById(principal.getId())
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Compte introuvable."));

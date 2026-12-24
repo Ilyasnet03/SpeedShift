@@ -231,7 +231,7 @@ export function SellerReviews({ sellerId }: { sellerId: number }) {
           <div className="text-sm text-white">{t('Laisser un avis')}</div>
           <Stars value={rating} onChange={setRating} />
           <textarea value={comment} onChange={(event) => setComment(event.target.value)} maxLength={1000} rows={2} placeholder={t('Votre commentaire')} className={input} />
-          {save.isError && <p className="text-sm text-red-300">Erreur</p>}
+          {save.isError && <p role="alert" className="text-sm text-red-300">{save.error instanceof Error && save.error.message ? save.error.message : 'Erreur'}</p>}
           <button type="submit" disabled={save.isPending} className={primaryBtn}>{t('Publier l\'avis')}</button>
         </form>
       ) : (

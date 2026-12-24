@@ -29,4 +29,11 @@ public class ProfileController {
     public ProfileResponse update(@AuthenticationPrincipal User user, @Valid @RequestBody ProfileUpdate request) {
         return profileService.update(user, request);
     }
+
+    /** Déconnecte tous les appareils : chaque jeton émis jusqu'ici devient invalide (téléphone perdu, session oubliée). */
+    @PostMapping("/sessions/revoke")
+    public org.springframework.http.ResponseEntity<Void> revokeSessions(@AuthenticationPrincipal User user) {
+        profileService.revokeSessions(user);
+        return org.springframework.http.ResponseEntity.noContent().build();
+    }
 }

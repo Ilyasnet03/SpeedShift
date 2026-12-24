@@ -78,6 +78,7 @@ public class DealerStoreService {
             return created;
         });
         store.setName(request.name().trim());
+        ImageUrls.requireAllowed(request.logo(), store.getLogo());
         store.setLogo(request.logo());
         store.setPhone(request.phone().trim());
         store.setCity(request.city().trim());

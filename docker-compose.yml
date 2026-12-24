@@ -9,17 +9,11 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-speedshift}
       POSTGRES_USER: ${POSTGRES_USER:-speedshift}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-speedshift}
+    # Accessible uniquement depuis cette machine, jamais depuis le réseau local.
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - speedshift_pg:/var/lib/postgresql/data
-
-  redis:
-    image: redis:7-alpine
-    container_name: speedshift-redis
-    restart: unless-stopped
-    ports:
-      - "6379:6379"
 
   backend:
     build:
@@ -28,7 +22,6 @@ services:
     restart: unless-stopped
     depends_on:
       - postgres
-      - redis
     environment:
       SPRING_DATASOURCE_URL: ${SPRING_DATASOURCE_URL:-jdbc:postgresql://postgres:5432/speedshift}
       SPRING_DATASOURCE_USERNAME: ${SPRING_DATASOURCE_USERNAME:-speedshift}
@@ -36,8 +29,6 @@ services:
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5173}
       JWT_SECRET: ${JWT_SECRET:?Définissez JWT_SECRET dans .env (openssl rand -base64 48)}
       SWAGGER_ENABLED: ${SWAGGER_ENABLED:-true}
-      REDIS_HOST: redis
-      REDIS_PORT: 6379
       SPRING_MAIL_HOST: ${SPRING_MAIL_HOST:-}
       SPRING_MAIL_PORT: ${SPRING_MAIL_PORT:-587}
       SPRING_MAIL_USERNAME: ${SPRING_MAIL_USERNAME:-}
@@ -49,7 +40,7 @@ services:
       GOOGLE_ANALYTICS_PROPERTY_ID: ${GOOGLE_ANALYTICS_PROPERTY_ID:-}
       GOOGLE_ANALYTICS_CREDENTIALS_JSON: ${GOOGLE_ANALYTICS_CREDENTIALS_JSON:-}
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
 
   frontend:
     build:
@@ -59,7 +50,7 @@ services:
     depends_on:
       - backend
     ports:
-      - "5173:80"
+      - "127.0.0.1:5173:80"
     environment:
       BACKEND_INTERNAL_HOSTPORT: backend:8080
 

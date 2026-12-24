@@ -99,10 +99,12 @@ public class ListingService {
         listingRepository.delete(listing);
     }
 
+    @Transactional
     public ListingResponse createListing(CreateListingRequest request, User seller) {
         if (request.imageUrl() == null || request.imageUrl().isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Au moins une photo est obligatoire.");
         }
+        ImageUrls.requireAllowedListingImages(request.imageUrl(), null);
         LocalDateTime now = LocalDateTime.now();
         enforceListingLimit(seller);
         Listing listing = Listing.builder()
@@ -172,6 +174,7 @@ public class ListingService {
             listing.setShowPhone(request.showPhone());
         }
         if (request.imageUrl() != null && !request.imageUrl().isBlank()) {
+            ImageUrls.requireAllowedListingImages(request.imageUrl(), listing.getImageUrl());
             listing.setImageUrl(request.imageUrl());
         }
     }
@@ -271,6 +274,7 @@ public class ListingService {
         BigDecimal price = request.price();
         listing.setPrice(price == null || price.signum() < 0 || price.compareTo(MAX_PRICE) > 0
             ? BigDecimal.ZERO : price.setScale(2, RoundingMode.HALF_UP));
+        ImageUrls.requireAllowedListingImages(request.imageUrl(), listing.getImageUrl());
         listing.setImageUrl(request.imageUrl() == null || request.imageUrl().isBlank() ? null : request.imageUrl());
         listing.setDescription(request.description() == null || request.description().isBlank() ? null : request.description());
         listing.setAvailability("Pièces & Accessoires".equals(listing.getCategory())
@@ -297,7 +301,13 @@ public class ListingService {
         if (!isPublic(listing.getStatus())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Le statut de cette annonce ne peut pas être modifié.");
         }
-        listing.setStatus(status.toLowerCase(java.util.Locale.ROOT));
+        String next = status.toLowerCase(java.util.Locale.ROOT);
+        // Une annonce vendue ne compte plus dans le quota : la remettre en ligne reprend une place,
+        // sinon « Vendue → nouvelle annonce → Publiée » permettrait de dépasser la limite de l'offre.
+        if ("sold".equalsIgnoreCase(listing.getStatus()) && !"sold".equals(next) && actor.getRole() != User.Role.ADMIN) {
+            enforceListingLimit(actor);
+        }
+        listing.setStatus(next);
         listing.setUpdatedAt(LocalDateTime.now());
         return toResponse(listingRepository.save(listing));
     }
@@ -498,7 +508,12 @@ public class ListingService {
         return listingRepository.countActiveBySeller(sellerId);
     }
 
-    private void enforceListingLimit(User seller) {
+    /**
+     * Vérifie le quota d'annonces actives. Verrouille d'abord la ligne du vendeur (dans la transaction appelante) :
+     * deux publications envoyées en même temps ne peuvent plus lire le même compte et dépasser la limite ensemble.
+     */
+    private void enforceListingLimit(User principal) {
+        User seller = userRepository.findByIdForUpdate(principal.getId()).orElse(principal);
         Integer limit = SubscriptionPlans.listingLimit(seller, Instant.now());
         if (limit == null) return;
         if (activeListingCount(seller.getId()) >= limit) {
