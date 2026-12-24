@@ -18,14 +18,15 @@ import { fileURLToPath } from 'node:url';
 const MONITORS = [
   {
     friendly_name: 'SpeedShift – API + base de données',
-    url: 'https://www.speedshift.ma/api/status',
+    // Adresse directe du serveur tant que le relais speedshift.ma/api n'est pas actif sur Render.
+    url: 'https://speedshift-api.onrender.com/api/status',
     type: 2, // Keyword
     keyword_type: 2, // alerte quand le mot-clé est ABSENT
     keyword_value: 'SPEEDSHIFT_UP'
   },
   {
     friendly_name: 'SpeedShift – Site',
-    url: 'https://www.speedshift.ma/',
+    url: 'https://speedshift.ma/',
     type: 1 // HTTP(s)
   }
 ];

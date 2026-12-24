@@ -58,12 +58,12 @@ Le Blueprint conserve une base PostgreSQL Render de secours, mais l'API utilise 
    - `SPRING_DATASOURCE_PASSWORD` : le mot de passe de ce rôle
 4. Utilisez l'hôte de connexion **pooled** de Neon et conservez `sslmode=require`. Saisissez les secrets uniquement dans Render, jamais dans Git ou dans le chat. Render redéploie l'API après l'enregistrement.
 5. Renseignez également `ADMIN_EMAIL` avec l'adresse du compte qui doit gérer la modération. Ce compte obtient le rôle administrateur lors de sa prochaine connexion ; les inscriptions ordinaires restent des comptes client.
-6. Vérifiez `https://www.speedshift.ma/api/status` (doit afficher `SPEEDSHIFT_UP`), puis ouvrez `https://www.speedshift.ma`.
+6. Vérifiez `https://speedshift.ma/api/status` (doit afficher `SPEEDSHIFT_UP` ; tant que le relais `/api` n'est pas actif sur le site, utilisez `https://speedshift-api.onrender.com/api/status`), puis ouvrez `https://speedshift.ma`.
 
 ### Surveillance (UptimeRobot)
 
-- Moniteur **Keyword** sur `https://www.speedshift.ma/api/status`, mot-clé `SPEEDSHIFT_UP` (alerte si absent), toutes les 5 minutes. Il passe en panne si le site, le relais `/api`, l'API ou la base de données ne répondent plus.
-- Moniteur **HTTP(s)** sur `https://www.speedshift.ma/` pour le site lui-même.
+- Moniteur **Keyword** sur `https://speedshift-api.onrender.com/api/status` (à passer sur `https://speedshift.ma/api/status` une fois le relais `/api` actif), mot-clé `SPEEDSHIFT_UP` (alerte si absent), toutes les 5 minutes. Il passe en panne si le site, le relais `/api`, l'API ou la base de données ne répondent plus.
+- Moniteur **HTTP(s)** sur `https://speedshift.ma/` pour le site lui-même (`www` redirige vers ce domaine).
 - Alertes sur téléphone : application UptimeRobot (iOS / Android), contact d'alerte « Mobile app » coché sur les deux moniteurs.
 - Ne pas surveiller `/api/health` : il répond même quand la base est en panne (Render l'utilise pour redémarrer le service).
 

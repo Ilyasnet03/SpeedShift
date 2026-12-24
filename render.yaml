@@ -107,12 +107,12 @@ services:
         value: geolocation=(), camera=(), microphone=(), payment=(), usb=(), browsing-topics=()
       # CSP : seules ces origines peuvent fournir du code, des styles, des polices ou recevoir des requêtes.
       # img-src https: car les photos viennent de Cloudinary, de l'API et d'anciens liens externes.
-      # L'API est servie sous le même domaine (www.speedshift.ma/api, voir routes) : 'self' suffit dans connect-src.
+      # L'API est servie sous le même domaine (speedshift.ma/api, voir routes) : 'self' suffit dans connect-src.
       - path: /*
         name: Content-Security-Policy
         value: "default-src 'self'; script-src 'self' https://*.googletagmanager.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://res.cloudinary.com https://fonts.googleapis.com https://fonts.gstatic.com https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com; worker-src 'self'; manifest-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
     routes:
-      # L'API et les photos sont servies sous www.speedshift.ma : le site relaie /api et /uploads vers le
+      # L'API et les photos sont servies sous le domaine du site : le site relaie /api et /uploads vers le
       # serveur Render (méthode, corps, Authorization et IP du visiteur transmis). Les destinations gardent
       # l'adresse technique du serveur : c'est la seule qui le joint, elle n'apparaît jamais aux visiteurs.
       # Ces règles doivent rester AVANT la règle finale /* -> /index.html.
@@ -138,8 +138,10 @@ services:
     envVars:
       - key: NODE_VERSION
         value: "24.11.0"
+      # Relatif : l'API est appelée sur le domaine où le site est ouvert (speedshift.ma), sans redirection.
+      # Jamais https://www.speedshift.ma/api : www redirige vers speedshift.ma et une redirection change un POST en GET.
       - key: VITE_API_BASE_URL
-        value: https://www.speedshift.ma/api
+        value: /api
       - key: VITE_GA_MEASUREMENT_ID
         sync: false
 
