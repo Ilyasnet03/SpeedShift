@@ -1,7 +1,7 @@
 import { useEffect, useState, type ChangeEvent, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Check, Copy, Gift, Link2, MapPin, MessageCircle, Phone, Eye, MessagesSquare, Share2, Store, TrendingUp } from 'lucide-react';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Check, Copy, Gift, LayoutList, Link2, MapPin, MessageCircle, Pencil, Phone, Plus, Eye, MessagesSquare, Share2, Store, TrendingUp } from 'lucide-react';
 import { assetUrl, checkStoreSlug, storeShareUrl, storeUrl, type DealerStore, getAdminBoosts, getAdminListings, getAdminUsers, getMyListings, getMyListingStats, getProReport, getProStatus, getPublicStore, getReferral, saveDealerStore, setAdminListingBoost, setAdminListingOption, setAdminUserPremium, setAdminUserPro, uploadImage, type AdminUser, type DealerStoreInput, type ListingOption, type MonthReport } from './services/api';
 import { useAuthStore } from './store/authStore';
 import { SUPPORT_PHONE, whatsappUrl } from './lib/whatsapp';
@@ -12,6 +12,7 @@ import { LISTING_OPTIONS } from './lib/boost';
 import { useT } from './lib/i18n';
 import { setPageMeta } from './lib/seo';
 import { statusLabels } from './lib/listingUtils';
+import { MyListingsManager } from './pages/MyListingsPage';
 
 const fieldClass = 'w-full rounded-xl border border-white/10 bg-[#0d0f10] p-3 text-white';
 const panelClass = 'rounded-[28px] border border-white/10 bg-[#121416] p-5 sm:p-6';
@@ -338,14 +339,30 @@ function StoreShareCard({ store }: { store: DealerStore }) {
 export function DealerStorePage({ renderListing }: { renderListing: (listing: any) => ReactNode }) {
   const { id = '' } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [copied, setCopied] = useState(false);
+  const user = useAuthStore((state) => state.user);
   const query = useQuery({ queryKey: ['public-store', id], queryFn: () => getPublicStore(id), retry: false });
   const store = query.data?.store;
+  // Le propriétaire qui consulte sa boutique peut basculer sur la gestion de ses annonces.
+  const ownStatus = useQuery({ queryKey: ['pro-status', user?.email], queryFn: getProStatus, enabled: Boolean(user) });
+  const isOwner = Boolean(store && ownStatus.data?.store?.id === store.id);
+  const managing = isOwner && searchParams.get('gerer') === '1';
+  const setManaging = (next: boolean) => {
+    setSearchParams((current) => {
+      const params = new URLSearchParams(current);
+      if (next) params.set('gerer', '1'); else params.delete('gerer');
+      return params;
+    }, { replace: true });
+    // Retour à la vue client : les changements faits en gestion (statut, suppression) doivent s'y voir.
+    if (!next) void query.refetch();
+  };
 
   // Les anciens liens (/boutique/12) et les majuscules mènent au lien propre.
   useEffect(() => {
-    if (store?.slug && id !== store.slug) navigate(`/boutique/${store.slug}`, { replace: true });
-  }, [store?.slug, id, navigate]);
+    if (store?.slug && id !== store.slug) navigate(`/boutique/${store.slug}${location.search}`, { replace: true });
+  }, [store?.slug, id, navigate, location.search]);
   useEffect(() => {
     if (store) setPageMeta(`${store.name} - ${store.city}`, store.description?.slice(0, 160) || `Boutique ${store.name} à ${store.city} sur SpeedShift`);
   }, [store]);
@@ -406,7 +423,20 @@ export function DealerStorePage({ renderListing }: { renderListing: (listing: an
           </button>
         </div>
       </header>
-      {listings.length === 0 ? <p className="text-stone">Aucune annonce pour le moment.</p> : (
+      {isOwner && (
+        <div className="store-owner" role="region" aria-label="Gestion de votre boutique">
+          <p className="store-owner__label"><Store size={15} aria-hidden="true" /> C’est votre boutique</p>
+          <div className="store-owner__tabs" role="tablist" aria-label="Affichage de la boutique">
+            <button type="button" role="tab" aria-selected={!managing} onClick={() => setManaging(false)}><Eye size={14} aria-hidden="true" /> Vue client</button>
+            <button type="button" role="tab" aria-selected={managing} onClick={() => setManaging(true)}><LayoutList size={14} aria-hidden="true" /> Gérer mes annonces</button>
+          </div>
+          <div className="store-owner__links">
+            <Link to="/sell" className="store-owner__link"><Plus size={14} aria-hidden="true" /> Publier</Link>
+            <Link to="/ma-boutique" className="store-owner__link"><Pencil size={14} aria-hidden="true" /> Modifier la boutique</Link>
+          </div>
+        </div>
+      )}
+      {managing ? <MyListingsManager /> : listings.length === 0 ? <p className="text-stone">Aucune annonce pour le moment.</p> : (
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {listings.map((listing) => <div key={listing.id}>{renderListing(listing)}</div>)}
         </div>

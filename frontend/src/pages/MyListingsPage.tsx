@@ -8,7 +8,7 @@ import { useAuthStore } from '../store/authStore';
 import { useT } from '../lib/i18n';
 import { LoadingImage } from '../LoadingImage';
 import { whatsappUrl } from '../lib/whatsapp';
-import { PREMIUM_BOOST_SLOTS, planOf, SubscriptionBadge } from '../lib/subscriptionOffers';
+import { PREMIUM_BOOST_SLOTS, planOf } from '../lib/subscriptionOffers';
 import { formatPrice, getListingFirstImage, getListingImages, statusLabels, timeAgo } from '../lib/listingUtils';
 import { CONTACT_PHONE } from '../lib/contact';
 import { BOOST_OPTIONS, BOOST_PRICES, LISTING_OPTIONS, listingOptionUrl } from '../lib/boost';
@@ -31,6 +31,26 @@ const isFilter = (value: string | null): value is Filter => FILTERS.some(([id]) 
 const SALE_STATUSES: [SaleStatus, string][] = [['PUBLISHED', 'En ligne'], ['RESERVED', 'Réservée'], ['SOLD', 'Vendue']];
 
 export function MyListingsPage() {
+  return (
+    <section className="space-y-6">
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <div className="text-[10px] uppercase tracking-[0.28em] text-ember">Mon compte</div>
+          <h1 className="mt-2 font-display text-4xl uppercase text-white sm:text-5xl">Mes annonces</h1>
+          <p className="mt-2 text-stone/75">Suivez les performances de vos annonces, changez leur statut et mettez-les en avant.</p>
+        </div>
+        <Link to="/sell" className="press btn-accent inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold"><Plus size={16} aria-hidden="true" /> Publier une annonce</Link>
+      </header>
+      <MyListingsManager />
+    </section>
+  );
+}
+
+/**
+ * Gestion des annonces du vendeur connecté (statistiques, statut, boost, promotion, suppression).
+ * Utilisée dans « Mes annonces » et dans la boutique quand son propriétaire la consulte.
+ */
+export function MyListingsManager() {
   const queryClient = useQueryClient();
   const reduceMotion = useReducedMotion();
   const [searchParams] = useSearchParams();
@@ -104,16 +124,7 @@ export function MyListingsPage() {
   const plan = planOf(info?.currentPlan);
 
   return (
-    <section className="space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <div className="text-[10px] uppercase tracking-[0.28em] text-ember">Mon compte</div>
-          <h1 className="mt-2 font-display text-4xl uppercase text-white sm:text-5xl">Mes annonces</h1>
-          <p className="mt-2 text-stone/75">Suivez les performances de vos annonces, changez leur statut et mettez-les en avant.</p>
-        </div>
-        <Link to="/sell" className="press btn-accent inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold"><Plus size={16} aria-hidden="true" /> Publier une annonce</Link>
-      </header>
-
+    <div className="space-y-6">
       {listingsQuery.isSuccess && listings.length > 0 && (
         <div className="my-overview surface-card">
           <div className="my-overview__stats">
@@ -208,7 +219,7 @@ export function MyListingsPage() {
           </>
         )
       )}
-    </section>
+    </div>
   );
 }
 
@@ -329,6 +340,9 @@ function MyListingCard({ listing, stats, statsLoading, promoOpen, onTogglePromo,
   const allBoosted = boostSlots?.slots === null;
   const canChoose = online && boostSlots?.slots != null && boostSlots.slots > 0;
   const slotsFull = canChoose && !chosen && boostSlots!.used >= boostSlots!.slots!;
+  // Déjà boostée par l'abonnement : une promotion payante ne lui apporterait rien.
+  const boostedByPlan = online && (chosen || allBoosted);
+  const canPromote = status === 'published' && Boolean(user) && !boostedByPlan;
   const boostUrl = user ? whatsappUrl(CONTACT_PHONE, `Bonjour SpeedShift, je suis ${user.firstName} ${user.lastName} (${user.email}). Je souhaite booster mon annonce #${listing.id} « ${listing.title} » pour ${price} DH (${days} jours). Pouvez-vous m’indiquer les étapes de paiement ?`) : null;
   const statItems: [typeof Eye, string, number | undefined][] = [
     [Eye, t('Vues'), stats?.views],
@@ -358,7 +372,6 @@ function MyListingCard({ listing, stats, statsLoading, promoOpen, onTogglePromo,
           <div className="flex flex-wrap items-center gap-2">
             {online && (chosen || allBoosted) && <span className="boost-chip"><Zap size={11} aria-hidden="true" /> Boostée</span>}
             {listing.urgent && <span className="urgent-badge">Urgent</span>}
-            {listing.sellerSubscription && <SubscriptionBadge plan={listing.sellerSubscription} />}
             {listing.sellerCertified && <CertifiedBadge />}
             <AvailabilityBadge value={listing.availability} />
           </div>
@@ -399,7 +412,7 @@ function MyListingCard({ listing, stats, statsLoading, promoOpen, onTogglePromo,
           )}
           <Link to={`/listing/${listing.id}/edit`} className="my-btn"><Pencil size={14} aria-hidden="true" /> Modifier</Link>
           <Link to={`/listing/${listing.id}`} className="my-btn my-btn--view"><ArrowUpRight size={14} aria-hidden="true" /> Voir</Link>
-          {status === 'published' && user && (
+          {canPromote && (
             <button type="button" className={`my-btn my-btn--promo ${promoOpen ? 'is-open' : ''}`} aria-expanded={promoOpen} aria-controls={`promo-${listing.id}`} onClick={onTogglePromo}>
               <Rocket size={14} aria-hidden="true" /> Promouvoir <ChevronDown size={14} className="my-btn__chev" aria-hidden="true" />
             </button>
@@ -411,7 +424,7 @@ function MyListingCard({ listing, stats, statsLoading, promoOpen, onTogglePromo,
       </div>
 
       <AnimatePresence initial={false}>
-        {promoOpen && status === 'published' && user && (
+        {promoOpen && canPromote && user && (
           <motion.div id={`promo-${listing.id}`} key="promo" className="overflow-hidden"
             initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }}
             transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}>

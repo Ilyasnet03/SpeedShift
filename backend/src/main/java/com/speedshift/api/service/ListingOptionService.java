@@ -56,6 +56,7 @@ public class ListingOptionService {
         if (!actor.getId().equals(listing.getSellerId())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Cette option ne concerne que vos propres annonces.");
         }
+        ListingService.rejectIfBoostedBySubscription(listing, actor);
         String duration = option.days > 0 ? " (" + option.days + " jours)" : "";
         String message = actor.getFirstName() + " " + actor.getLastName() + " (" + actor.getPhone() + ") demande l'option « "
             + option.label + " »" + duration + " à " + option.price + " DH pour l'annonce #" + listingId + " « " + listing.getTitle() + " ».";

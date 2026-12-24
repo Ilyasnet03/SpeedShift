@@ -330,4 +330,30 @@ class SecurityDraftsStoreIntegrationTest {
         assertEquals("SPEEDSHIFT_UP", response.getContentAsString());
         assertTrue(String.valueOf(response.getHeader("Cache-Control")).contains("no-store"));
     }
+
+    @Test
+    void paidPromotionIsRefusedOnListingsAlreadyBoostedBySubscription() throws Exception {
+        User seller = user("proplus", User.Role.CLIENT);
+        long id = newDraft(seller, "{\"title\":\"KTM Duke\",\"category\":\"Motos\"}");
+        mvc.perform(post("/api/listings/drafts/" + id + "/publish").header("Authorization", bearer(seller))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"title\":\"KTM Duke 390\",\"category\":\"Motos\",\"price\":52000,\"imageUrl\":\"https://res.cloudinary.com/demo/k.jpg\"}"))
+            .andExpect(status().isOk());
+
+        // Sans abonnement : la demande de boost et d'option est acceptée.
+        mvc.perform(post("/api/listings/" + id + "/boost-request").header("Authorization", bearer(seller))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"days\":7}"))
+            .andExpect(status().isNoContent());
+
+        // Pro+ : toutes ses annonces sont boostées, toute promotion payante est refusée.
+        seller.setProUntil(Instant.now().plus(30, ChronoUnit.DAYS));
+        seller.setProPlan(User.SubscriptionPlan.PRO_PLUS);
+        users.save(seller);
+        mvc.perform(post("/api/listings/" + id + "/boost-request").header("Authorization", bearer(seller))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"days\":7}"))
+            .andExpect(status().isConflict());
+        mvc.perform(post("/api/listings/" + id + "/option-request").header("Authorization", bearer(seller))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"option\":\"URGENT\"}"))
+            .andExpect(status().isConflict());
+    }
 }

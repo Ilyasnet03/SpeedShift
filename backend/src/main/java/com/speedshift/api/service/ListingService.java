@@ -522,6 +522,7 @@ public class ListingService {
         if (!actor.getId().equals(listing.getSellerId())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Vous ne pouvez booster que vos propres annonces.");
         }
+        rejectIfBoostedBySubscription(listing, actor);
         if (days == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Durée de boost invalide.");
         }
@@ -581,6 +582,20 @@ public class ListingService {
     }
 
     /** Même règle que le tri du catalogue : boost payant, annonce choisie par un abonné, ou abonné Pro+. */
+    /** Annonce boostée par l'abonnement de son vendeur (choix Premium / Pro, ou toutes ses annonces en Pro+). */
+    public static boolean boostedBySubscription(Listing listing, User seller, Instant now) {
+        User.SubscriptionPlan plan = seller == null ? null : seller.activeSubscription(now);
+        if (plan == null) return false;
+        return plan == User.SubscriptionPlan.PRO_PLUS || Boolean.TRUE.equals(listing.getSubscriptionBoost());
+    }
+
+    /** Refuse une promotion payante sur une annonce déjà boostée par l'abonnement : elle n'apporterait rien. */
+    public static void rejectIfBoostedBySubscription(Listing listing, User seller) {
+        if (boostedBySubscription(listing, seller, Instant.now())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Cette annonce est déjà boostée par votre abonnement.");
+        }
+    }
+
     static boolean highlightedNow(Listing listing, User seller, Instant now) {
         if (listing.getBoostedUntil() != null && listing.getBoostedUntil().isAfter(now)) return true;
         User.SubscriptionPlan plan = seller == null ? null : seller.activeSubscription(now);

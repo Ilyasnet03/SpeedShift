@@ -8,7 +8,6 @@ import { useAuthStore } from '../store/authStore';
 import { setPageMeta } from '../lib/seo';
 import { trackPageView, trackViewListing } from '../lib/analytics';
 import { LoadingImage } from '../LoadingImage';
-import { SubscriptionBadge } from '../lib/subscriptionOffers';
 import { CompareToggle, ContactSellerButton, ReportButton, SellerReviews, ShareButtons } from '../features';
 import { buildWhatsAppUrl, formatPrice, getListingImages, statusLabels, timeAgo } from '../lib/listingUtils';
 import { ErrorPanel } from '../components/StatusPanels';
@@ -348,7 +347,6 @@ export function ListingDetailPage() {
             })()}
             <div className="flex flex-wrap gap-2">
               {data.sellerCertified && <CertifiedBadge />}
-              {data.sellerSubscription && <SubscriptionBadge plan={data.sellerSubscription} />}
               {data.storeId && <StoreBadge />}
             </div>
             {data.storeId && <Link to={`/boutique/${data.storeId}`} className="press flex w-full items-center justify-center gap-2 rounded-xl border border-white/15 px-4 py-2.5 text-sm font-semibold text-white hover:bg-white/5"><Store size={16} aria-hidden="true" /> Voir la boutique</Link>}

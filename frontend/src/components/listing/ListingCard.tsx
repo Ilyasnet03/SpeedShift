@@ -8,7 +8,6 @@ import { useAuthStore } from '../../store/authStore';
 import { useFavoritesStore } from '../../store/favoritesStore';
 import { useT } from '../../lib/i18n';
 import { LoadingImage } from '../../LoadingImage';
-import { SubscriptionBadge } from '../../lib/subscriptionOffers';
 import { availabilityOptions, formatPrice, getListingImages, timeAgo } from '../../lib/listingUtils';
 
 export function CertifiedBadge() {
@@ -117,7 +116,6 @@ export const ListingCard = memo(function ListingCard({ listing, compact = false,
         <Link to={`/listing/${listing.id}`} className={`flex flex-1 flex-col gap-2 p-3 sm:p-4${compact ? ' listing-card__content' : ''}`}>
           <h3 className={`line-clamp-1 font-semibold text-white ${compact ? 'text-sm sm:text-base' : 'text-base sm:text-lg'}`}>{heading}</h3>
           <span className="text-[11px] tracking-wide text-stone/60">Réf. #{listing.id}</span>
-          {listing.sellerSubscription && <SubscriptionBadge plan={listing.sellerSubscription} />}
           {!compact && listing.sellerCertified && <CertifiedBadge />}
           {listing.storeId && <StoreBadge />}
           {listing.availability && <AvailabilityBadge value={listing.availability} className="self-start" />}
