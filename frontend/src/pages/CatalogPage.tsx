@@ -308,7 +308,7 @@ export function CatalogPage() {
               <button type="button" onClick={() => void fetchNextPage()} className="press rounded-full border border-white/10 bg-white/5 px-5 py-2 text-white hover:border-ember/60">Réessayer</button>
             </div>
           )}
-          {!hasNextPage && data.length > 8 && <p className="pt-2 text-center text-xs uppercase tracking-[0.2em] text-stone/50">Vous avez tout vu</p>}
+          {!hasNextPage && data.length > 8 && <p className="pt-2 text-center text-xs uppercase tracking-[0.2em] text-stone/50">Fond de 6e atteint, plus rien sur la route.</p>}
         </div>
       </section>
     </div>

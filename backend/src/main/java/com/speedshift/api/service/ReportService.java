@@ -70,6 +70,7 @@ public class ReportService {
         Listing listing = listingRepository.findById(report.getListingId()).orElse(null);
         if (Boolean.TRUE.equals(resolution.archiveListing()) && listing != null) {
             listing.setStatus("archived");
+            listing.setArchivedFrom(null);
             listing.setUpdatedAt(LocalDateTime.now());
             listingRepository.save(listing);
         }

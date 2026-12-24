@@ -312,6 +312,50 @@ public class ListingService {
         return toResponse(listingRepository.save(listing));
     }
 
+    /** Le vendeur retire son annonce du site sans la supprimer : il la retrouve dans « Archivées ». */
+    @Transactional
+    public ListingResponse archiveListing(Long id, User actor) {
+        Listing listing = ownedListing(id, actor);
+        if (!isPublic(listing.getStatus())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Seule une annonce en ligne, réservée ou vendue peut être archivée.");
+        }
+        listing.setArchivedFrom(listing.getStatus().toLowerCase(java.util.Locale.ROOT));
+        listing.setStatus("archived");
+        // Libère la place de boost d'abonnement : elle pourra servir à une autre annonce.
+        listing.setSubscriptionBoost(false);
+        listing.setSubscriptionBoostedAt(null);
+        listing.setUpdatedAt(LocalDateTime.now());
+        return toResponse(listingRepository.save(listing));
+    }
+
+    /** Remet l'annonce dans son statut d'avant l'archivage (en ligne, réservée ou vendue). */
+    @Transactional
+    public ListingResponse unarchiveListing(Long id, User actor) {
+        Listing listing = ownedListing(id, actor);
+        String previous = listing.getArchivedFrom();
+        if (!"archived".equalsIgnoreCase(listing.getStatus()) || previous == null || !isPublic(previous)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                "Cette annonce a été retirée par la modération : contactez le support pour la remettre en ligne.");
+        }
+        // Une annonce en ligne ou réservée reprend une place dans le quota de l'offre.
+        if (!"sold".equals(previous) && actor.getRole() != User.Role.ADMIN) {
+            enforceListingLimit(actor);
+        }
+        listing.setStatus(previous);
+        listing.setArchivedFrom(null);
+        listing.setUpdatedAt(LocalDateTime.now());
+        return toResponse(listingRepository.save(listing));
+    }
+
+    private Listing ownedListing(Long id, User actor) {
+        Listing listing = listingRepository.findById(id)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Annonce introuvable."));
+        if (actor.getRole() != User.Role.ADMIN && !actor.getId().equals(listing.getSellerId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Vous ne pouvez modifier que vos propres annonces.");
+        }
+        return listing;
+    }
+
     private boolean isPublic(String status) {
         return "published".equalsIgnoreCase(status) || "reserved".equalsIgnoreCase(status) || "sold".equalsIgnoreCase(status);
     }
@@ -489,7 +533,8 @@ public class ListingService {
             storeIdFor(seller),
             seller != null ? seller.activeSubscription(now) : null,
             urgentNow(listing, now),
-            Boolean.TRUE.equals(listing.getSubscriptionBoost())
+            Boolean.TRUE.equals(listing.getSubscriptionBoost()),
+            listing.getArchivedFrom()
         );
     }
 

@@ -203,6 +203,8 @@ public class AdminService {
         Listing listing = listingRepository.findById(id)
             .orElseThrow(() -> new IllegalArgumentException("Listing not found: " + id));
         listing.setStatus(status.toLowerCase(Locale.ROOT));
+        // Décision de modération : le vendeur ne peut plus restaurer lui-même l'annonce.
+        listing.setArchivedFrom(null);
         listing.setUpdatedAt(LocalDateTime.now());
         return toListingSummary(listingRepository.save(listing));
     }

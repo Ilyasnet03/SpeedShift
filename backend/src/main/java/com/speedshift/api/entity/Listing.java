@@ -51,6 +51,9 @@ public class Listing {
     private Integer engineDisplacement;
     private String status;
     private String availability;
+    /** Statut avant un archivage fait par le vendeur (null sinon, y compris pour un archivage de modération). */
+    @Column(name = "archived_from", length = 20)
+    private String archivedFrom;
     private String sellerName;
     private String sellerPhone;
     private Long sellerId;

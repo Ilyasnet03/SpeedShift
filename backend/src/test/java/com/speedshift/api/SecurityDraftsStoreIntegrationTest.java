@@ -356,4 +356,42 @@ class SecurityDraftsStoreIntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON).content("{\"option\":\"URGENT\"}"))
             .andExpect(status().isConflict());
     }
+
+    @Test
+    void sellerCanArchiveAndRestoreButNotUndoModeration() throws Exception {
+        User seller = user("archive", User.Role.CLIENT);
+        User stranger = user("stranger", User.Role.CLIENT);
+        User admin = user("archive-admin", User.Role.ADMIN);
+        long id = newDraft(seller, "{\"title\":\"Jet-ski\",\"category\":\"Motos\"}");
+        mvc.perform(post("/api/listings/drafts/" + id + "/publish").header("Authorization", bearer(seller))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"title\":\"Jet-ski Sea-Doo\",\"category\":\"Motos\",\"price\":90000,\"imageUrl\":\"https://res.cloudinary.com/demo/j.jpg\"}"))
+            .andExpect(status().isOk());
+        mvc.perform(patch("/api/listings/" + id + "/status").header("Authorization", bearer(seller))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"RESERVED\"}"))
+            .andExpect(status().isOk());
+
+        mvc.perform(post("/api/listings/" + id + "/archive").header("Authorization", bearer(stranger))).andExpect(status().isForbidden());
+        mvc.perform(post("/api/listings/" + id + "/archive")).andExpect(status().isUnauthorized());
+
+        JsonNode archived = body(mvc.perform(post("/api/listings/" + id + "/archive").header("Authorization", bearer(seller))).andExpect(status().isOk()));
+        assertEquals("archived", archived.get("status").asText());
+        assertEquals("reserved", archived.get("archivedFrom").asText());
+        mvc.perform(get("/api/listings/" + id)).andExpect(status().isNotFound());
+        mvc.perform(post("/api/listings/" + id + "/archive").header("Authorization", bearer(seller))).andExpect(status().isConflict());
+        JsonNode mine = body(mvc.perform(get("/api/listings/mine").header("Authorization", bearer(seller))).andExpect(status().isOk()));
+        assertEquals("archived", mine.get(0).get("status").asText(), "l'annonce archivée reste visible par son vendeur");
+
+        JsonNode restored = body(mvc.perform(post("/api/listings/" + id + "/unarchive").header("Authorization", bearer(seller))).andExpect(status().isOk()));
+        assertEquals("reserved", restored.get("status").asText(), "le statut d'avant l'archivage revient");
+        assertTrue(restored.get("archivedFrom").isNull());
+        mvc.perform(get("/api/listings/" + id)).andExpect(status().isOk());
+
+        // Archivage de modération : le vendeur ne peut pas l'annuler.
+        mvc.perform(patch("/api/admin/listings/" + id + "/status").header("Authorization", bearer(admin))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"ARCHIVED\"}"))
+            .andExpect(status().isOk());
+        mvc.perform(post("/api/listings/" + id + "/unarchive").header("Authorization", bearer(seller))).andExpect(status().isConflict());
+        mvc.perform(get("/api/listings/" + id)).andExpect(status().isNotFound());
+    }
 }

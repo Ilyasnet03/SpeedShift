@@ -333,6 +333,16 @@ export async function deleteMyListing(id: number) {
   return request<void>(`/listings/${id}`, { method: 'DELETE' });
 }
 
+/** Retire l'annonce du site sans la supprimer : elle reste dans « Mes annonces › Archivées ». */
+export async function archiveListing(id: number) {
+  return request<any>(`/listings/${id}/archive`, { method: 'POST' });
+}
+
+/** Remet une annonce archivée par son vendeur dans son statut d'avant (en ligne, réservée ou vendue). */
+export async function unarchiveListing(id: number) {
+  return request<any>(`/listings/${id}/unarchive`, { method: 'POST' });
+}
+
 export async function updateListingStatus(id: number, status: 'PUBLISHED' | 'RESERVED' | 'SOLD') {
   return request<any>(`/listings/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) });
 }
@@ -748,6 +758,8 @@ export type AdminListing = {
   urgent?: boolean;
   /** Annonce choisie par son vendeur abonné pour être boostée. */
   subscriptionBoost?: boolean;
+  /** Statut avant un archivage fait par le vendeur (restaurable) ; null si retirée par la modération. */
+  archivedFrom?: string | null;
   /** Annonce effectivement mise en avant (boost payant, choix d'abonné ou Pro+). */
   sellerPremium?: boolean;
   showPhone?: boolean | null;

@@ -1,9 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { ArrowUpRight, ChevronDown, Clock, Eye, FilePen, ImageOff, Mail, MessageCircle, Pencil, Phone, Plus, Rocket, Share2, ShieldAlert, Trash2, Zap } from 'lucide-react';
-import { type BoostDuration, type BoostStatus, type ListingStats, deleteMyListing, getBoostStatus, getMyListings, setSubscriptionBoost, getMyListingStats, getSubscriptionInfo, requestListingBoost, requestListingOption, thumbUrl, updateListingStatus } from '../services/api';
+import { Archive, ArchiveRestore, ArrowUpRight, ChevronDown, Clock, Eye, FilePen, ImageOff, Mail, MessageCircle, Pencil, Phone, Plus, Rocket, Share2, ShieldAlert, Trash2, Zap } from 'lucide-react';
+import { type BoostDuration, type BoostStatus, type ListingStats, archiveListing, deleteMyListing, getBoostStatus, getMyListings, setSubscriptionBoost, getMyListingStats, getSubscriptionInfo, requestListingBoost, requestListingOption, thumbUrl, unarchiveListing, updateListingStatus } from '../services/api';
 import { useAuthStore } from '../store/authStore';
 import { useT } from '../lib/i18n';
 import { LoadingImage } from '../LoadingImage';
@@ -17,16 +17,18 @@ import { QuotaMeter } from '../components/PlanCards';
 import { AvailabilityBadge, CertifiedBadge } from '../components/listing/ListingCard';
 
 type Listing = Awaited<ReturnType<typeof getMyListings>>[number];
-type Filter = 'all' | 'published' | 'reserved' | 'sold' | 'draft' | 'other';
+type Filter = 'all' | 'published' | 'reserved' | 'sold' | 'draft' | 'other' | 'archived';
 type SaleStatus = 'PUBLISHED' | 'RESERVED' | 'SOLD';
 
 const statusOf = (listing: Listing) => String(listing.status).toLowerCase();
 const filterOf = (listing: Listing): Filter => {
   const status = statusOf(listing);
-  return status === 'published' || status === 'reserved' || status === 'sold' || status === 'draft' ? status : 'other';
+  return status === 'published' || status === 'reserved' || status === 'sold' || status === 'draft' || status === 'archived' ? status : 'other';
 };
-const FILTERS: [Filter, string][] = [['all', 'Toutes'], ['published', 'En ligne'], ['reserved', 'Réservées'], ['sold', 'Vendues'], ['draft', 'Brouillons'], ['other', 'À traiter']];
-const OPTIONAL_TABS: Filter[] = ['draft', 'other'];
+// « Toutes » regroupe les annonces actives : les archivées ont leur propre onglet, à part.
+const FILTERS: [Filter, string][] = [['all', 'Toutes'], ['published', 'En ligne'], ['reserved', 'Réservées'], ['sold', 'Vendues'], ['draft', 'Brouillons'], ['other', 'À traiter'], ['archived', 'Archivées']];
+const OPTIONAL_TABS: Filter[] = ['draft', 'other', 'archived'];
+const RESTORE_LABELS: Record<string, string> = { published: 'en ligne', reserved: 'réservée', sold: 'vendue' };
 const isFilter = (value: string | null): value is Filter => FILTERS.some(([id]) => id === value);
 const SALE_STATUSES: [SaleStatus, string][] = [['PUBLISHED', 'En ligne'], ['RESERVED', 'Réservée'], ['SOLD', 'Vendue']];
 
@@ -53,9 +55,27 @@ export function MyListingsPage() {
 export function MyListingsManager() {
   const queryClient = useQueryClient();
   const reduceMotion = useReducedMotion();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const requestedTab = searchParams.get('tab');
-  const [filter, setFilter] = useState<Filter>(isFilter(requestedTab) ? requestedTab : 'all');
+  const filter: Filter = isFilter(requestedTab) ? requestedTab : 'all';
+  // L'onglet vit dans l'URL : revenir d'une annonce ou recharger la page garde l'onglet ouvert.
+  const setFilter = (next: Filter) => setSearchParams((current) => {
+    const params = new URLSearchParams(current);
+    if (next === 'all') params.delete('tab'); else params.set('tab', next);
+    return params;
+  }, { replace: true });
+  const tabsRef = useRef<HTMLDivElement>(null);
+  // Sur mobile la rangée d'onglets défile : l'onglet actif (ex. « Archivées ») est ramené dans le champ.
+  useEffect(() => {
+    const scroller = tabsRef.current;
+    const active = scroller?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (!scroller || !active) return;
+    const left = active.getBoundingClientRect().left - scroller.getBoundingClientRect().left + scroller.scrollLeft;
+    if (left < scroller.scrollLeft || left + active.offsetWidth > scroller.scrollLeft + scroller.clientWidth) {
+      scroller.scrollTo({ left: Math.max(0, left - 16), behavior: 'smooth' });
+    }
+  });
+  const [archiveNotice, setArchiveNotice] = useState<{ id: number; title: string } | null>(null);
   const [openPromo, setOpenPromo] = useState<number | null>(null);
   const [boostDurations, setBoostDurations] = useState<Record<number, BoostDuration>>({});
   const t = useT();
@@ -105,21 +125,45 @@ export function MyListingsManager() {
     }
   });
 
+  const refreshAfterArchive = () => Promise.all([
+    queryClient.invalidateQueries({ queryKey: ['my-listings'] }),
+    queryClient.invalidateQueries({ queryKey: ['subscription'] }),
+    queryClient.invalidateQueries({ queryKey: ['subscription-boosts'] }),
+    queryClient.invalidateQueries({ queryKey: ['home'] }),
+    queryClient.invalidateQueries({ queryKey: ['listings'] }),
+    queryClient.invalidateQueries({ queryKey: ['listing'] })
+  ]);
+  const archiveMutation = useMutation({
+    mutationFn: (listing: Listing) => archiveListing(listing.id),
+    onSuccess: async (_result, listing) => {
+      setArchiveNotice({ id: listing.id, title: listing.title });
+      await refreshAfterArchive();
+    }
+  });
+  const restoreMutation = useMutation({
+    mutationFn: (listing: Listing) => unarchiveListing(listing.id),
+    onSuccess: async () => {
+      setArchiveNotice(null);
+      await refreshAfterArchive();
+    }
+  });
+
   // Les brouillons passent en tête : ce sont les annonces à terminer.
   const listings = useMemo(() => {
     const all = listingsQuery.data ?? [];
     return [...all.filter((item) => statusOf(item) === 'draft'), ...all.filter((item) => statusOf(item) !== 'draft')];
   }, [listingsQuery.data]);
   const counts = useMemo(() => {
-    const result: Record<Filter, number> = { all: listings.length, published: 0, reserved: 0, sold: 0, draft: 0, other: 0 };
+    const result: Record<Filter, number> = { all: 0, published: 0, reserved: 0, sold: 0, draft: 0, other: 0, archived: 0 };
     listings.forEach((listing) => { result[filterOf(listing)] += 1; });
+    result.all = listings.length - result.archived;
     return result;
   }, [listings]);
   const totals = useMemo(() => (statsQuery.data ?? []).reduce((sum, item) => ({
     views: sum.views + item.views,
     contacts: sum.contacts + item.whatsapp + item.calls + item.messages
   }), { views: 0, contacts: 0 }), [statsQuery.data]);
-  const visible = filter === 'all' ? listings : listings.filter((listing) => filterOf(listing) === filter);
+  const visible = filter === 'all' ? listings.filter((listing) => filterOf(listing) !== 'archived') : listings.filter((listing) => filterOf(listing) === filter);
   const info = subscription.data;
   const plan = planOf(info?.currentPlan);
 
@@ -146,6 +190,21 @@ export function MyListingsManager() {
       {deleteMutation.isError && <p role="alert" className="text-sm text-red-400">Suppression impossible : {deleteMutation.error.message}</p>}
       {statusMutation.isError && <p role="alert" className="text-sm text-red-400">Changement de statut impossible : {statusMutation.error.message}</p>}
       {boostToggle.isError && <p role="alert" className="text-sm text-red-400">{boostToggle.error.message}</p>}
+      {archiveMutation.isError && <p role="alert" className="text-sm text-red-400">Archivage impossible : {archiveMutation.error.message}</p>}
+      {restoreMutation.isError && <p role="alert" className="text-sm text-red-400">Restauration impossible : {restoreMutation.error.message}</p>}
+      <AnimatePresence>
+        {archiveNotice && filter !== 'archived' && (
+          <motion.div role="status" className="my-archive-notice" initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.2 }}>
+            <Archive size={16} aria-hidden="true" className="shrink-0" />
+            <span className="min-w-0 flex-1">« {archiveNotice.title} » est archivée : elle n’apparaît plus sur SpeedShift.</span>
+            <button type="button" onClick={() => setFilter('archived')} className="my-archive-notice__link">Voir les archivées</button>
+            <button type="button" disabled={restoreMutation.isPending} onClick={() => {
+              const listing = listings.find((item) => item.id === archiveNotice.id);
+              if (listing) restoreMutation.mutate(listing);
+            }} className="my-archive-notice__link">Annuler</button>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {listingsQuery.isLoading ? <LoadingPanel /> : listingsQuery.isError ? <ErrorPanel error={listingsQuery.error} onRetry={() => listingsQuery.refetch()} /> : !listingsQuery.data ? <ErrorPanel /> : (
         listings.length === 0 ? (
@@ -157,7 +216,7 @@ export function MyListingsManager() {
           </div>
         ) : (
           <>
-            <div className="-mx-1 overflow-x-auto px-1 pb-1">
+            <div ref={tabsRef} className="-mx-1 overflow-x-auto px-1 pb-1">
               <div className="notif-tabs my-tabs !mt-0" role="tablist" aria-label="Filtrer mes annonces">
                 {FILTERS.filter(([id]) => !OPTIONAL_TABS.includes(id) || counts[id] > 0 || filter === id).map(([id, label]) => (
                   <button key={id} type="button" role="tab" aria-selected={filter === id} onClick={() => setFilter(id)} className="whitespace-nowrap">
@@ -169,8 +228,11 @@ export function MyListingsManager() {
               </div>
             </div>
 
+            {filter === 'archived' && visible.length > 0 && (
+              <p className="my-note my-note--muted"><Archive size={14} aria-hidden="true" /> Les annonces archivées sont invisibles sur le site et ne comptent pas dans votre quota. Restaurez-les à tout moment.</p>
+            )}
             {visible.length === 0 ? (
-              <p className="rounded-2xl border border-dashed border-white/10 p-8 text-center text-sm text-stone">Aucune annonce dans cette catégorie.</p>
+              <p className="rounded-2xl border border-dashed border-white/10 p-8 text-center text-sm text-stone">{filter === 'archived' ? 'Aucune annonce archivée. Archivez une annonce pour la retirer du site sans la supprimer.' : 'Aucune annonce dans cette catégorie.'}</p>
             ) : (
               <motion.ul layout={!reduceMotion} className="flex flex-col gap-3">
                 <AnimatePresence initial={false} mode="popLayout">
@@ -209,6 +271,9 @@ export function MyListingsManager() {
                         boostSlots={boostsQuery.data}
                         boostTogglePending={boostToggle.isPending && boostToggle.variables?.id === listing.id}
                         onToggleBoost={(boosted) => boostToggle.mutate({ id: listing.id, boosted })}
+                        archivePending={(archiveMutation.isPending && archiveMutation.variables?.id === listing.id) || (restoreMutation.isPending && restoreMutation.variables?.id === listing.id)}
+                        onArchive={() => archiveMutation.mutate(listing)}
+                        onRestore={() => restoreMutation.mutate(listing)}
                       />
                       )}
                     </motion.li>
@@ -326,14 +391,19 @@ type CardProps = {
   boostSlots: BoostStatus | undefined;
   boostTogglePending: boolean;
   onToggleBoost: (boosted: boolean) => void;
+  archivePending: boolean;
+  onArchive: () => void;
+  onRestore: () => void;
 };
 
-function MyListingCard({ listing, stats, statsLoading, promoOpen, onTogglePromo, days, onDays, statusPending, onStatus, deletePending, onDelete, boostPending, boostError, onBoost, onOption, boostSlots, boostTogglePending, onToggleBoost }: CardProps) {
+function MyListingCard({ listing, stats, statsLoading, promoOpen, onTogglePromo, days, onDays, statusPending, onStatus, deletePending, onDelete, boostPending, boostError, onBoost, onOption, boostSlots, boostTogglePending, onToggleBoost, archivePending, onArchive, onRestore }: CardProps) {
   const t = useT();
   const user = useAuthStore((state) => state.user);
   const status = statusOf(listing);
   const image = getListingFirstImage(listing.imageUrl);
   const isSaleStatus = status === 'published' || status === 'reserved' || status === 'sold';
+  const archived = status === 'archived';
+  const restoreTo = archived && listing.archivedFrom ? String(listing.archivedFrom).toLowerCase() : null;
   const price = BOOST_PRICES[days];
   const online = status === 'published' || status === 'reserved';
   const chosen = Boolean(listing.subscriptionBoost);
@@ -355,10 +425,17 @@ function MyListingCard({ listing, stats, statsLoading, promoOpen, onTogglePromo,
   return (
     <article className={`my-card is-${status}`}>
       <div className="my-card__main">
-        <Link to={`/listing/${listing.id}`} className="my-card__thumb" aria-label={`Voir l’annonce ${listing.title}`}>
-          {image ? <LoadingImage src={thumbUrl(image)} alt="" loading="lazy" className="h-full w-full" /> : <span className="my-card__noimg"><ImageOff size={22} aria-hidden="true" /></span>}
-          <span className={`my-status my-status--${status}`}>{statusLabels[status] ?? listing.status}</span>
-        </Link>
+        {archived ? (
+          <div className="my-card__thumb">
+            {image ? <LoadingImage src={thumbUrl(image)} alt="" loading="lazy" className="h-full w-full" /> : <span className="my-card__noimg"><ImageOff size={22} aria-hidden="true" /></span>}
+            <span className={`my-status my-status--${status}`}>{statusLabels[status] ?? listing.status}</span>
+          </div>
+        ) : (
+          <Link to={`/listing/${listing.id}`} className="my-card__thumb" aria-label={`Voir l’annonce ${listing.title}`}>
+            {image ? <LoadingImage src={thumbUrl(image)} alt="" loading="lazy" className="h-full w-full" /> : <span className="my-card__noimg"><ImageOff size={22} aria-hidden="true" /></span>}
+            <span className={`my-status my-status--${status}`}>{statusLabels[status] ?? listing.status}</span>
+          </Link>
+        )}
 
         <div className="my-card__body">
           <div className="flex items-start justify-between gap-3">
@@ -377,6 +454,9 @@ function MyListingCard({ listing, stats, statsLoading, promoOpen, onTogglePromo,
           </div>
 
           {status === 'pending' && <p className="my-note"><Clock size={14} aria-hidden="true" /> En cours de vérification : elle sera visible dès sa validation.</p>}
+          {archived && (restoreTo
+            ? <p className="my-note my-note--muted"><Archive size={14} aria-hidden="true" /> Invisible sur le site. Restaurez-la pour la remettre {RESTORE_LABELS[restoreTo] ?? 'en ligne'}.</p>
+            : <p className="my-note my-note--danger"><ShieldAlert size={14} aria-hidden="true" /> Retirée par la modération. Contactez le support pour la remettre en ligne.</p>)}
           {status === 'rejected' && <p className="my-note my-note--danger"><ShieldAlert size={14} aria-hidden="true" /> Refusée par la modération. Modifiez-la ou contactez le support.</p>}
 
           <dl className="my-stats" aria-busy={statsLoading}>
@@ -410,11 +490,21 @@ function MyListingCard({ listing, stats, statsLoading, promoOpen, onTogglePromo,
               <Zap size={14} aria-hidden="true" /> {chosen ? 'Boostée' : 'Booster'}
             </button>
           )}
+          {restoreTo && (
+            <button type="button" className="my-btn my-btn--restore" disabled={archivePending} onClick={onRestore}>
+              <ArchiveRestore size={14} aria-hidden="true" /> Restaurer
+            </button>
+          )}
           <Link to={`/listing/${listing.id}/edit`} className="my-btn"><Pencil size={14} aria-hidden="true" /> Modifier</Link>
-          <Link to={`/listing/${listing.id}`} className="my-btn my-btn--view"><ArrowUpRight size={14} aria-hidden="true" /> Voir</Link>
+          {!archived && <Link to={`/listing/${listing.id}`} className="my-btn my-btn--view"><ArrowUpRight size={14} aria-hidden="true" /> Voir</Link>}
           {canPromote && (
             <button type="button" className={`my-btn my-btn--promo ${promoOpen ? 'is-open' : ''}`} aria-expanded={promoOpen} aria-controls={`promo-${listing.id}`} onClick={onTogglePromo}>
               <Rocket size={14} aria-hidden="true" /> Promouvoir <ChevronDown size={14} className="my-btn__chev" aria-hidden="true" />
+            </button>
+          )}
+          {isSaleStatus && (
+            <button type="button" className="my-btn my-btn--icon" disabled={archivePending} onClick={onArchive} aria-label={`Archiver l’annonce ${listing.title}`} title="Archiver : retirer du site sans supprimer">
+              <Archive size={15} aria-hidden="true" />
             </button>
           )}
           <button type="button" className="my-btn my-btn--icon my-btn--danger" disabled={deletePending} onClick={onDelete} aria-label={`Supprimer l’annonce ${listing.title}`} title="Supprimer">

@@ -188,6 +188,16 @@ public class ListingController {
         return ResponseEntity.ok(listingService.updateListingStatus(id, request.status(), actor));
     }
 
+    @PostMapping("/listings/{id}/archive")
+    public ResponseEntity<ListingResponse> archiveListing(@PathVariable Long id, @AuthenticationPrincipal User actor) {
+        return ResponseEntity.ok(listingService.archiveListing(id, actor));
+    }
+
+    @PostMapping("/listings/{id}/unarchive")
+    public ResponseEntity<ListingResponse> unarchiveListing(@PathVariable Long id, @AuthenticationPrincipal User actor) {
+        return ResponseEntity.ok(listingService.unarchiveListing(id, actor));
+    }
+
     @GetMapping("/listings/{id}")
     public ResponseEntity<ListingDetailResponse> getListing(@PathVariable Long id, @AuthenticationPrincipal User viewer,
                                                             jakarta.servlet.http.HttpServletRequest http) {

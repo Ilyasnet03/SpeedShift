@@ -2920,3 +2920,17 @@ html[data-theme='light'] .admin-button--gold { color: #b45309; }
 .admin-shell .admin-section-header__title, .admin-shell h3.text-xl { font-family: Inter, system-ui, sans-serif; text-transform: none; letter-spacing: -0.02em; }
 /* Grand écran : le grand titre au-dessus nomme déjà la section. */
 @media (min-width: 1024px) { .admin-shell .admin-section-header__title { display: none; } .admin-shell .admin-section-header__text { margin-top: 0; } }
+
+/* ---------- Mes annonces : archivage ---------- */
+.my-status--archived { color: #a1a1aa; }
+.my-card.is-archived .my-card__thumb img { filter: grayscale(0.85); opacity: 0.6; }
+.my-note--muted { background: rgba(161, 161, 170, 0.08); color: #a1a1aa; }
+.my-btn--restore { border-color: rgba(74, 222, 128, 0.35); color: #4ade80; }
+.my-btn--restore:hover:not(:disabled) { background: rgba(74, 222, 128, 0.08); }
+.my-archive-notice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 14px; border: 1px solid rgba(255, 255, 255, 0.09); border-radius: 14px; background: rgba(255, 255, 255, 0.04); font-size: 13px; color: #e4e4e7; }
+.my-archive-notice__link { font-weight: 600; color: var(--accent); text-underline-offset: 3px; }
+.my-archive-notice__link:hover { text-decoration: underline; }
+.my-archive-notice__link:disabled { opacity: 0.5; }
+html[data-theme='light'] .my-note--muted { background: rgba(24, 24, 27, 0.05); color: #52525b; }
+html[data-theme='light'] .my-btn--restore { border-color: rgba(22, 163, 74, 0.4); color: #15803d; }
+html[data-theme='light'] .my-archive-notice { border-color: rgba(24, 24, 27, 0.1); background: rgba(24, 24, 27, 0.03); color: #27272a; }

@@ -349,7 +349,8 @@ function ListingForm({ editingId, initialDraftId: draftFromUrl, onDraftCreated }
         queryClient.invalidateQueries({ queryKey: ['listings'] }),
         queryClient.invalidateQueries({ queryKey: ['my-listings'] })
       ]);
-      navigate('/my-listings');
+      // Une annonce archivée modifiée reste archivée : on revient sur l'onglet où elle se trouve.
+      navigate(String(source?.status).toLowerCase() === 'archived' ? '/my-listings?tab=archived' : '/my-listings');
     } catch (error) {
       publishing.current = false;
       setSubmitError(error);
