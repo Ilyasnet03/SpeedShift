@@ -8,6 +8,7 @@ import { useAuthStore } from '../../store/authStore';
 import { useFavoritesStore } from '../../store/favoritesStore';
 import { useT } from '../../lib/i18n';
 import { LoadingImage } from '../../LoadingImage';
+import { rememberOpenedListing } from '../../hooks/useScrollRestoration';
 import { availabilityOptions, formatPrice, getListingImages, timeAgo } from '../../lib/listingUtils';
 
 export function CertifiedBadge() {
@@ -63,6 +64,8 @@ export const ListingCard = memo(function ListingCard({ listing, compact = false,
       viewport={{ once: true, amount: 0.12 }}
       transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1], delay: (index % 4) * 0.06 }}
       className={`h-full${compact ? ' listing-card--compact' : ''}`}
+      data-listing-id={listing.id}
+      onClickCapture={() => rememberOpenedListing(listing.id)}
     >
       <div className={`listing-card group flex h-full flex-col overflow-hidden border bg-[#121416] ${listing.sellerPremium ? 'border-amber-400/50' : 'border-white/10'}`}>
         <div className="listing-card__media relative overflow-hidden">

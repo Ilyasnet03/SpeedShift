@@ -1,8 +1,8 @@
-import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { type FormEvent, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Activity, ArrowLeft, CalendarDays, ChevronRight, Clock, ExternalLink, Eye, FileSpreadsheet, Flag, ImageOff, MoreHorizontal, Printer, RefreshCw, Trash2, Zap } from 'lucide-react';
 import { MotionConfig, motion } from 'framer-motion';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router-dom';
 import { type AdminListingStatus, type AdminUser, deleteAdminListing, deleteAdminUser, getAdminActivity, getAdminListings, getAdminListingViews, getAdminOverview, getAdminSiteVisits, getAdminStats, getAdminUsers, getVisitorStats, setAdminListingBoost, setAdminListingStatus, setAdminUserCertification, setAdminUserEnabled, setAdminUserPremium, setAdminUserPro, setAdminUserRole } from '../../services/api';
 import { useAuthStore } from '../../store/authStore';
 import { LoadingImage } from '../../LoadingImage';
@@ -129,14 +129,38 @@ const shortDateTime = (value: string) => new Date(value).toLocaleString('fr-FR',
 export function AdminPage() {
   const currentUserEmail = useAuthStore((state) => state.user?.email);
   const queryClient = useQueryClient();
-  const [section, setSection] = useState<AdminSection>('stats');
+  // Section, fiche ouverte, recherche, filtres et période vivent dans l'adresse :
+  // le bouton « retour » revient pas à pas, à la même position (voir useScrollRestoration).
+  const [params, setParams] = useSearchParams();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const setParam = (changes: Record<string, string | null>, options: { push?: boolean; state?: unknown } = {}) => {
+    setParams((previous) => {
+      const next = new URLSearchParams(previous);
+      Object.entries(changes).forEach(([key, value]) => { if (value === null || value === '') next.delete(key); else next.set(key, value); });
+      return next;
+    }, { replace: !options.push, state: options.state });
+  };
+  const navigationType = useNavigationType();
+  // Nouvelle section ou fiche ouverte : en haut. Le défilement se fait APRÈS le changement d'adresse,
+  // pour que la position de l'écran quitté reste enregistrée (et restaurée au retour).
+  useLayoutEffect(() => {
+    if (navigationType === 'PUSH') window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
+  }, [location.key, navigationType]);
+  const sectionParam = params.get('s');
+  const section: AdminSection = sectionParam && sectionParam in ADMIN_SECTIONS ? sectionParam as AdminSection : 'stats';
   const [drawerOpen, setDrawerOpen] = useState(false);
   const visitsQuery = useQuery({ queryKey: ['admin', 'visits'], queryFn: getAdminSiteVisits, enabled: section === 'visits' || section === 'stats' });
   const visitorStatsQuery = useQuery({ queryKey: ['admin', 'visitor-stats'], queryFn: () => getVisitorStats(), enabled: section === 'visits' || section === 'stats' });
-  const [search, setSearch] = useState('');
-  const [userFilter, setUserFilter] = useState<UserFilter>('all');
-  const [listingFilter, setListingFilter] = useState<ListingFilter>('all');
-  const [selectedUserId, setSelectedUserId] = useState<number | null>(null);
+  const search = params.get('q') ?? '';
+  const setSearch = (value: string) => setParam({ q: value });
+  const userFilterParam = params.get('uf');
+  const userFilter: UserFilter = USER_FILTERS.some(([value]) => value === userFilterParam) ? userFilterParam as UserFilter : 'all';
+  const setUserFilter = (value: UserFilter) => setParam({ uf: value === 'all' ? null : value });
+  const listingFilterParam = params.get('lf');
+  const listingFilter: ListingFilter = LISTING_FILTERS.some(([value]) => value === listingFilterParam) ? listingFilterParam as ListingFilter : 'all';
+  const setListingFilter = (value: ListingFilter) => setParam({ lf: value === 'all' ? null : value });
+  const selectedUserId = Number(params.get('user')) || null;
   const [adjustListingId, setAdjustListingId] = useState('');
   const selectedUserHeadingRef = useRef<HTMLHeadingElement>(null);
   const userSearchRef = useRef<HTMLInputElement>(null);
@@ -146,7 +170,10 @@ export function AdminPage() {
   const statsQuery = useQuery({ queryKey: ['admin', 'stats'], queryFn: getAdminStats, enabled: section === 'stats' });
   const usersQuery = useQuery({ queryKey: ['admin', 'users'], queryFn: getAdminUsers, enabled: section === 'users' || section === 'stats' });
   const listingsQuery = useQuery({ queryKey: ['admin', 'listings'], queryFn: getAdminListings, enabled: section === 'listings' || section === 'stats' || section === 'views' });
-  const [period, setPeriod] = useState<Period>('last90');
+  const PERIODS: Period[] = ['today', 'last7', 'last30', 'last90', 'month', 'year', 'custom'];
+  const periodParam = params.get('p');
+  const period: Period = PERIODS.includes(periodParam as Period) ? periodParam as Period : 'last90';
+  const setPeriod = (value: Period) => setParam({ p: value === 'last90' ? null : value });
   const overviewQuery = useQuery({ queryKey: ['admin', 'overview'], queryFn: getAdminOverview, enabled: section === 'stats' });
   const [customFrom, setCustomFrom] = useState('');
   const [customTo, setCustomTo] = useState('');
@@ -198,9 +225,9 @@ export function AdminPage() {
     selectedUserIdRef.current = selectedUserId;
     if (section !== 'users' || usersQuery.isLoading || usersQuery.isError) return;
     if (selectedUserId !== null) {
-      selectedUserHeadingRef.current?.focus();
+      selectedUserHeadingRef.current?.focus({ preventScroll: true });
     } else if (returningToUsersRef.current) {
-      userSearchRef.current?.focus();
+      userSearchRef.current?.focus({ preventScroll: true });
       returningToUsersRef.current = false;
     }
   }, [section, selectedUserId, usersQuery.isLoading, usersQuery.isError]);
@@ -209,27 +236,29 @@ export function AdminPage() {
     enabledMutation.reset();
     roleMutation.reset();
     deleteUserMutation.reset();
-    setSelectedUserId(id);
+    setParam({ user: String(id) }, { push: true, state: { adminBack: true } });
   };
   const closeUser = () => {
     enabledMutation.reset();
     roleMutation.reset();
     deleteUserMutation.reset();
     returningToUsersRef.current = true;
-    setSelectedUserId(null);
+    // Ouverte depuis la liste : on y revient comme avec le bouton « retour », à la même position.
+    if ((location.state as { adminBack?: boolean } | null)?.adminBack) navigate(-1);
+    else setParam({ user: null });
   };
   const selectedUser = usersQuery.data?.find((user) => user.id === selectedUserId);
   const matchingUsers = (usersQuery.data ?? []).filter((user) =>
     `${user.firstName} ${user.lastName} ${user.email} ${user.phone ?? ''}`.toLowerCase().includes(search.toLowerCase())
   );
   const filteredUsers = matchingUsers.filter(USER_FILTER_TEST[userFilter]);
-  const usersList = useShowMore(filteredUsers, 30, `${search}|${userFilter}`);
+  const usersList = useShowMore(filteredUsers, 30, `${search}|${userFilter}`, 'admin-users');
   const searchedListings = (listingsQuery.data ?? []).filter((listing) => `${listing.id} ${listing.title} ${listing.category} ${listing.brand ?? ''} ${listing.model ?? ''} ${listing.sellerName ?? ''} ${listing.city ?? ''}`.toLowerCase().includes(search.toLowerCase()));
   const filteredListings = listingFilter === 'all' ? searchedListings : searchedListings.filter((listing) => (listing.status ?? 'pending').toLowerCase() === listingFilter);
-  const listingsList = useShowMore(filteredListings, 20, `${search}|${listingFilter}`);
+  const listingsList = useShowMore(filteredListings, 20, `${search}|${listingFilter}`, 'admin-listings');
   const filteredViews = (viewsQuery.data ?? []).filter((view) => `${view.listingTitle} ${view.firstName} ${view.lastName} ${view.email}`.toLowerCase().includes(search.toLowerCase()));
-  const viewsList = useShowMore(filteredViews, 30, search);
-  const visitsList = useShowMore(visitsQuery.data ?? [], 30);
+  const viewsList = useShowMore(filteredViews, 30, search, 'admin-views');
+  const visitsList = useShowMore(visitsQuery.data ?? [], 30, null, 'admin-visits');
   const mutationError = enabledMutation.isError || roleMutation.isError || deleteUserMutation.isError || listingMutation.isError;
   const reportsCount = overviewQuery.data?.openReports ?? 0;
   const exportCsv = () => {
@@ -257,9 +286,9 @@ export function AdminPage() {
   const quickPeriods: PeriodChoice<Period>[] = [{ value: 'last7', label: '7 derniers jours', short: '7j' }, { value: 'last30', label: '30 derniers jours', short: '30j' }, { value: 'last90', label: '90 derniers jours', short: '90j' }];
   const morePeriods: PeriodChoice<Period>[] = [{ value: 'today', label: "Aujourd'hui", short: 'Auj.' }, { value: 'month', label: 'Ce mois-ci', short: 'Mois' }, { value: 'year', label: 'Cette année', short: 'Année' }, { value: 'custom', label: 'Personnalisé', short: 'Perso' }];
   const changeSection = (next: AdminSection) => {
-    setSection(next);
-    setSearch('');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (next === section && !selectedUserId && !params.get('agency')) return;
+    // Nouvelle entrée d'historique : « retour » ramène à la section précédente, à la même position.
+    setParam({ s: next === 'stats' ? null : next, q: null, user: null, agency: null, uf: null, lf: null }, { push: true });
   };
   const badges = { reports: reportsCount };
 
@@ -493,8 +522,7 @@ export function AdminPage() {
                             if (window.confirm(`Supprimer définitivement le compte de ${selectedUser.firstName} ${selectedUser.lastName} ? Ses annonces de vente resteront publiées sans propriétaire associé.${selectedUser.role === 'AGENCY' ? ' Son magasin et ses véhicules de location seront supprimés.' : ''}`)) {
                               deleteUserMutation.mutate(selectedUser.id, { onSuccess: () => {
                                 if (selectedUserIdRef.current === selectedUser.id) {
-                                  returningToUsersRef.current = true;
-                                  setSelectedUserId(null);
+                                  closeUser();
                                 }
                               } });
                             }

@@ -442,7 +442,7 @@ export function AdminAuditTab() {
   const { data, isLoading, isError, refetch } = useQuery({ queryKey: ['admin-audit'], queryFn: getAdminAudit });
   const needle = search.trim().toLowerCase();
   const entries = (data ?? []).filter((entry) => !needle || `${entry.adminEmail ?? ''} ${entry.action} ${entry.targetType ?? ''} ${entry.targetId ?? ''} ${entry.details ?? ''}`.toLowerCase().includes(needle));
-  const list = useShowMore(entries, 40, needle);
+  const list = useShowMore(entries, 40, needle, 'admin-audit');
   return (
     <section className="space-y-5">
       <AdminSectionHeader title={t("Journal d'audit")} description="Chaque action d’administration, la plus récente en premier (200 dernières).">

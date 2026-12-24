@@ -17,6 +17,17 @@ import { ErrorPanel } from '../components/StatusPanels';
 import { CatalogSkeleton, ListingCardSkeleton } from '../components/Skeletons';
 import { ListingCard } from '../components/listing/ListingCard';
 import { CategoryWheel } from '../components/CategoryWheel';
+
+const CATALOG_UI_KEY = 'speedshift-catalog-ui';
+type CatalogUi = { sort?: string; filtersOpen?: boolean; filters?: Record<string, string> };
+function readCatalogUi(): CatalogUi | null {
+  try {
+    const parsed = JSON.parse(sessionStorage.getItem(CATALOG_UI_KEY) ?? 'null') as CatalogUi | null;
+    return parsed && typeof parsed === 'object' ? parsed : null;
+  } catch {
+    return null;
+  }
+}
 import { revealSearch } from '../lib/searchFocus';
 
 export function CatalogBanner() {
@@ -96,10 +107,15 @@ export function CatalogPage() {
   const [city, setCity] = useState(searchParams.get('city') ?? '');
   const appliedQuery = searchParams.get('query') ?? '';
   const appliedCity = searchParams.get('city') ?? '';
-  const [sort, setSort] = useState('newest');
-  const [filtersOpen, setFiltersOpen] = useState(false);
   const emptyFilters = { priceMin: '', priceMax: '', yearMin: '', yearMax: '', mileageMax: '', fuel: '', transmission: '', availability: '' };
-  const [filters, setFilters] = useState(emptyFilters);
+  // Tri et filtres gardés pour l'onglet : en revenant d'une annonce, on retrouve la même liste (et la même position).
+  const [savedUi] = useState(readCatalogUi);
+  const [sort, setSort] = useState(savedUi?.sort ?? 'newest');
+  const [filtersOpen, setFiltersOpen] = useState(savedUi?.filtersOpen ?? false);
+  const [filters, setFilters] = useState<typeof emptyFilters>({ ...emptyFilters, ...savedUi?.filters });
+  useEffect(() => {
+    try { sessionStorage.setItem(CATALOG_UI_KEY, JSON.stringify({ sort, filtersOpen, filters })); } catch { /* stockage indisponible */ }
+  }, [sort, filtersOpen, filters]);
   const setFilter = (field: keyof typeof emptyFilters, value: string) => setFilters((previous) => ({ ...previous, [field]: value }));
   const selectCity = (next: string) => {
     setCity(next);
@@ -118,7 +134,9 @@ export function CatalogPage() {
     queryFn: ({ pageParam }) => getListings(listingFilters, pageParam),
     initialPageParam: 0,
     getNextPageParam: (last) => (last.page + 1 < last.totalPages ? last.page + 1 : undefined),
-    placeholderData: keepPreviousData
+    placeholderData: keepPreviousData,
+    // Garde les pages déjà chargées 30 min : au retour d'une annonce, la liste réapparaît telle quelle.
+    gcTime: 30 * 60_000
   });
   const { isLoading } = listingsQuery;
   const data = listingsQuery.data?.pages.flatMap((page) => page.content);

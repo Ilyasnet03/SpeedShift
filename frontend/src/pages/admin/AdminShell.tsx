@@ -399,10 +399,23 @@ export function AdminListItem({ children, className = '' }: { children: ReactNod
 }
 
 /** Affichage progressif des longues listes (fluide sur téléphone). */
-export function useShowMore<T>(items: T[], step = 30, resetKey: unknown = null) {
-  const [count, setCount] = useState(step);
-  useEffect(() => setCount(step), [resetKey, step]);
-  return { visible: items.slice(0, count), rest: Math.max(0, items.length - count), more: () => setCount((value) => value + step), total: items.length };
+export function useShowMore<T>(items: T[], step = 30, resetKey: unknown = null, storageKey?: string) {
+  // Avec storageKey, le nombre affiché est gardé pour l'onglet : au retour, la liste a la même longueur
+  // et la position de défilement peut être remise.
+  const fullKey = storageKey ? `speedshift-more:${storageKey}:${String(resetKey)}` : null;
+  const read = () => {
+    if (!fullKey) return step;
+    try { return Math.max(step, Number(sessionStorage.getItem(fullKey)) || 0); } catch { return step; }
+  };
+  const [count, setCount] = useState(read);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => setCount(read()), [resetKey, step, fullKey]);
+  const more = () => setCount((value) => {
+    const next = value + step;
+    if (fullKey) { try { sessionStorage.setItem(fullKey, String(next)); } catch { /* ignoré */ } }
+    return next;
+  });
+  return { visible: items.slice(0, count), rest: Math.max(0, items.length - count), more, total: items.length };
 }
 export function ShowMoreButton({ rest, onClick, step = 30 }: { rest: number; onClick: () => void; step?: number }) {
   if (rest <= 0) return null;

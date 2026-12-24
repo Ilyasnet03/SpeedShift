@@ -19,6 +19,7 @@ import { isBoostDue } from './lib/boost';
 import { Header } from './components/layout/Header';
 import { Footer } from './components/layout/Footer';
 import { BottomNavigation } from './components/layout/BottomNavigation';
+import { useScrollRestoration } from './hooks/useScrollRestoration';
 import { RequireAuth } from './components/RequireAuth';
 import { ListingCard } from './components/listing/ListingCard';
 import { BoostOffer } from './components/BoostOffer';
@@ -48,6 +49,7 @@ function App() {
   const location = useLocation();
   const navigationType = useNavigationType();
   useDocumentDirection();
+  useScrollRestoration();
   // Nouvelle page (annonce, etc.) : on arrive en haut. Retour arrière : le navigateur garde la position.
   useEffect(() => {
     const focusSearch = (location.state as { focusSearch?: boolean } | null)?.focusSearch;

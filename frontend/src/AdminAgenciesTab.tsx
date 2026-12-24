@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { assetUrl, deleteAdminUser, getAdminAgencies, setAdminAgencyPlan, setAdminUserEnabled, setAgencyVehicleLimit, type AdminAgency, type AgencyPlanTier } from './services/api';
 import { AGENCY_PRO_LIMIT, AgencyBadge } from './lib/agencyPlans';
 import { ArrowLeft, ChevronRight, ExternalLink, Store, Trash2 } from 'lucide-react';
@@ -132,7 +132,19 @@ type AgencyFilter = 'all' | 'paid' | 'free' | 'suspended';
 export function AdminAgenciesTab() {
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<AgencyFilter>('all');
-  const [selectedId, setSelectedId] = useState<number | null>(null);
+  // Agence ouverte dans l'adresse : « retour » ramène à la liste, à la même position.
+  const [params, setParams] = useSearchParams();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const selectedId = Number(params.get('agency')) || null;
+  const setSelectedId = (id: number | null) => {
+    if (id === null && (location.state as { adminBack?: boolean } | null)?.adminBack) { navigate(-1); return; }
+    setParams((previous) => {
+      const next = new URLSearchParams(previous);
+      if (id === null) next.delete('agency'); else next.set('agency', String(id));
+      return next;
+    }, { replace: id === null, state: id === null ? undefined : { adminBack: true } });
+  };
   const query = useQuery({ queryKey: ['admin', 'agencies'], queryFn: getAdminAgencies });
   const selected = query.data?.find((agency) => agency.userId === selectedId);
   const matching = (query.data ?? []).filter((agency) => `${agency.store?.name ?? ''} ${agency.store?.city ?? ''} ${agency.store?.email ?? ''} ${agency.store?.phone ?? ''} ${agency.firstName} ${agency.lastName} ${agency.accountEmail} ${agency.accountPhone ?? ''}`.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()));
