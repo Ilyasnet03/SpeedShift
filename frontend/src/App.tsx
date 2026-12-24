@@ -105,7 +105,7 @@ function App() {
   }, [effectiveTheme, theme]);
 
   return (
-    <div className="app-shell min-h-screen bg-carbon text-stone">
+    <div className={`app-shell min-h-screen bg-carbon text-stone${location.pathname === '/admin' ? ' is-admin' : ''}`}>
       <Header theme={effectiveTheme} onToggleTheme={() => setTheme(effectiveTheme === 'dark' ? 'light' : 'dark')} />
       <MutationIndicator />
       <MessageNotifier icon={logoSpeedshift} />
@@ -149,7 +149,7 @@ function App() {
       </main>
       <Footer />
       <CompareBar />
-      <BottomNavigation />
+      {location.pathname !== '/admin' && <BottomNavigation />}
       <CookieConsent />
       <PwaPrompts />
     </div>

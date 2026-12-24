@@ -1,7 +1,7 @@
 import { useEffect, useState, type ChangeEvent, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Check, Copy, Gift, LayoutList, Link2, MapPin, MessageCircle, Pencil, Phone, Plus, Eye, MessagesSquare, Share2, Store, TrendingUp } from 'lucide-react';
+import { Check, Copy, Gift, LayoutList, Link2, MapPin, MessageCircle, Pencil, Phone, Plus, Eye, MessagesSquare, Share2, Store, TrendingUp, Crown, BadgeCheck, Zap } from 'lucide-react';
 import { assetUrl, checkStoreSlug, storeShareUrl, storeUrl, type DealerStore, getAdminBoosts, getAdminListings, getAdminUsers, getMyListings, getMyListingStats, getProReport, getProStatus, getPublicStore, getReferral, saveDealerStore, setAdminListingBoost, setAdminListingOption, setAdminUserPremium, setAdminUserPro, uploadImage, type AdminUser, type DealerStoreInput, type ListingOption, type MonthReport } from './services/api';
 import { useAuthStore } from './store/authStore';
 import { SUPPORT_PHONE, whatsappUrl } from './lib/whatsapp';
@@ -13,6 +13,9 @@ import { useT } from './lib/i18n';
 import { setPageMeta } from './lib/seo';
 import { statusLabels } from './lib/listingUtils';
 import { MyListingsManager } from './pages/MyListingsPage';
+import { AnimatePresence, motion } from 'framer-motion';
+import { KpiCard } from './components/charts';
+import { AdminCard, AdminEmpty, AdminFilters, AdminList, AdminListItem, AdminSearch, AdminSectionHeader, Avatar, StatusChip } from './pages/admin/AdminShell';
 
 const fieldClass = 'w-full rounded-xl border border-white/10 bg-[#0d0f10] p-3 text-white';
 const panelClass = 'rounded-[28px] border border-white/10 bg-[#121416] p-5 sm:p-6';
@@ -452,7 +455,7 @@ const extendFrom = (current: string | null | undefined, days: number) => {
   const base = isFuture(current) ? new Date(current as string).getTime() : Date.now();
   return new Date(base + days * DAY_MS).toISOString();
 };
-const smallBtn = 'rounded-full border border-white/15 px-3 py-1.5 text-xs text-white disabled:opacity-50';
+const smallBtn = 'admin-button admin-button--sm disabled:opacity-50';
 
 type Plan = 'premium' | 'pro' | 'pro_plus' | 'boost' | 'options';
 
@@ -492,71 +495,80 @@ export function AdminSubscriptionsTab() {
   const userName = (id: number | null) => { const u = (users.data ?? []).find((item) => item.id === id); return u ? `${u.firstName} ${u.lastName}` : ''; };
 
   return (
-    <section className="space-y-6">
-      <div className={`${panelClass} space-y-4`}>
-        <h2 className="font-display text-2xl uppercase text-white">Activer un abonnement ou un boost</h2>
-        <div className="flex flex-wrap gap-2">
-          {PLAN_TABS.map(([item, label]) => (
-            <button key={item} type="button" aria-pressed={plan === item} onClick={() => changePlan(item)}
-              className={`rounded-full border px-4 py-2 text-sm ${plan === item ? 'border-ember bg-ember text-white' : 'border-white/15 text-stone'}`}>
-              {label}
-            </button>
-          ))}
-        </div>
-        {plan !== 'options' ? (
-          <div className="flex flex-wrap items-center gap-2 text-sm text-stone">
-            <span>Durée :</span>
-            {durations.map((value) => (
-              <button key={value} type="button" aria-pressed={days === value} onClick={() => setDays(value)}
-                className={`rounded-full border px-3 py-1.5 text-xs ${days === value ? 'border-amber-400 text-amber-300' : 'border-white/15 text-stone'}`}>{durationLabel(value)}</button>
-            ))}
-          </div>
-        ) : (
-          <p className="text-xs text-stone">{LISTING_OPTIONS.map((option) => `${option.label} : ${option.price} DH${option.days ? ` / ${option.days} j` : ''}`).join(' · ')}</p>
-        )}
-        <input value={search} onChange={(event) => setSearch(event.target.value)} className={fieldClass}
-          placeholder={forListings ? 'Rechercher une annonce (n°, titre, vendeur)…' : 'Rechercher un utilisateur (nom, email, téléphone)…'} />
-        {needle && !forListings && (
-          <ul className="space-y-2">
-            {userMatches.map((user) => (
-              <li key={user.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 p-3 text-sm">
-                <span className="text-white">{user.firstName} {user.lastName} <span className="text-xs text-stone">· {user.email}{user.phone ? ` · ${user.phone}` : ''}</span></span>
-                <button type="button" disabled={run.isPending} className={smallBtn} onClick={() => activateUser(user)}>Activer {planLabel} · {durationLabel(days)}</button>
-              </li>
-            ))}
-            {userMatches.length === 0 && <li className="text-sm text-stone">Aucun utilisateur trouvé.</li>}
-          </ul>
-        )}
-        {needle && forListings && (
-          <ul className="space-y-2">
-            {listingMatches.map((listing) => (
-              <li key={listing.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 p-3 text-sm">
-                <span className="text-white">#{listing.id} {listing.title} <span className="text-xs text-stone">· {listing.sellerName ?? 'Vendeur inconnu'}</span></span>
-                {plan === 'boost' ? (
-                  <button type="button" disabled={run.isPending} className={smallBtn} onClick={() => run.mutate(() => setAdminListingBoost(listing.id, days))}>Booster +{days} j</button>
-                ) : (
-                  <span className="flex flex-wrap gap-2">
-                    {LISTING_OPTIONS.map((option) => (
-                      <button key={option.id} type="button" disabled={run.isPending} className={smallBtn} onClick={() => applyOption(listing.id, option.id)}>
-                        {option.label}{option.days ? ` +${option.days} j` : ''}
-                      </button>
-                    ))}
-                    {(['URGENT', 'SHOWCASE'] as ListingOption[]).map((option) => (
-                      <button key={`off-${option}`} type="button" disabled={run.isPending} className="rounded-full border border-red-500/40 px-3 py-1.5 text-xs text-red-400 disabled:opacity-50" onClick={() => run.mutate(() => setAdminListingOption(listing.id, option, 0))}>
-                        Retirer {option === 'URGENT' ? 'Urgent' : 'Vitrine'}
-                      </button>
-                    ))}
-                  </span>
-                )}
-              </li>
-            ))}
-            {listingMatches.length === 0 && <li className="text-sm text-stone">Aucune annonce trouvée.</li>}
-          </ul>
-        )}
-        {notice && <p role="status" className="text-sm text-emerald-400">{notice}</p>}
+    <section className="space-y-5">
+      <AdminSectionHeader title="Abonnements & Boosts" description="Activez un abonnement, un boost ou une option après réception du paiement." />
+      <div className="grid grid-cols-3 gap-3">
+        <KpiCard label="Premium actifs" icon={<Crown size={15} />} value={premiumUsers.length} />
+        <KpiCard label="Pro & Pro+" icon={<BadgeCheck size={15} />} value={proUsers.length} />
+        <KpiCard label="Boosts en cours" icon={<Zap size={15} />} value={activeBoosts.length} />
       </div>
+      <AdminCard title="Activer" subtitle="1. Choisissez l’offre  2. la durée  3. le compte ou l’annonce.">
+        <div className="space-y-4">
+          <div className="admin-filters-wrap"><AdminFilters id="sub-plan" label="Offre" value={plan} onChange={changePlan} options={PLAN_TABS.map(([value, label]) => ({ value, label }))} /></div>
+          {plan !== 'options' ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-medium uppercase tracking-[0.14em] text-stone">Durée</span>
+              <div className="admin-pills" role="group" aria-label="Durée">
+                {durations.map((value) => (
+                  <button key={value} type="button" aria-pressed={days === value} onClick={() => setDays(value)}>
+                    {days === value && <motion.span layoutId="sub-duration" className="admin-pills__pill" transition={{ type: 'spring', stiffness: 480, damping: 36 }} />}
+                    <span className="relative">{durationLabel(value)}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <p className="text-xs text-stone">{LISTING_OPTIONS.map((option) => `${option.label} : ${option.price} DH${option.days ? ` / ${option.days} j` : ''}`).join(' · ')}</p>
+          )}
+          <AdminSearch value={search} onChange={setSearch} label={forListings ? 'Rechercher une annonce' : 'Rechercher un utilisateur'}
+            placeholder={forListings ? 'Annonce : n°, titre, vendeur…' : 'Utilisateur : nom, e-mail, téléphone…'} />
+          {needle && !forListings && (
+            userMatches.length === 0 ? <AdminEmpty>Aucun utilisateur trouvé.</AdminEmpty> : (
+              <AdminList>
+                {userMatches.map((user) => (
+                  <AdminListItem key={user.id}>
+                    <div className="flex flex-wrap items-center gap-3">
+                      <Avatar first={user.firstName} last={user.lastName} />
+                      <span className="min-w-0 flex-1"><span className="block truncate text-white">{user.firstName} {user.lastName}</span><span className="block truncate text-xs text-stone">{user.email}{user.phone ? ` · ${user.phone}` : ''}</span></span>
+                      <button type="button" disabled={run.isPending} className="admin-button admin-button--accent w-full justify-center disabled:opacity-50 sm:w-auto" onClick={() => activateUser(user)}>Activer {planLabel} · {durationLabel(days)}</button>
+                    </div>
+                  </AdminListItem>
+                ))}
+              </AdminList>
+            )
+          )}
+          {needle && forListings && (
+            listingMatches.length === 0 ? <AdminEmpty>Aucune annonce trouvée.</AdminEmpty> : (
+              <AdminList>
+                {listingMatches.map((listing) => (
+                  <AdminListItem key={listing.id}>
+                    <p className="truncate text-white">#{listing.id} {listing.title} <span className="text-xs text-stone">· {listing.sellerName ?? 'Vendeur inconnu'}</span></p>
+                    {plan === 'boost' ? (
+                      <button type="button" disabled={run.isPending} className="admin-button admin-button--accent mt-2 w-full justify-center disabled:opacity-50 sm:w-auto" onClick={() => run.mutate(() => setAdminListingBoost(listing.id, days))}><Zap size={14} aria-hidden="true" /> Booster +{days} j</button>
+                    ) : (
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        {LISTING_OPTIONS.map((option) => (
+                          <button key={option.id} type="button" disabled={run.isPending} className={smallBtn} onClick={() => applyOption(listing.id, option.id)}>
+                            {option.label}{option.days ? ` +${option.days} j` : ''}
+                          </button>
+                        ))}
+                        {(['URGENT', 'SHOWCASE'] as ListingOption[]).map((option) => (
+                          <button key={`off-${option}`} type="button" disabled={run.isPending} className={`${smallBtn} admin-button--danger`} onClick={() => run.mutate(() => setAdminListingOption(listing.id, option, 0))}>
+                            Retirer {option === 'URGENT' ? 'Urgent' : 'Vitrine'}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </AdminListItem>
+                ))}
+              </AdminList>
+            )
+          )}
+          <AnimatePresence>{notice && <motion.p key={notice} role="status" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className={`text-sm ${run.isError ? 'text-red-400' : 'text-emerald-400'}`}>{notice}</motion.p>}</AnimatePresence>
+        </div>
+      </AdminCard>
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid gap-4 xl:grid-cols-3">
         <ActiveList title={`Premium actifs (${premiumUsers.length})`} empty="Aucun abonnement Premium actif.">
           {premiumUsers.map((u) => (
             <ActiveRow key={u.id} label={`${u.firstName} ${u.lastName}`} sub={u.email} until={u.premiumUntil}
@@ -586,21 +598,23 @@ export function AdminSubscriptionsTab() {
 function ActiveList({ title, empty, children }: { title: string; empty: string; children: ReactNode }) {
   const items = Array.isArray(children) ? children : [children];
   return (
-    <div className={`${panelClass} space-y-3`}>
-      <h3 className="font-display text-lg uppercase text-white">{title}</h3>
-      {items.filter(Boolean).length === 0 ? <p className="text-sm text-stone">{empty}</p> : <ul className="space-y-2">{children}</ul>}
-    </div>
+    <AdminCard title={title} as="h3">
+      {items.filter(Boolean).length === 0 ? <AdminEmpty>{empty}</AdminEmpty> : <ul className="divide-y divide-white/5">{children}</ul>}
+    </AdminCard>
   );
 }
 
 function ActiveRow({ label, sub, until, onExtend, onRemove, busy, extendLabel = '+30 j' }: { label: string; sub: string; until: string | null; onExtend: () => void; onRemove: () => void; busy: boolean; extendLabel?: string }) {
+  const daysLeft = until ? Math.max(0, Math.ceil((new Date(until).getTime() - Date.now()) / DAY_MS)) : 0;
   return (
-    <li className="space-y-2 rounded-xl border border-white/10 p-3 text-sm">
-      <p className="text-white">{label}</p>
-      <p className="text-xs text-stone">{sub} · jusqu’au {fmtDate(until)}</p>
+    <li className="space-y-2 py-3 text-sm first:pt-0 last:pb-0">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0"><p className="truncate text-white">{label}</p><p className="truncate text-xs text-stone">{sub}{sub ? ' · ' : ''}jusqu’au {fmtDate(until)}</p></div>
+        <StatusChip tone={daysLeft <= 3 ? 'danger' : daysLeft <= 7 ? 'warning' : 'success'}>{daysLeft} j</StatusChip>
+      </div>
       <div className="flex gap-2">
         <button type="button" disabled={busy} onClick={onExtend} className={smallBtn}>Prolonger {extendLabel}</button>
-        <button type="button" disabled={busy} onClick={onRemove} className="rounded-full border border-red-500/40 px-3 py-1.5 text-xs text-red-400 disabled:opacity-50">Retirer</button>
+        <button type="button" disabled={busy} onClick={onRemove} className={`${smallBtn} admin-button--danger`}>Retirer</button>
       </div>
     </li>
   );

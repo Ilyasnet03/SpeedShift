@@ -1,9 +1,9 @@
-import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { CalendarDays, Clock, Eye, Flag, Megaphone, MessagesSquare, Tag, UserPlus, Users } from 'lucide-react';
+import { CalendarDays, Clock, Eye, Flag, Megaphone, MessageCircle, MessagesSquare, Tag, UserPlus, Users } from 'lucide-react';
 import { type AdminActivityStats, type AdminDashboardStats, type AdminListing, type AdminListingView, type AdminOverview, type AdminSiteVisit, type AdminUser, type VisitorStats } from '../../services/api';
 import { formatPrice } from '../../lib/listingUtils';
 import { ColumnChart, DataDetails, Delta, DonutChart, formatNumber, KpiCard, RankList, TrendChart } from '../../components/charts';
+import { AdminCard } from './AdminShell';
 import { daysBetween, deviceFromUserAgent, formatDuration, pageLabel, shiftDay } from './adminUtils';
 
 type Section = 'users' | 'listings' | 'views' | 'visits' | 'reports';
@@ -11,20 +11,7 @@ type Section = 'users' | 'listings' | 'views' | 'visits' | 'reports';
 const fmtDate = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
 const fmtDateTime = (value: string | null) => (value ? new Date(value).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—');
 
-function Card({ title, subtitle, action, children, className = '' }: { title: string; subtitle?: string; action?: ReactNode; children: ReactNode; className?: string }) {
-  return (
-    <article className={`admin-card ${className}`}>
-      <header className="mb-4 flex items-start justify-between gap-3">
-        <div>
-          <h2 className="admin-card__title">{title}</h2>
-          {subtitle && <p className="admin-card__subtitle">{subtitle}</p>}
-        </div>
-        {action}
-      </header>
-      {children}
-    </article>
-  );
-}
+const Card = AdminCard;
 
 const SeeAll = ({ onClick }: { onClick: () => void }) => (
   <button type="button" onClick={onClick} className="press shrink-0 rounded-full px-2.5 py-1 text-xs font-medium text-ember hover:bg-ember/10">Tout voir</button>
@@ -103,9 +90,22 @@ export function DashboardOverview({ stats, overview, users, listings, views, vis
         {topPages[0] && <> et la page la plus vue est <strong>{topPages[0][0]}</strong></>}.
       </p>
 
+      {/* L'essentiel : les 4 chiffres à surveiller, visibles d'un coup d'œil sur téléphone */}
+      <div className="space-y-3">
+        <h2 className="admin-eyebrow">L'essentiel (30 j)</h2>
+        <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+          <KpiCard label="Vues d'annonces" icon={<Eye size={15} />} value={formatNumber(views30)} hint="30 derniers jours" />
+          <KpiCard label="Contacts" icon={<MessageCircle size={15} />} value={formatNumber(contacts30)} hint={`${formatNumber(overview?.whatsapp30Days ?? 0)} WhatsApp · ${formatNumber(overview?.calls30Days ?? 0)} appels`} />
+          <KpiCard label="Conversations" icon={<MessagesSquare size={15} />} value={formatNumber(overview?.conversations ?? 0)} hint={`${formatNumber(overview?.messages ?? 0)} messages`} />
+          <button type="button" onClick={() => onOpen('reports')} className="press block h-full w-full rounded-[18px] text-left">
+            <KpiCard label="Signalements" icon={<Flag size={15} />} value={formatNumber(overview?.openReports ?? 0)} hint={`${overview?.totalReports ?? 0} au total · traiter →`} tone={(overview?.openReports ?? 0) > 0 ? 'alert' : undefined} />
+          </button>
+        </div>
+      </div>
+
       {/* Trafic */}
       <div className="space-y-3">
-        <h2 className="text-xs font-semibold uppercase tracking-[0.2em] text-stone/70">Trafic</h2>
+        <h2 className="admin-eyebrow">Trafic</h2>
         <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
           <KpiCard label="Visiteurs aujourd'hui" icon={<Users size={15} />} value={formatNumber(visitorStats.todayVisitors)} delta={<Delta current={visitorStats.todayVisitors} previous={yesterdayCount} label="vs hier" />} spark={last14} />
           <KpiCard label="Moyenne par jour" icon={<CalendarDays size={15} />} value={average.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} delta={<Delta current={average} previous={previousAverage} />} hint={previousAverage === null ? 'Pas de période précédente conservée' : undefined} spark={singleDay ? undefined : total} />
@@ -142,16 +142,12 @@ export function DashboardOverview({ stats, overview, users, listings, views, vis
 
       {/* Marketplace */}
       <div className="space-y-3">
-        <h2 className="text-xs font-semibold uppercase tracking-[0.2em] text-stone/70">Marketplace</h2>
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+        <h2 className="admin-eyebrow">Marketplace</h2>
+        <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
           <KpiCard label="Annonces en ligne" icon={<Megaphone size={15} />} value={formatNumber(stats.publishedListings)} hint={`${overview?.newListingsLast7Days ?? 0} nouvelles en 7 j`} />
           <KpiCard label="Utilisateurs" icon={<Users size={15} />} value={formatNumber(stats.totalUsers)} hint={`${stats.activeUsers} actifs · ${stats.disabledUsers} suspendus`} />
           <KpiCard label="Inscrits (30 j)" icon={<UserPlus size={15} />} value={formatNumber(stats.newUsersLast30Days)} hint={`${overview?.newUsersLast7Days ?? 0} cette semaine`} />
-          <KpiCard label="Conversations" icon={<MessagesSquare size={15} />} value={formatNumber(overview?.conversations ?? 0)} hint={`${formatNumber(overview?.messages ?? 0)} messages`} />
           <KpiCard label="Prix moyen" icon={<Tag size={15} />} value={formatPrice(stats.averagePublishedPrice)} hint="Annonces publiées" />
-          <button type="button" onClick={() => onOpen('reports')} className="press block h-full w-full rounded-[18px] text-left">
-            <KpiCard label="Signalements ouverts" icon={<Flag size={15} />} value={formatNumber(overview?.openReports ?? 0)} hint={`${overview?.totalReports ?? 0} au total · traiter →`} />
-          </button>
         </div>
       </div>
 
@@ -186,7 +182,7 @@ export function DashboardOverview({ stats, overview, users, listings, views, vis
           })} />
         </Card>
         <Card title="Annonces par ville">
-          <RankList items={byCity.map(([city, count]) => ({ key: city, label: city, value: count }))} total={listings.length} />
+          <RankList items={byCity.map(([city, count]) => ({ key: city, label: city, value: count }))} total={listings.length} expandable />
         </Card>
         <Card title="Vendeurs les plus actifs">
           <RankList items={(overview?.topSellers ?? []).map((seller) => ({ key: seller.sellerName, label: seller.sellerName, value: seller.listings }))} format={(value) => `${formatNumber(value)} ann.`} />

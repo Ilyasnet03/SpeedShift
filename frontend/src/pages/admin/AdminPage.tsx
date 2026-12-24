@@ -1,11 +1,10 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, ChevronRight, Download, Flag, Printer, RefreshCw, UserRound } from 'lucide-react';
-import { motion } from 'framer-motion';
+import { Activity, ArrowLeft, CalendarDays, ChevronRight, Clock, ExternalLink, Eye, FileSpreadsheet, Flag, ImageOff, MoreHorizontal, Printer, RefreshCw, Trash2, Zap } from 'lucide-react';
+import { MotionConfig, motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import { type AdminListingStatus, type AdminUser, deleteAdminListing, deleteAdminUser, getAdminActivity, getAdminListings, getAdminListingViews, getAdminOverview, getAdminSiteVisits, getAdminStats, getAdminUsers, getVisitorStats, setAdminListingBoost, setAdminListingStatus, setAdminUserCertification, setAdminUserEnabled, setAdminUserPremium, setAdminUserPro, setAdminUserRole } from '../../services/api';
 import { useAuthStore } from '../../store/authStore';
-import { useT } from '../../lib/i18n';
 import { LoadingImage } from '../../LoadingImage';
 import { AdminAgenciesTab } from '../../AdminAgenciesTab';
 import { AdminSubscriptionsTab } from '../../growth';
@@ -15,10 +14,11 @@ import { formatPrice, getListingFirstImage } from '../../lib/listingUtils';
 import { ErrorPanel, LoadingPanel } from '../../components/StatusPanels';
 import { CertifiedBadge } from '../../components/listing/ListingCard';
 import { PRO_TRIAL_DAYS } from '../../lib/subscriptionOffers';
-import { AreaChart } from '../../components/charts';
+import { AreaChart, DataDetails, formatNumber, KpiCard } from '../../components/charts';
 import { AdminViewAdjustment } from '../ListingDetailPage';
 import { deviceFromUserAgent, formatDuration, localDay, pageLabel, type Period, periodRange } from './adminUtils';
 import { DashboardOverview } from './DashboardOverview';
+import { ADMIN_SECTIONS, AdminBottomBar, AdminCard, AdminDrawer, AdminEmpty, AdminFilters, AdminList, AdminListItem, AdminSearch, type AdminSection, AdminSectionHeader, AdminSidebar, AdminTopBar, AdminView, Avatar, type ChipTone, CompactPeriod, ExportMenu, type PeriodChoice, ShowMoreButton, StatusChip, useShowMore } from './AdminShell';
 
 export function UserPremiumControls({ user, refresh }: { user: AdminUser; refresh: () => Promise<void> }) {
   const [expiresAt, setExpiresAt] = useState('');
@@ -46,43 +46,96 @@ export function UserPremiumControls({ user, refresh }: { user: AdminUser; refres
     setValidationError('');
     premium.mutate(date.toISOString());
   };
+  const proActive = Boolean(user.proUntil && new Date(user.proUntil).getTime() > Date.now());
   return (
-    <div className="admin-premium-controls space-y-2">
-      <p className={active ? 'text-amber-400' : 'text-stone/70'}>
-        {active && user.premiumUntil ? `Premium jusqu’au ${new Date(user.premiumUntil).toLocaleString('fr-MA')}` : 'Premium inactif'}
-      </p>
-      <form onSubmit={submit} className="flex flex-wrap gap-2">
-        <label className="sr-only" htmlFor={`premium-expiry-${user.id}`}>Expiration du premium pour {user.firstName} {user.lastName}</label>
-        <input id={`premium-expiry-${user.id}`} type="datetime-local" value={expiresAt} onChange={(event) => setExpiresAt(event.target.value)} required className="rounded-xl border border-white/10 bg-[#0d0f10] p-2 text-xs text-white" />
-        <button type="submit" disabled={premium.isPending} className="rounded-full border border-amber-400/40 px-3 py-2 text-xs text-white disabled:opacity-50">{active ? 'Modifier' : 'Activer'}</button>
-        {user.premiumUntil && <button type="button" disabled={premium.isPending} onClick={() => premium.mutate(null)} className="rounded-full border border-white/10 px-3 py-2 text-xs text-white disabled:opacity-50">Retirer premium</button>}
-      </form>
-      <button type="button" disabled={certification.isPending} onClick={() => certification.mutate(!user.speedshiftCertified)} className="rounded-full border border-blue-400/40 px-3 py-2 text-xs text-white disabled:opacity-50">
-        {user.speedshiftCertified ? 'Retirer la certification' : 'Certifier SpeedShift'}
-      </button>
-      <div className="flex flex-wrap items-center gap-2">
-        <span className={user.proUntil && new Date(user.proUntil).getTime() > Date.now() ? 'text-amber-400' : 'text-stone/70'}>
-          {user.proUntil && new Date(user.proUntil).getTime() > Date.now() ? `${user.proPlan === 'PRO_PLUS' ? 'Pro+' : 'Pro'} jusqu’au ${new Date(user.proUntil).toLocaleDateString('fr-MA')}` : 'Pro inactif'}
-        </span>
-        <button type="button" disabled={pro.isPending} onClick={() => pro.mutate({ until: new Date(Date.now() + 30 * 86400000).toISOString(), plan: 'PRO' })} className="rounded-full border border-amber-400/40 px-3 py-2 text-xs text-white disabled:opacity-50">Pro 30 j (249 DH)</button>
-        <button type="button" disabled={pro.isPending} onClick={() => pro.mutate({ until: new Date(Date.now() + 30 * 86400000).toISOString(), plan: 'PRO_PLUS' })} className="rounded-full border border-amber-400/40 px-3 py-2 text-xs text-white disabled:opacity-50">Pro+ 30 j (499 DH)</button>
-        <button type="button" disabled={pro.isPending} onClick={() => pro.mutate({ until: new Date(Date.now() + PRO_TRIAL_DAYS * 86400000).toISOString(), plan: 'PRO' })} className="rounded-full border border-emerald-400/40 px-3 py-2 text-xs text-white disabled:opacity-50">Essai Pro {PRO_TRIAL_DAYS} j</button>
-        {user.proUntil && <button type="button" disabled={pro.isPending} onClick={() => pro.mutate({ until: null })} className="rounded-full border border-white/10 px-3 py-2 text-xs text-white disabled:opacity-50">Retirer Pro</button>}
+    <div className="admin-premium-controls grid gap-3 lg:grid-cols-3">
+      <div className="admin-subpanel">
+        <div className="flex items-center justify-between gap-2">
+          <p className="admin-subpanel__title">Premium</p>
+          <StatusChip tone={active ? 'warning' : 'neutral'}>{active ? 'Actif' : 'Inactif'}</StatusChip>
+        </div>
+        <p className="text-xs text-stone">{active && user.premiumUntil ? `Jusqu’au ${new Date(user.premiumUntil).toLocaleString('fr-MA')}` : 'Choisissez une date de fin.'}</p>
+        <form onSubmit={submit} className="space-y-2">
+          <label className="sr-only" htmlFor={`premium-expiry-${user.id}`}>Expiration du premium pour {user.firstName} {user.lastName}</label>
+          <input id={`premium-expiry-${user.id}`} type="datetime-local" value={expiresAt} onChange={(event) => setExpiresAt(event.target.value)} required className="admin-select" />
+          <div className="flex flex-wrap gap-2">
+            <button type="submit" disabled={premium.isPending} className="admin-button admin-button--accent disabled:opacity-50">{active ? 'Modifier' : 'Activer'}</button>
+            {user.premiumUntil && <button type="button" disabled={premium.isPending} onClick={() => premium.mutate(null)} className="admin-button disabled:opacity-50">Retirer</button>}
+          </div>
+        </form>
       </div>
-      {user.speedshiftCertified && <CertifiedBadge />}
-      {(validationError || premium.isError || certification.isError) && <p role="alert" className="text-xs text-red-400">{validationError || 'Action impossible. Vérifiez vos droits et réessayez.'}</p>}
+      <div className="admin-subpanel">
+        <div className="flex items-center justify-between gap-2">
+          <p className="admin-subpanel__title">Pro / Pro+</p>
+          <StatusChip tone={proActive ? 'warning' : 'neutral'}>{proActive ? (user.proPlan === 'PRO_PLUS' ? 'Pro+ actif' : 'Pro actif') : 'Inactif'}</StatusChip>
+        </div>
+        <p className="text-xs text-stone">{proActive && user.proUntil ? `Jusqu’au ${new Date(user.proUntil).toLocaleDateString('fr-MA')}` : 'Activez après réception du paiement.'}</p>
+        <div className="grid grid-cols-2 gap-2">
+          <button type="button" disabled={pro.isPending} onClick={() => pro.mutate({ until: new Date(Date.now() + 30 * 86400000).toISOString(), plan: 'PRO' })} className="admin-button justify-center disabled:opacity-50">Pro 30 j</button>
+          <button type="button" disabled={pro.isPending} onClick={() => pro.mutate({ until: new Date(Date.now() + 30 * 86400000).toISOString(), plan: 'PRO_PLUS' })} className="admin-button justify-center disabled:opacity-50">Pro+ 30 j</button>
+          <button type="button" disabled={pro.isPending} onClick={() => pro.mutate({ until: new Date(Date.now() + PRO_TRIAL_DAYS * 86400000).toISOString(), plan: 'PRO' })} className="admin-button justify-center disabled:opacity-50">Essai {PRO_TRIAL_DAYS} j</button>
+          {user.proUntil && <button type="button" disabled={pro.isPending} onClick={() => pro.mutate({ until: null })} className="admin-button admin-button--danger justify-center disabled:opacity-50">Retirer</button>}
+        </div>
+        <p className="text-[11px] text-stone/70">Pro 249 DH · Pro+ 499 DH par mois</p>
+      </div>
+      <div className="admin-subpanel">
+        <div className="flex items-center justify-between gap-2">
+          <p className="admin-subpanel__title">Certification</p>
+          {user.speedshiftCertified ? <CertifiedBadge /> : <StatusChip>Non certifié</StatusChip>}
+        </div>
+        <p className="text-xs text-stone">Le badge SpeedShift rassure les acheteurs sur ce vendeur.</p>
+        <button type="button" disabled={certification.isPending} onClick={() => certification.mutate(!user.speedshiftCertified)} className={`admin-button justify-center disabled:opacity-50 ${user.speedshiftCertified ? 'admin-button--danger' : ''}`}>
+          {user.speedshiftCertified ? 'Retirer la certification' : 'Certifier SpeedShift'}
+        </button>
+      </div>
+      {(validationError || premium.isError || certification.isError || pro.isError) && <p role="alert" className="text-xs text-red-400 lg:col-span-3">{validationError || 'Action impossible. Vérifiez vos droits et réessayez.'}</p>}
     </div>
   );
 }
 
+type UserFilter = 'all' | 'admins' | 'agencies' | 'suspended' | 'paid';
+const USER_FILTERS: [UserFilter, string][] = [['all', 'Tous'], ['paid', 'Premium / Pro'], ['agencies', 'Agences'], ['admins', 'Admins'], ['suspended', 'Suspendus']];
+const isFuture = (value: string | null) => Boolean(value && new Date(value).getTime() > Date.now());
+const USER_FILTER_TEST: Record<UserFilter, (user: AdminUser) => boolean> = {
+  all: () => true,
+  admins: (user) => user.role === 'ADMIN',
+  agencies: (user) => user.role === 'AGENCY',
+  suspended: (user) => !user.enabled,
+  paid: (user) => isFuture(user.premiumUntil) || isFuture(user.proUntil)
+};
+const roleLabel = (role: AdminUser['role']) => (role === 'ADMIN' ? 'Administrateur' : role === 'AGENCY' ? 'Agence' : 'Client');
+
+function UserChips({ user }: { user: AdminUser }) {
+  return (
+    <>
+      {user.role !== 'CLIENT' && <StatusChip tone={user.role === 'ADMIN' ? 'accent' : 'info'}>{roleLabel(user.role)}</StatusChip>}
+      <StatusChip tone={user.enabled ? 'success' : 'danger'}>{user.enabled ? 'Actif' : 'Suspendu'}</StatusChip>
+      {isFuture(user.proUntil) && <StatusChip tone="warning">{user.proPlan === 'PRO_PLUS' ? 'Pro+' : 'Pro'}</StatusChip>}
+      {isFuture(user.premiumUntil) && <StatusChip tone="warning">Premium</StatusChip>}
+      {user.speedshiftCertified && <StatusChip tone="info">Certifié</StatusChip>}
+    </>
+  );
+}
+
+type ListingFilter = 'all' | 'pending' | 'published' | 'reserved' | 'sold' | 'rejected' | 'archived';
+const LISTING_FILTERS: [ListingFilter, string][] = [['all', 'Toutes'], ['pending', 'En attente'], ['published', 'En ligne'], ['reserved', 'Réservées'], ['sold', 'Vendues'], ['rejected', 'Refusées'], ['archived', 'Archivées']];
+const LISTING_STATUS: Record<string, { label: string; tone: ChipTone }> = {
+  pending: { label: 'En attente', tone: 'warning' }, published: { label: 'En ligne', tone: 'success' }, reserved: { label: 'Réservée', tone: 'info' },
+  sold: { label: 'Vendue', tone: 'neutral' }, rejected: { label: 'Refusée', tone: 'danger' }, archived: { label: 'Archivée', tone: 'neutral' }, draft: { label: 'Brouillon', tone: 'neutral' }
+};
+const listingStatus = (status: string | null) => LISTING_STATUS[(status ?? 'pending').toLowerCase()] ?? { label: status ?? '—', tone: 'neutral' as ChipTone };
+const shortDateTime = (value: string) => new Date(value).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+
 export function AdminPage() {
-  const t = useT();
   const currentUserEmail = useAuthStore((state) => state.user?.email);
   const queryClient = useQueryClient();
-  const [section, setSection] = useState<'stats' | 'users' | 'agencies' | 'listings' | 'subscriptions' | 'views' | 'visits' | 'reports' | 'analytics' | 'google' | 'audit'>('stats');
+  const [section, setSection] = useState<AdminSection>('stats');
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const visitsQuery = useQuery({ queryKey: ['admin', 'visits'], queryFn: getAdminSiteVisits, enabled: section === 'visits' || section === 'stats' });
   const visitorStatsQuery = useQuery({ queryKey: ['admin', 'visitor-stats'], queryFn: () => getVisitorStats(), enabled: section === 'visits' || section === 'stats' });
   const [search, setSearch] = useState('');
+  const [userFilter, setUserFilter] = useState<UserFilter>('all');
+  const [listingFilter, setListingFilter] = useState<ListingFilter>('all');
   const [selectedUserId, setSelectedUserId] = useState<number | null>(null);
   const [adjustListingId, setAdjustListingId] = useState('');
   const selectedUserHeadingRef = useRef<HTMLHeadingElement>(null);
@@ -169,6 +222,14 @@ export function AdminPage() {
   const matchingUsers = (usersQuery.data ?? []).filter((user) =>
     `${user.firstName} ${user.lastName} ${user.email} ${user.phone ?? ''}`.toLowerCase().includes(search.toLowerCase())
   );
+  const filteredUsers = matchingUsers.filter(USER_FILTER_TEST[userFilter]);
+  const usersList = useShowMore(filteredUsers, 30, `${search}|${userFilter}`);
+  const searchedListings = (listingsQuery.data ?? []).filter((listing) => `${listing.id} ${listing.title} ${listing.category} ${listing.brand ?? ''} ${listing.model ?? ''} ${listing.sellerName ?? ''} ${listing.city ?? ''}`.toLowerCase().includes(search.toLowerCase()));
+  const filteredListings = listingFilter === 'all' ? searchedListings : searchedListings.filter((listing) => (listing.status ?? 'pending').toLowerCase() === listingFilter);
+  const listingsList = useShowMore(filteredListings, 20, `${search}|${listingFilter}`);
+  const filteredViews = (viewsQuery.data ?? []).filter((view) => `${view.listingTitle} ${view.firstName} ${view.lastName} ${view.email}`.toLowerCase().includes(search.toLowerCase()));
+  const viewsList = useShowMore(filteredViews, 30, search);
+  const visitsList = useShowMore(visitsQuery.data ?? [], 30);
   const mutationError = enabledMutation.isError || roleMutation.isError || deleteUserMutation.isError || listingMutation.isError;
   const reportsCount = overviewQuery.data?.openReports ?? 0;
   const exportCsv = () => {
@@ -192,52 +253,38 @@ export function AdminPage() {
     link.click();
     URL.revokeObjectURL(link.href);
   };
-  const periodOptions: [Period, string][] = [['today', 'Aujourd\'hui'], ['last90', '90 derniers jours'], ['month', 'Ce mois-ci'], ['year', 'Cette année'], ['custom', 'Personnalisé']];
-  const sections: { id: typeof section; label: string }[] = [
-    { id: 'stats', label: 'Dashboard' },
-    { id: 'users', label: 'Utilisateurs' },
-    { id: 'agencies', label: 'Agences' },
-    { id: 'listings', label: 'Annonces' },
-    { id: 'subscriptions', label: 'Abonnements & Boosts' },
-    { id: 'views', label: 'Consultations' },
-    { id: 'visits', label: 'Visiteurs' },
-    { id: 'analytics', label: t('Analyses') },
-    { id: 'google', label: 'Google Analytics' },
-    { id: 'reports', label: t('Signalements') },
-    { id: 'audit', label: t("Journal d'audit") }
-  ];
-  const changeSection = (next: typeof section) => { setSection(next); setSearch(''); };
+  const periodOptions: [Period, string][] = [['today', 'Aujourd\'hui'], ['last7', '7 jours'], ['last30', '30 jours'], ['last90', '90 jours'], ['month', 'Ce mois-ci'], ['year', 'Cette année'], ['custom', 'Personnalisé']];
+  const quickPeriods: PeriodChoice<Period>[] = [{ value: 'last7', label: '7 derniers jours', short: '7j' }, { value: 'last30', label: '30 derniers jours', short: '30j' }, { value: 'last90', label: '90 derniers jours', short: '90j' }];
+  const morePeriods: PeriodChoice<Period>[] = [{ value: 'today', label: "Aujourd'hui", short: 'Auj.' }, { value: 'month', label: 'Ce mois-ci', short: 'Mois' }, { value: 'year', label: 'Cette année', short: 'Année' }, { value: 'custom', label: 'Personnalisé', short: 'Perso' }];
+  const changeSection = (next: AdminSection) => {
+    setSection(next);
+    setSearch('');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+  const badges = { reports: reportsCount };
 
   return (
-    <div className="admin-page space-y-6 sm:space-y-8">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+    <MotionConfig reducedMotion="user">
+    <div className="admin-page admin-shell">
+      <AdminTopBar section={section} onMenu={() => setDrawerOpen(true)}>
+        {section === 'stats' && <CompactPeriod value={period} quick={quickPeriods} more={morePeriods} onChange={setPeriod} />}
+      </AdminTopBar>
+      <AdminDrawer open={drawerOpen} section={section} onSelect={changeSection} onClose={() => setDrawerOpen(false)} badges={badges} />
+      <AdminBottomBar section={section} onSelect={changeSection} onMore={() => setDrawerOpen(true)} badges={badges} />
+
+      <div className="admin-layout">
+      <AdminSidebar section={section} onSelect={changeSection} badges={badges} />
+      <div className="admin-main min-w-0">
+      <div className="admin-hero mb-6 hidden flex-wrap items-end justify-between gap-3 lg:flex">
         <div>
           <div className="text-[11px] font-medium uppercase tracking-[0.22em] text-ember">Administration</div>
-          <h1 className="mt-1 font-display text-3xl uppercase text-white sm:text-4xl">Tableau de bord</h1>
+          <h1 className="admin-hero__title">{section === 'stats' ? 'Tableau de bord' : ADMIN_SECTIONS[section].label}</h1>
         </div>
-        <p className="text-sm text-stone/70">{new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
+        <p className="text-sm text-stone/70 first-letter:uppercase">{new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
       </div>
 
-      <nav aria-label="Sections du dashboard">
-        <label className="block space-y-1.5 sm:hidden">
-          <span className="text-xs font-medium uppercase tracking-wider text-stone">{t('Section du dashboard')}</span>
-          <select value={section} onChange={(event) => {
-            const selected = sections.find((item) => item.id === event.target.value);
-            if (selected) changeSection(selected.id);
-          }} className="w-full rounded-xl border border-white/10 bg-[#121416] px-4 py-3 text-sm font-medium text-white">
-            {sections.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
-          </select>
-        </label>
-        <div className="admin-segmented hidden sm:inline-flex">
-          {sections.map((item) => (
-            <button key={item.id} type="button" aria-pressed={section === item.id} onClick={() => changeSection(item.id)}>
-              {section === item.id && <motion.span layoutId="admin-tab-pill" className="admin-segmented__pill" transition={{ type: 'spring', stiffness: 420, damping: 36 }} />}
-              <span>{item.label}{item.id === 'reports' && reportsCount > 0 && <span className="ml-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-white/90 px-1 text-[10px] font-bold text-black">{reportsCount}</span>}</span>
-            </button>
-          ))}
-        </div>
-      </nav>
-
+      <AdminView id={section}>
+      <div className="space-y-6 sm:space-y-8">
       {section === 'analytics' && <AdminAnalyticsTab />}
       {section === 'google' && <AdminGoogleAnalyticsTab />}
       {section === 'agencies' && <AdminAgenciesTab />}
@@ -249,29 +296,22 @@ export function AdminPage() {
 
       {section === 'stats' && (
         <div className="space-y-3 print:hidden">
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            <label className="block space-y-1.5 sm:hidden">
-              <span className="text-xs font-medium uppercase tracking-wider text-stone">{t('Période')}</span>
-              <select value={period} onChange={(event) => {
-                const selected = periodOptions.find(([value]) => value === event.target.value);
-                if (selected) setPeriod(selected[0]);
-              }} className="w-full rounded-xl border border-white/10 bg-[#0d0f10] px-4 py-3 text-sm text-white">
-                {periodOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-              </select>
-            </label>
-            <div className="admin-segmented hidden sm:inline-flex" role="group" aria-label="Période">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="hidden lg:block"><div className="admin-segmented" style={{ flexWrap: 'nowrap' }} role="group" aria-label="Période">
               {periodOptions.map(([value, label]) => (
                 <button key={value} type="button" aria-pressed={period === value} onClick={() => setPeriod(value)}>
                   {period === value && <motion.span layoutId="admin-period-pill" className="admin-segmented__pill" transition={{ type: 'spring', stiffness: 420, damping: 36 }} />}
                   <span>{label}</span>
                 </button>
               ))}
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={() => void refreshAdminData()} className="press inline-flex items-center gap-1.5 rounded-full border border-white/10 px-3.5 py-2 text-sm text-white hover:bg-white/5"><RefreshCw size={14} aria-hidden="true" /> Actualiser</button>
-              <button type="button" onClick={exportCsv} className="press inline-flex items-center gap-1.5 rounded-full border border-white/10 px-3.5 py-2 text-sm text-white hover:bg-white/5"><Download size={14} aria-hidden="true" /> CSV</button>
-              <button type="button" onClick={() => window.print()} className="press inline-flex items-center gap-1.5 rounded-full border border-white/10 px-3.5 py-2 text-sm text-white hover:bg-white/5"><Printer size={14} aria-hidden="true" /> PDF</button>
-              {reportsCount > 0 && <button type="button" onClick={() => setSection('reports')} className="btn-accent inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-medium"><Flag size={14} aria-hidden="true" /> {reportsCount} signalement{reportsCount > 1 ? 's' : ''}</button>}
+            </div></div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button type="button" onClick={() => void refreshAdminData()} className="admin-button"><RefreshCw size={14} aria-hidden="true" /> Actualiser</button>
+              <ExportMenu items={[
+                { label: 'Rapport CSV', hint: 'Chiffres clés et temps actif de la période', icon: FileSpreadsheet, onSelect: exportCsv },
+                { label: 'PDF / impression', hint: 'Imprimer ou enregistrer en PDF', icon: Printer, onSelect: () => window.print() }
+              ]} />
+              {reportsCount > 0 && <button type="button" onClick={() => changeSection('reports')} className="btn-accent press inline-flex min-h-11 items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-medium"><Flag size={14} aria-hidden="true" /> {reportsCount}<span className="hidden sm:inline"> signalement{reportsCount > 1 ? 's' : ''}</span><span className="sr-only sm:hidden"> signalement{reportsCount > 1 ? 's' : ''} à traiter</span></button>}
             </div>
           </div>
           {period === 'custom' && (
@@ -297,7 +337,7 @@ export function AdminPage() {
             activity={activityQuery.data}
             visitorStats={visitorStatsQuery.data}
             range={range}
-            onOpen={setSection}
+            onOpen={changeSection}
           />
           </>
         )
@@ -305,159 +345,149 @@ export function AdminPage() {
 
       {section === 'visits' && (
         <section className="space-y-5">
-          <div className="rounded-[24px] border border-white/10 bg-[#121416] p-5">
-            <h2 className="font-display text-3xl uppercase text-white">Visiteurs du site</h2>
-            <p className="text-sm text-stone/70">Toutes les visites, connectées ou anonymes (500 dernières).</p>
-          </div>
+          <AdminSectionHeader title="Visiteurs du site" description="Toutes les visites, connectées ou anonymes (500 dernières), conservées 90 jours.">
+            <button type="button" onClick={() => void Promise.all([visitorStatsQuery.refetch(), visitorActivityQuery.refetch(), visitsQuery.refetch()])} className="admin-button"><RefreshCw size={14} aria-hidden="true" /> Actualiser</button>
+          </AdminSectionHeader>
           {visitorStatsQuery.isLoading || visitorActivityQuery.isLoading ? <LoadingPanel /> : visitorStatsQuery.isError || visitorActivityQuery.isError || !visitorStatsQuery.data || !visitorActivityQuery.data ? <ErrorPanel error={visitorStatsQuery.error ?? visitorActivityQuery.error} onRetry={() => void Promise.all([visitorStatsQuery.refetch(), visitorActivityQuery.refetch()])} /> : (
-            <div className="space-y-4 rounded-[24px] border border-white/10 bg-[#121416] p-5">
-              <h3 className="font-display text-2xl uppercase text-white">Visiteurs uniques</h3>
-              <p className="text-xs text-stone/70">Visites conservées 90 jours. Un visiteur unique correspond à un navigateur : plusieurs appareils ou données effacées peuvent compter plusieurs fois. Les visites supprimées avant cette modification ne peuvent pas être récupérées.</p>
-              <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                {([
-                  ["Aujourd'hui", visitorStatsQuery.data.todayVisitors],
-                  ['Ce mois', visitorStatsQuery.data.thisMonthVisitors],
-                  ['90 derniers jours', visitorStatsQuery.data.periodUniqueVisitors],
-                  ['Temps visible moyen / visiteur (90 j)', formatDuration(visitorActivityQuery.data.averageSecondsPerVisitor)]
-                ] as [string, number | string][]).map(([label, count]) => <div key={label} className="rounded-xl border border-white/10 p-4"><p className="text-xs text-stone">{label}</p><p className="mt-1 text-2xl text-white">{count}</p></div>)}
+            <>
+              <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+                <KpiCard label="Aujourd'hui" icon={<Activity size={15} />} value={formatNumber(visitorStatsQuery.data.todayVisitors)} />
+                <KpiCard label="Ce mois" icon={<CalendarDays size={15} />} value={formatNumber(visitorStatsQuery.data.thisMonthVisitors)} />
+                <KpiCard label="90 derniers jours" icon={<Eye size={15} />} value={formatNumber(visitorStatsQuery.data.periodUniqueVisitors)} spark={visitorStatsQuery.data.dailyData.map((day) => day.visitorCount)} />
+                <KpiCard label="Temps moyen / visiteur" icon={<Clock size={15} />} value={formatDuration(visitorActivityQuery.data.averageSecondsPerVisitor)} hint="Onglet visible, sur 90 j" />
               </div>
-              <p className="text-xs text-stone/70">Temps estimé lorsque l’onglet est visible, divisé par tous les visiteurs uniques, y compris les visites trop courtes pour être mesurées.</p>
-              <h4 className="text-sm font-semibold text-white">Visiteurs uniques par jour</h4>
-              <AreaChart labels={visitorStatsQuery.data.dailyData.map((day) => day.date)} values={visitorStatsQuery.data.dailyData.map((day) => day.visitorCount)} showTotal={false} />
-              <div className="max-h-80 overflow-auto">
-                <table className="w-full text-left text-sm"><thead><tr><th className="py-2">Date</th><th>Visiteurs uniques</th></tr></thead><tbody>
-                  {visitorStatsQuery.data.dailyData.map((day) => <tr key={day.date} className="border-t border-white/5"><td className="py-2">{day.date}</td><td>{day.visitorCount}</td></tr>)}
-                </tbody></table>
-              </div>
-              <button type="button" onClick={() => void Promise.all([visitorStatsQuery.refetch(), visitorActivityQuery.refetch(), visitsQuery.refetch()])} className="rounded-full border border-white/10 px-4 py-2 text-sm text-white">Actualiser</button>
-            </div>
+              <AdminCard title="Visiteurs uniques par jour" subtitle="Un visiteur unique = un navigateur : plusieurs appareils ou données effacées peuvent compter plusieurs fois.">
+                <AreaChart labels={visitorStatsQuery.data.dailyData.map((day) => day.date)} values={visitorStatsQuery.data.dailyData.map((day) => day.visitorCount)} showTotal={false} />
+                <div className="mt-3"><DataDetails summary="Détail par jour" headers={['Date', 'Visiteurs uniques']} rows={[...visitorStatsQuery.data.dailyData].reverse().map((day) => [day.date, day.visitorCount])} /></div>
+              </AdminCard>
+            </>
           )}
           {visitsQuery.isLoading ? <LoadingPanel /> : visitsQuery.isError || !visitsQuery.data ? <ErrorPanel error={visitsQuery.error} onRetry={() => visitsQuery.refetch()} /> : (
-            <div className="overflow-x-auto rounded-[24px] border border-white/10 bg-[#121416]">
-              <table className="admin-responsive-table w-full min-w-[700px] text-left text-sm">
-                <thead className="border-b border-white/10 text-xs uppercase tracking-wider text-stone/60">
-                  <tr><th className="p-4">Date</th><th className="p-4">Visiteur</th><th className="p-4">Page</th><th className="p-4">Appareil</th></tr>
-                </thead>
-                <tbody>
-                  {visitsQuery.data.map((visit) => (
-                    <tr key={visit.id} className="border-b border-white/5 text-stone last:border-0">
-                      <td data-label="Date" className="p-4">{new Date(visit.visitedAt).toLocaleString('fr-MA')}</td>
-                      <td data-label="Visiteur" className="p-4">
-                        {visit.userId ? <><div className="font-medium text-white">{visit.firstName} {visit.lastName}</div><div className="text-xs text-stone/60">{visit.email}</div></> : <><div className="font-medium text-white">Anonyme</div><div className="text-xs text-stone/60">#{visit.visitorId.slice(0, 8)}</div></>}
-                      </td>
-                      <td data-label="Page" className="p-4"><div className="text-white">{pageLabel(visit.path)}</div><div className="text-xs text-stone/60">{visit.path}</div></td>
-                      <td data-label="Appareil" className="p-4">{deviceFromUserAgent(visit.userAgent)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              {visitsQuery.data.length === 0 && <p className="p-6 text-center text-stone">Aucune visite pour le moment.</p>}
-            </div>
+            <AdminCard title="Dernières visites" subtitle={`${formatNumber(visitsQuery.data.length)} pages vues enregistrées`}>
+              {visitsQuery.data.length === 0 ? <AdminEmpty>Aucune visite pour le moment.</AdminEmpty> : (
+                <>
+                  <AdminList className="admin-list--flush">
+                    {visitsList.visible.map((visit) => (
+                      <AdminListItem key={visit.id}>
+                        <div className="flex items-center gap-3">
+                          <Avatar first={visit.userId ? visit.firstName : 'A'} last={visit.userId ? visit.lastName : 'N'} tone={visit.userId ? 'accent' : 'neutral'} />
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate font-medium text-white">{pageLabel(visit.path)} <span className="font-normal text-stone/60">{visit.path}</span></p>
+                            <p className="truncate text-xs text-stone">{visit.userId ? `${visit.firstName ?? ''} ${visit.lastName ?? ''}`.trim() || visit.email : `Anonyme #${visit.visitorId.slice(0, 8)}`} · {deviceFromUserAgent(visit.userAgent)}</p>
+                          </div>
+                          <time className="shrink-0 text-right text-xs tabular-nums text-stone" dateTime={visit.visitedAt}>{shortDateTime(visit.visitedAt)}</time>
+                        </div>
+                      </AdminListItem>
+                    ))}
+                  </AdminList>
+                  <ShowMoreButton rest={visitsList.rest} onClick={visitsList.more} />
+                </>
+              )}
+            </AdminCard>
           )}
         </section>
       )}
 
       {section === 'views' && (
         <section className="space-y-5">
-          <div className="rounded-[24px] border border-white/10 bg-[#121416] p-5">
-            <h2 className="font-display text-3xl uppercase text-white">Consultations d'annonces</h2>
-            <p className="text-sm text-stone/70">Qui a consulté quelle annonce (500 dernières).</p>
-          </div>
-          <div className="space-y-3 rounded-[24px] border border-white/10 bg-[#121416] p-5">
-            <h3 className="text-lg font-semibold text-white">Ajuster les vues d'une annonce</h3>
+          <AdminSectionHeader title="Consultations d'annonces" description="Qui a consulté quelle annonce (500 dernières consultations par des comptes connectés)." />
+          <AdminCard title="Ajuster les vues d'une annonce" subtitle="Choisissez l'annonce, puis le nombre de vues à afficher.">
             {listingsQuery.isLoading ? <LoadingPanel /> : listingsQuery.isError || !listingsQuery.data ? <ErrorPanel error={listingsQuery.error} onRetry={() => listingsQuery.refetch()} /> : (
-              <>
-                <select aria-label="Annonce à ajuster" value={adjustListingId} onChange={(event) => setAdjustListingId(event.target.value)} className="w-full rounded-xl border border-white/10 bg-[#0d0f10] p-3 text-sm text-white">
+              <div className="space-y-3">
+                <select aria-label="Annonce à ajuster" value={adjustListingId} onChange={(event) => setAdjustListingId(event.target.value)} className="admin-select">
                   <option value="">Choisir une annonce</option>
                   {listingsQuery.data.map((listing) => <option key={listing.id} value={listing.id}>#{listing.id} — {listing.title} — {listing.sellerName}</option>)}
                 </select>
                 {adjustListingId && <AdminViewAdjustment key={adjustListingId} id={Number(adjustListingId)} />}
-              </>
+              </div>
             )}
-          </div>
+          </AdminCard>
           {viewsQuery.isLoading ? <LoadingPanel /> : viewsQuery.isError || !viewsQuery.data ? <ErrorPanel error={viewsQuery.error} onRetry={() => viewsQuery.refetch()} /> : (
-            <div className="overflow-x-auto rounded-[24px] border border-white/10 bg-[#121416]">
-              <table className="admin-responsive-table w-full min-w-[700px] text-left text-sm">
-                <thead className="border-b border-white/10 text-xs uppercase tracking-wider text-stone/60">
-                  <tr><th className="p-4">Date</th><th className="p-4">Utilisateur</th><th className="p-4">Annonce</th></tr>
-                </thead>
-                <tbody>
-                  {viewsQuery.data.map((view) => (
-                    <tr key={view.id} className="border-b border-white/5 text-stone last:border-0">
-                      <td data-label="Date" className="p-4">{new Date(view.viewedAt).toLocaleString('fr-MA')}</td>
-                      <td data-label="Utilisateur" className="p-4"><div className="font-medium text-white">{view.firstName} {view.lastName}</div><div className="text-xs text-stone/60">{view.email}</div></td>
-                      <td data-label="Annonce" className="p-4"><Link to={`/listing/${view.listingId}`} className="text-white hover:text-ember">{view.listingTitle}</Link></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              {viewsQuery.data.length === 0 && <p className="p-6 text-center text-stone">Aucune consultation pour le moment.</p>}
-            </div>
+            <AdminCard title="Dernières consultations" subtitle={`${formatNumber(viewsQuery.data.length)} consultations`} action={<div className="w-full sm:w-72"><AdminSearch value={search} onChange={setSearch} placeholder="Annonce ou utilisateur…" label="Filtrer les consultations" /></div>}>
+              {filteredViews.length === 0 ? <AdminEmpty>{viewsQuery.data.length === 0 ? 'Aucune consultation pour le moment.' : 'Aucune consultation ne correspond.'}</AdminEmpty> : (
+                <>
+                  <AdminList className="admin-list--flush">
+                    {viewsList.visible.map((view) => (
+                      <AdminListItem key={view.id}>
+                        <div className="flex items-center gap-3">
+                          <Avatar first={view.firstName} last={view.lastName} />
+                          <div className="min-w-0 flex-1">
+                            <Link to={`/listing/${view.listingId}`} className="block truncate font-medium text-white hover:text-ember">{view.listingTitle}</Link>
+                            <p className="truncate text-xs text-stone">{view.firstName} {view.lastName} · {view.email}</p>
+                          </div>
+                          <time className="shrink-0 text-right text-xs tabular-nums text-stone" dateTime={view.viewedAt}>{shortDateTime(view.viewedAt)}</time>
+                        </div>
+                      </AdminListItem>
+                    ))}
+                  </AdminList>
+                  <ShowMoreButton rest={viewsList.rest} onClick={viewsList.more} />
+                </>
+              )}
+            </AdminCard>
           )}
         </section>
       )}
 
       {section === 'users' && (
         <section className="space-y-5">
-          <div className="flex flex-col gap-4 rounded-[24px] border border-white/10 bg-[#121416] p-5 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <h2 className="font-display text-3xl uppercase text-white">Gestion des utilisateurs</h2>
-              <p className="text-sm text-stone/70">Sélectionnez un compte pour gérer son accès, son rôle et ses avantages.</p>
-            </div>
-            {selectedUserId === null && <input ref={userSearchRef} value={search} onChange={(event) => setSearch(event.target.value)} aria-label="Rechercher un utilisateur" placeholder="Rechercher nom, e-mail ou téléphone" className="w-full rounded-xl border border-white/10 bg-[#0d0f10] p-3 text-sm text-white placeholder:text-stone/50 sm:max-w-sm" />}
-          </div>
+          {selectedUserId === null && (
+            <AdminSectionHeader title="Utilisateurs" description="Touchez un compte pour gérer son accès, son rôle et ses avantages.">
+              <div className="w-full sm:w-80"><AdminSearch inputRef={userSearchRef} value={search} onChange={setSearch} placeholder="Nom, e-mail ou téléphone" label="Rechercher un utilisateur" /></div>
+            </AdminSectionHeader>
+          )}
           {usersQuery.isLoading ? <LoadingPanel /> : usersQuery.isError || !usersQuery.data ? <ErrorPanel error={usersQuery.error} onRetry={() => usersQuery.refetch()} /> : (
             selectedUserId === null ? (
-              <div className="overflow-hidden rounded-[24px] border border-white/10 bg-[#121416]">
-                <div className="border-b border-white/10 px-5 py-4 text-sm text-stone">{matchingUsers.length} utilisateur{matchingUsers.length > 1 ? 's' : ''}</div>
-                <ul>
-                  {matchingUsers.map((user) => (
-                    <li key={user.id} className="border-b border-white/5 last:border-0">
-                      <button type="button" onClick={() => openUser(user.id)} className="flex min-h-[76px] w-full items-center gap-3 px-4 py-4 text-left transition hover:bg-white/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ember sm:px-5">
-                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/5 text-ember"><UserRound size={20} aria-hidden="true" /></span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block break-words font-medium text-white">{user.firstName} {user.lastName}</span>
-                          <span className="block break-all text-xs text-stone/70">{user.email}</span>
-                          <span className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-stone">
-                            <span>{user.role === 'ADMIN' ? 'Administrateur' : user.role === 'AGENCY' ? 'Agence' : 'Client'}</span>
-                            <span className={user.enabled ? 'text-emerald-400' : 'text-red-400'}>{user.enabled ? 'Actif' : 'Suspendu'}</span>
-                            {user.premiumUntil && new Date(user.premiumUntil).getTime() > Date.now() && <span className="text-amber-400">Premium</span>}
-                            {user.speedshiftCertified && <span className="text-blue-400">Certifié</span>}
-                          </span>
-                        </span>
-                        <ChevronRight className="shrink-0 text-stone" size={18} aria-hidden="true" />
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-                {matchingUsers.length === 0 && <p className="p-8 text-center text-stone">Aucun utilisateur trouvé.</p>}
-              </div>
+              <>
+                <AdminFilters id="users" label="Filtrer les utilisateurs" value={userFilter} onChange={setUserFilter} options={USER_FILTERS.map(([value, label]) => ({ value, label, count: matchingUsers.filter(USER_FILTER_TEST[value]).length }))} />
+                {filteredUsers.length === 0 ? <AdminEmpty>Aucun utilisateur trouvé.</AdminEmpty> : (
+                  <>
+                    <AdminList>
+                      {usersList.visible.map((user) => (
+                        <AdminListItem key={user.id} className="admin-item--button">
+                          <button type="button" onClick={() => openUser(user.id)} className="admin-item__button">
+                            <Avatar first={user.firstName} last={user.lastName} />
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate font-medium text-white">{user.firstName} {user.lastName}</span>
+                              <span className="block truncate text-xs text-stone">{user.email}</span>
+                              <span className="mt-1.5 flex flex-wrap gap-1.5"><UserChips user={user} /></span>
+                            </span>
+                            <ChevronRight className="shrink-0 text-stone" size={18} aria-hidden="true" />
+                          </button>
+                        </AdminListItem>
+                      ))}
+                    </AdminList>
+                    <ShowMoreButton rest={usersList.rest} onClick={usersList.more} />
+                  </>
+                )}
+              </>
             ) : (
               <div className="space-y-4">
-                <button type="button" onClick={closeUser} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-white/10 px-4 py-2 text-sm text-stone hover:text-white">
-                  <ArrowLeft size={16} aria-hidden="true" /> Retour à la liste
-                </button>
-                {!selectedUser ? <p role="status" className="rounded-[24px] border border-white/10 bg-[#121416] p-5 text-stone">Cet utilisateur n’est plus disponible.</p> : (
-                  <article className="space-y-5 rounded-[24px] border border-white/10 bg-[#121416] p-5 sm:p-6">
-                    <div className="min-w-0">
-                      <h3 ref={selectedUserHeadingRef} tabIndex={-1} className="break-words font-display text-3xl text-white focus:outline-none">{selectedUser.firstName} {selectedUser.lastName}</h3>
-                      <p className="break-all text-sm text-stone">{selectedUser.email}</p>
-                    </div>
-                    <dl className="grid gap-4 rounded-2xl border border-white/10 bg-black/20 p-4 text-sm sm:grid-cols-2">
-                      <div><dt className="text-xs text-stone/70">Téléphone</dt><dd className="mt-1 text-white">{selectedUser.phone ?? '—'}</dd></div>
-                      <div><dt className="text-xs text-stone/70">Inscription</dt><dd className="mt-1 text-white">{selectedUser.createdAt ? new Date(selectedUser.createdAt).toLocaleDateString('fr-MA') : '—'}</dd></div>
-                      <div><dt className="text-xs text-stone/70">Rôle</dt><dd className="mt-1 text-white">{selectedUser.role === 'ADMIN' ? 'Administrateur' : selectedUser.role === 'AGENCY' ? 'Agence' : 'Client'}</dd></div>
-                      <div><dt className="text-xs text-stone/70">État</dt><dd className={`mt-1 ${selectedUser.enabled ? 'text-emerald-400' : 'text-red-400'}`}>{selectedUser.enabled ? 'Actif' : 'Suspendu'}</dd></div>
-                    </dl>
-                    <div className="space-y-3">
-                      <h4 className="text-lg text-white">Premium et certification</h4>
+                <button type="button" onClick={closeUser} className="admin-button"><ArrowLeft size={16} aria-hidden="true" /> Retour à la liste</button>
+                {!selectedUser ? <AdminEmpty>Cet utilisateur n’est plus disponible.</AdminEmpty> : (
+                  <>
+                    <AdminCard title="Profil" as="h3">
+                      <div className="flex items-center gap-4">
+                        <span className="admin-avatar admin-avatar--lg" aria-hidden="true">{selectedUser.firstName?.charAt(0)}{selectedUser.lastName?.charAt(0)}</span>
+                        <div className="min-w-0">
+                          <h3 ref={selectedUserHeadingRef} tabIndex={-1} className="break-words text-xl font-semibold text-white focus:outline-none">{selectedUser.firstName} {selectedUser.lastName}</h3>
+                          <p className="break-all text-sm text-stone">{selectedUser.email}</p>
+                          <div className="mt-2 flex flex-wrap gap-1.5"><UserChips user={selectedUser} /></div>
+                        </div>
+                      </div>
+                      <dl className="admin-facts mt-5">
+                        <div><dt>Téléphone</dt><dd>{selectedUser.phone ?? '—'}</dd></div>
+                        <div><dt>Inscription</dt><dd>{selectedUser.createdAt ? new Date(selectedUser.createdAt).toLocaleDateString('fr-MA') : '—'}</dd></div>
+                        <div><dt>Rôle</dt><dd>{roleLabel(selectedUser.role)}</dd></div>
+                        <div><dt>État</dt><dd className={selectedUser.enabled ? 'text-emerald-400' : 'text-red-400'}>{selectedUser.enabled ? 'Actif' : 'Suspendu'}</dd></div>
+                      </dl>
+                    </AdminCard>
+                    <AdminCard title="Premium, Pro et certification" as="h3">
                       <UserPremiumControls key={selectedUser.id} user={selectedUser} refresh={refreshAdminData} />
-                    </div>
-                    <div className="space-y-3 border-t border-white/10 pt-5">
-                      <h4 className="text-lg text-white">Actions du compte</h4>
-                      <div className="flex flex-wrap gap-2">
-                        <button type="button" disabled={enabledMutation.isPending} onClick={() => enabledMutation.mutate({ id: selectedUser.id, enabled: !selectedUser.enabled })} className="min-h-11 rounded-full border border-white/10 px-4 py-2 text-sm text-white disabled:opacity-50">{selectedUser.enabled ? 'Suspendre' : 'Réactiver'}</button>
-                        {selectedUser.role !== 'AGENCY' && <button type="button" disabled={roleMutation.isPending} onClick={() => roleMutation.mutate({ id: selectedUser.id, role: selectedUser.role === 'ADMIN' ? 'CLIENT' : 'ADMIN' })} className="min-h-11 rounded-full border border-ember/40 px-4 py-2 text-sm text-white disabled:opacity-50">{selectedUser.role === 'ADMIN' ? 'Retirer admin' : 'Rendre admin'}</button>}
+                    </AdminCard>
+                    <AdminCard title="Actions du compte" as="h3" subtitle="La suppression est définitive.">
+                      <div className="grid gap-2 sm:flex sm:flex-wrap">
+                        <button type="button" disabled={enabledMutation.isPending} onClick={() => enabledMutation.mutate({ id: selectedUser.id, enabled: !selectedUser.enabled })} className="admin-button justify-center disabled:opacity-50">{selectedUser.enabled ? 'Suspendre le compte' : 'Réactiver le compte'}</button>
+                        {selectedUser.role !== 'AGENCY' && <button type="button" disabled={roleMutation.isPending} onClick={() => roleMutation.mutate({ id: selectedUser.id, role: selectedUser.role === 'ADMIN' ? 'CLIENT' : 'ADMIN' })} className="admin-button justify-center disabled:opacity-50">{selectedUser.role === 'ADMIN' ? 'Retirer les droits admin' : 'Rendre administrateur'}</button>}
                         {selectedUser.email !== currentUserEmail && (
                           <button type="button" disabled={deleteUserMutation.isPending} onClick={() => {
                             if (window.confirm(`Supprimer définitivement le compte de ${selectedUser.firstName} ${selectedUser.lastName} ? Ses annonces de vente resteront publiées sans propriétaire associé.${selectedUser.role === 'AGENCY' ? ' Son magasin et ses véhicules de location seront supprimés.' : ''}`)) {
@@ -468,11 +498,11 @@ export function AdminPage() {
                                 }
                               } });
                             }
-                          }} className="min-h-11 rounded-full border border-red-500/40 px-4 py-2 text-sm text-red-400 disabled:opacity-50">Supprimer</button>
+                          }} className="admin-button admin-button--danger justify-center disabled:opacity-50"><Trash2 size={14} aria-hidden="true" /> Supprimer le compte</button>
                         )}
                       </div>
-                    </div>
-                  </article>
+                    </AdminCard>
+                  </>
                 )}
               </div>
             )
@@ -482,56 +512,66 @@ export function AdminPage() {
 
       {section === 'listings' && (
         <section className="space-y-5">
-          <div className="flex flex-col gap-4 rounded-[24px] border border-white/10 bg-[#121416] p-5 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <h2 className="font-display text-3xl uppercase text-white">Gestion des annonces</h2>
-              <p className="text-sm text-stone/70">Publier, refuser ou archiver les annonces. Les changements sont réversibles.</p>
-            </div>
-            <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Rechercher une annonce, un vendeur…" className="w-full rounded-xl border border-white/10 bg-[#0d0f10] p-3 text-sm text-white placeholder:text-stone/50 sm:max-w-sm" />
-          </div>
+          <AdminSectionHeader title="Annonces" description="Publier, refuser ou archiver. Les changements sont réversibles.">
+            <div className="w-full sm:w-80"><AdminSearch value={search} onChange={setSearch} placeholder="Titre, vendeur, ville…" label="Rechercher une annonce" /></div>
+          </AdminSectionHeader>
           {listingsQuery.isLoading ? <LoadingPanel /> : listingsQuery.isError || !listingsQuery.data ? <ErrorPanel error={listingsQuery.error} onRetry={() => listingsQuery.refetch()} /> : (
-            <div className="flex flex-col gap-3">
-              {listingsQuery.data.filter((listing) => `${listing.title} ${listing.category} ${listing.brand ?? ''} ${listing.model ?? ''} ${listing.sellerName ?? ''} ${listing.city ?? ''}`.toLowerCase().includes(search.toLowerCase())).map((listing) => {
-                const image = getListingFirstImage(listing.imageUrl);
-                return (
-                  <article key={listing.id} className="flex flex-col overflow-hidden rounded-[24px] border border-white/10 bg-[#121416] sm:flex-row sm:items-center">
-                    {image && <LoadingImage src={image} alt="" loading="lazy" className="h-48 w-full sm:h-44 sm:w-52 sm:shrink-0" />}
-                    <div className="flex-1 space-y-2 p-4">
-                      <div className="flex items-center gap-3">
-                        <span className="text-xs uppercase tracking-[0.2em] text-ember">{listing.category}</span>
-                        <span className="rounded-full border border-white/10 px-3 py-1 text-xs text-stone">{listing.status}</span>
-                      </div>
-                      <h3 className="font-display text-xl uppercase text-white">{listing.title}</h3>
-                      <p className="text-sm text-stone">{[listing.brand, listing.model, listing.city].filter(Boolean).join(' · ')}</p>
-                      <p className="text-sm text-stone">{formatPrice(listing.price)} · {listing.sellerName ?? 'Vendeur inconnu'}</p>
-                      <p className="line-clamp-2 text-sm text-stone/70">{listing.description ?? 'Aucune description.'}</p>
-                    </div>
-                    <div className="space-y-2 p-4 sm:w-60 sm:shrink-0">
-                      <label className="block space-y-1 text-xs text-stone/70">Statut de l’annonce
-                        <select value={(listing.status ?? 'pending').toUpperCase()} disabled={listingMutation.isPending} onChange={(event) => listingMutation.mutate({ id: listing.id, status: event.target.value as AdminListingStatus })} className="w-full rounded-xl border border-white/10 bg-[#0d0f10] p-3 text-sm text-white disabled:opacity-50">
-                          <option value="PENDING">En attente</option>
-                          <option value="PUBLISHED">Publiée</option>
-                          <option value="REJECTED">Refusée</option>
-                          <option value="ARCHIVED">Archivée</option>
-                        </select>
-                      </label>
-                      <button type="button" onClick={() => { void setAdminListingBoost(listing.id, 7).then(() => window.alert('Boost 7 jours activé.')); }} className="w-full rounded-full border border-amber-400/40 px-4 py-2 text-sm text-amber-300">Activer Boost (+7 j)</button>
-                      <button type="button" disabled={deleteListingMutation.isPending} onClick={() => {
-                        if (window.confirm(`Supprimer définitivement l’annonce « ${listing.title} » ?`)) {
-                          deleteListingMutation.mutate(listing.id);
-                        }
-                      }} className="w-full rounded-full border border-red-500/40 px-4 py-2 text-sm text-red-400 disabled:opacity-50">
-                        Supprimer l’annonce
-                      </button>
-                    </div>
-                  </article>
-                );
-              })}
-              {listingsQuery.data.filter((listing) => `${listing.title} ${listing.category} ${listing.brand ?? ''} ${listing.model ?? ''} ${listing.sellerName ?? ''} ${listing.city ?? ''}`.toLowerCase().includes(search.toLowerCase())).length === 0 && <p className="rounded-[24px] border border-white/10 bg-[#121416] p-8 text-center text-stone md:col-span-2 xl:col-span-3">Aucune annonce trouvée.</p>}
-            </div>
+            <>
+              <AdminFilters id="listings" label="Filtrer par statut" value={listingFilter} onChange={setListingFilter} options={LISTING_FILTERS.map(([value, label]) => ({ value, label, count: value === 'all' ? searchedListings.length : searchedListings.filter((listing) => (listing.status ?? 'pending').toLowerCase() === value).length }))} />
+              {filteredListings.length === 0 ? <AdminEmpty>Aucune annonce trouvée.</AdminEmpty> : (
+                <>
+                  <AdminList>
+                    {listingsList.visible.map((listing) => {
+                      const image = getListingFirstImage(listing.imageUrl);
+                      const status = listingStatus(listing.status);
+                      return (
+                        <AdminListItem key={listing.id}>
+                          <div className="flex gap-3">
+                            <Link to={`/listing/${listing.id}`} className="admin-thumb" aria-label={`Ouvrir l'annonce ${listing.title}`}>
+                              {image ? <LoadingImage src={image} alt="" loading="lazy" className="h-full w-full" /> : <ImageOff size={20} aria-hidden="true" className="text-stone/50" />}
+                            </Link>
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <StatusChip tone={status.tone}>{status.label}</StatusChip>
+                                <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-ember">{listing.category}</span>
+                              </div>
+                              <Link to={`/listing/${listing.id}`} className="mt-1 block truncate font-semibold text-white hover:text-ember">{listing.title}</Link>
+                              <p className="truncate text-sm text-white/90 tabular-nums">{formatPrice(listing.price)}</p>
+                              <p className="truncate text-xs text-stone">{[listing.sellerName ?? 'Vendeur inconnu', listing.city, `#${listing.id}`].filter(Boolean).join(' · ')}</p>
+                            </div>
+                          </div>
+                          <div className="mt-3 flex items-center gap-2">
+                            <label className="sr-only" htmlFor={`listing-status-${listing.id}`}>Statut de « {listing.title} »</label>
+                            <select id={`listing-status-${listing.id}`} value={(listing.status ?? 'pending').toUpperCase()} disabled={listingMutation.isPending} onChange={(event) => listingMutation.mutate({ id: listing.id, status: event.target.value as AdminListingStatus })} className="admin-select flex-1 disabled:opacity-50">
+                              <option value="PENDING">En attente</option>
+                              <option value="PUBLISHED">Publiée</option>
+                              <option value="REJECTED">Refusée</option>
+                              <option value="ARCHIVED">Archivée</option>
+                            </select>
+                            <ExportMenu compact label={`Actions pour « ${listing.title} »`} icon={MoreHorizontal} items={[
+                              { label: 'Booster 7 jours', hint: 'Remonte l’annonce en tête', icon: Zap, onSelect: () => { void setAdminListingBoost(listing.id, 7).then(() => window.alert('Boost 7 jours activé.')); } },
+                              { label: 'Voir l’annonce', icon: ExternalLink, onSelect: () => window.open(`/listing/${listing.id}`, '_blank', 'noopener') },
+                              { label: 'Supprimer l’annonce', hint: 'Définitif', icon: Trash2, tone: 'danger', disabled: deleteListingMutation.isPending, onSelect: () => {
+                                if (window.confirm(`Supprimer définitivement l’annonce « ${listing.title} » ?`)) deleteListingMutation.mutate(listing.id);
+                              } }
+                            ]} />
+                          </div>
+                        </AdminListItem>
+                      );
+                    })}
+                  </AdminList>
+                  <ShowMoreButton rest={listingsList.rest} onClick={listingsList.more} />
+                </>
+              )}
+            </>
           )}
         </section>
       )}
+      </div>
+      </AdminView>
+      </div>
+      </div>
     </div>
+    </MotionConfig>
   );
 }

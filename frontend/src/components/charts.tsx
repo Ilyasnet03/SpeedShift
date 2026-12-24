@@ -1,5 +1,5 @@
-import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { motion } from 'framer-motion';
+import { type CSSProperties, type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { motion, useMotionValue, useReducedMotion, useSpring, useTransform } from 'framer-motion';
 import { ArrowDownRight, ArrowUpRight, Minus } from 'lucide-react';
 
 /*
@@ -225,7 +225,7 @@ export function DonutChart({ data, centerLabel, format = formatNumber }: { data:
   let offset = 0;
   const shown = hover !== null ? items[hover] : null;
   return (
-    <div className="flex flex-col items-center gap-5 sm:flex-row">
+    <div className="donut-layout flex flex-col items-center gap-5">
       <div className="relative h-36 w-36 shrink-0">
         <svg viewBox="0 0 100 100" className="h-full w-full -rotate-90" role="img" aria-label={items.map(([label, value]) => `${label} : ${format(value)}`).join(', ') || 'Aucune donnée'}>
           <circle cx="50" cy="50" r={radius} fill="none" className="chart-track" strokeWidth="10" />
@@ -260,14 +260,18 @@ export function DonutChart({ data, centerLabel, format = formatNumber }: { data:
 }
 
 /** Classement horizontal : libellé, barre proportionnelle, valeur et part. */
-export function RankList({ items, total, format = formatNumber, empty = 'Aucune donnée.', limit = 6 }: {
+export function RankList({ items, total, format = formatNumber, empty = 'Aucune donnée.', limit = 6, expandable = false }: {
   items: { label: ReactNode; value: number; key?: string; hint?: string }[];
   total?: number;
   format?: (value: number) => string;
   empty?: string;
   limit?: number;
+  /** Ajoute « Afficher plus / moins » pour parcourir toute la liste par paliers de `limit`. */
+  expandable?: boolean;
 }) {
-  const shown = items.slice(0, limit);
+  const [visible, setVisible] = useState(limit);
+  const count = expandable ? Math.min(Math.max(visible, limit), items.length) : limit;
+  const shown = items.slice(0, count);
   const max = Math.max(1, ...shown.map((item) => item.value));
   const sum = total ?? items.reduce((acc, item) => acc + item.value, 0);
   if (shown.length === 0) return <p className="text-sm text-stone">{empty}</p>;
@@ -284,6 +288,15 @@ export function RankList({ items, total, format = formatNumber, empty = 'Aucune 
           </div>
         </li>
       ))}
+      {expandable && items.length > limit && (
+        <li className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
+          <span className="text-stone/70">{formatNumber(shown.length)} sur {formatNumber(items.length)}</span>
+          <span className="flex gap-2">
+            {count > limit && <button type="button" className="press rounded-full px-2.5 py-1 font-medium text-ember hover:bg-ember/10" onClick={() => setVisible(limit)}>Afficher moins</button>}
+            {count < items.length && <button type="button" className="press rounded-full px-2.5 py-1 font-medium text-ember hover:bg-ember/10" onClick={() => setVisible(count + limit)}>Afficher plus ({formatNumber(Math.min(limit, items.length - count))})</button>}
+          </span>
+        </li>
+      )}
     </ul>
   );
 }
@@ -319,25 +332,51 @@ export function Delta({ current, previous, label = 'vs période préc.' }: { cur
   );
 }
 
-export function KpiCard({ label, value, hint, delta, spark, icon }: {
+export function KpiCard({ label, value, hint, delta, spark, icon, tone }: {
   label: string;
   value: ReactNode;
   hint?: ReactNode;
   delta?: ReactNode;
   spark?: number[];
   icon?: ReactNode;
+  /** « alert » : chiffre qui demande une action (ex. signalements ouverts). */
+  tone?: 'alert';
 }) {
+  // Inclinaison 3D qui suit la souris ; rien au toucher ni si l'utilisateur réduit les animations.
+  const reduce = useReducedMotion();
+  const px = useMotionValue(0.5);
+  const py = useMotionValue(0.5);
+  const spring = { stiffness: 260, damping: 22, mass: 0.6 };
+  const rotateX = useSpring(useTransform(py, [0, 1], [6, -6]), spring);
+  const rotateY = useSpring(useTransform(px, [0, 1], [-6, 6]), spring);
+  const glareX = useTransform(px, (v) => `${v * 100}%`);
+  const glareY = useTransform(py, (v) => `${v * 100}%`);
   return (
-    <motion.article className="kpi-card h-full" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}>
-      <div className="flex items-center justify-between gap-2">
-        <h3 className="kpi-card__label">{label}</h3>
-        {icon && <span className="kpi-card__icon" aria-hidden="true">{icon}</span>}
+    <motion.div className="h-full" initial={{ opacity: 0, y: 14, rotateX: -14 }} animate={{ opacity: 1, y: 0, rotateX: 0 }} transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }} style={{ transformPerspective: 900, transformOrigin: 'center top' }}>
+    <motion.article
+      className={`kpi-card h-full${tone === 'alert' ? ' kpi-card--alert' : ''}`}
+      style={reduce ? undefined : ({ rotateX, rotateY, transformPerspective: 900, '--glare-x': glareX, '--glare-y': glareY } as unknown as CSSProperties)}
+      onPointerMove={(event) => {
+        if (reduce || event.pointerType !== 'mouse') return;
+        const box = event.currentTarget.getBoundingClientRect();
+        px.set((event.clientX - box.left) / box.width);
+        py.set((event.clientY - box.top) / box.height);
+      }}
+      onPointerLeave={() => { px.set(0.5); py.set(0.5); }}
+    >
+      <span className="kpi-card__glare" aria-hidden="true" />
+      <div className="kpi-card__body">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="kpi-card__label">{label}</h3>
+          {icon && <span className="kpi-card__icon" aria-hidden="true">{icon}</span>}
+        </div>
+        <p className="kpi-card__value tabular">{value}</p>
+        {delta && <div className="mt-1">{delta}</div>}
+        {hint && <p className="mt-1 text-xs text-stone/70">{hint}</p>}
+        {spark && spark.length > 1 && <div className="mt-3"><Sparkline values={spark} /></div>}
       </div>
-      <p className="kpi-card__value tabular">{value}</p>
-      {delta && <div className="mt-1">{delta}</div>}
-      {hint && <p className="mt-1 text-xs text-stone/70">{hint}</p>}
-      {spark && spark.length > 1 && <div className="mt-3"><Sparkline values={spark} /></div>}
     </motion.article>
+    </motion.div>
   );
 }
 

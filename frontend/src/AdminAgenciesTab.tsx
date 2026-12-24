@@ -3,9 +3,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { assetUrl, deleteAdminUser, getAdminAgencies, setAdminAgencyPlan, setAdminUserEnabled, setAgencyVehicleLimit, type AdminAgency, type AgencyPlanTier } from './services/api';
 import { AGENCY_PRO_LIMIT, AgencyBadge } from './lib/agencyPlans';
+import { ArrowLeft, ChevronRight, ExternalLink, Store, Trash2 } from 'lucide-react';
+import { AdminCard, AdminEmpty, AdminFilters, AdminList, AdminListItem, AdminSearch, AdminSectionHeader, StatusChip } from './pages/admin/AdminShell';
+import { LoadingPanel, ErrorPanel } from './components/StatusPanels';
 
-const panel = 'rounded-[24px] border border-white/10 bg-[#121416] p-5 sm:p-6';
-const button = 'min-h-11 rounded-full border border-white/10 px-4 py-2 text-sm text-white disabled:opacity-50';
+const button = 'admin-button justify-center disabled:opacity-50';
 const labels = { ACTIVE: 'Actif', RENTED: 'Loué', PAUSED: 'En pause' };
 const planNames: Record<AgencyPlanTier, string> = { PRO: 'Agence Pro', PREMIUM: 'Agence Premium' };
 
@@ -55,84 +57,115 @@ function AgencyDetails({ agency, onBack }: { agency: AdminAgency; onBack: () => 
     if (!Number.isSafeInteger(value) || value < 1 || value > 2147483647) return;
     limitMutation.mutate(value);
   };
-  return <article className={`${panel} space-y-5`}>
-    <button type="button" onClick={onBack} className="text-ember">← Retour aux agences</button>
-    <div className="flex items-center gap-4">
-      {agency.store?.logo && <img src={assetUrl(agency.store.logo)} alt="" className="h-16 w-16 rounded-full object-cover" />}
-      <div><h3 className="text-2xl text-white">{agency.store?.name ?? 'Magasin non configuré'}</h3>
-        <p>{agency.firstName} {agency.lastName} · {agency.accountEmail}</p>
-        <p>{agency.enabled ? 'Compte actif' : 'Compte suspendu'} · {agency.emailVerified ? 'E-mail vérifié' : 'E-mail non vérifié'}</p>
+  const limitLabel = current === 'PREMIUM' ? 'illimité' : current === 'PRO' ? Math.max(AGENCY_PRO_LIMIT, agency.vehicleLimit) : agency.vehicleLimit;
+  return <div className="space-y-4">
+    <button type="button" onClick={onBack} className="admin-button"><ArrowLeft size={16} aria-hidden="true" /> Retour aux agences</button>
+    <AdminCard title="Agence" as="h3">
+      <div className="flex items-center gap-4">
+        {agency.store?.logo ? <img src={assetUrl(agency.store.logo)} alt="" className="h-16 w-16 shrink-0 rounded-2xl object-cover" /> : <span className="admin-avatar admin-avatar--lg" aria-hidden="true"><Store size={22} /></span>}
+        <div className="min-w-0">
+          <h3 className="break-words text-xl font-semibold text-white">{agency.store?.name ?? 'Magasin non configuré'}</h3>
+          <p className="truncate text-sm text-stone">{agency.firstName} {agency.lastName} · {agency.accountEmail}</p>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            <AgencyBadge plan={current} />
+            <StatusChip tone={agency.enabled ? 'success' : 'danger'}>{agency.enabled ? 'Compte actif' : 'Compte suspendu'}</StatusChip>
+            <StatusChip tone={agency.emailVerified ? 'info' : 'warning'}>{agency.emailVerified ? 'E-mail vérifié' : 'E-mail non vérifié'}</StatusChip>
+          </div>
+        </div>
       </div>
-    </div>
-    <dl className="grid gap-3 text-sm sm:grid-cols-2">
-      <div><dt>Contact du compte</dt><dd className="text-white">{agency.accountPhone || '—'}</dd></div>
-      {agency.store && <>
-        <div><dt>Contact de l’agence</dt><dd className="text-white">{agency.store.phone} · {agency.store.email}</dd></div>
-        <div><dt>Adresse</dt><dd className="text-white">{agency.store.address}, {agency.store.city}</dd></div>
-        <div><dt>Description</dt><dd className="whitespace-pre-wrap text-white">{agency.store.description}</dd></div>
-      </>}
-    </dl>
-    {agency.store && agency.enabled && <Link className="inline-block text-ember" to={`/location/agence/${agency.store.id}`}>Voir la vitrine publique</Link>}
-    <section className="space-y-3 border-t border-white/10 pt-5" aria-label="Forfait agence">
-      <div className="flex flex-wrap items-center gap-3">
-        <h4 className="text-lg text-white">Forfait</h4>
-        {current ? <AgencyBadge plan={current} size="md" /> : <span className="rounded-full border border-white/10 px-3 py-1 text-xs">Essentiel (gratuit)</span>}
-      </div>
-      <p className="text-sm">{current && agency.agencyPlanUntil
+      <dl className="admin-facts mt-5">
+        <div><dt>Contact du compte</dt><dd>{agency.accountPhone || '—'}</dd></div>
+        {agency.store && <>
+          <div><dt>Contact de l’agence</dt><dd>{agency.store.phone} · {agency.store.email}</dd></div>
+          <div><dt>Adresse</dt><dd>{agency.store.address}, {agency.store.city}</dd></div>
+          <div className="sm:col-span-2"><dt>Description</dt><dd className="whitespace-pre-wrap">{agency.store.description}</dd></div>
+        </>}
+      </dl>
+      {agency.store && agency.enabled && <Link className="admin-button mt-4" to={`/location/agence/${agency.store.id}`}><ExternalLink size={14} aria-hidden="true" /> Voir la vitrine publique</Link>}
+    </AdminCard>
+    <AdminCard title="Forfait" as="h3" subtitle={current && agency.agencyPlanUntil
         ? `${planNames[current]} actif jusqu’au ${new Date(agency.agencyPlanUntil).toLocaleDateString('fr-MA', { day: 'numeric', month: 'long', year: 'numeric' })}. Prolonger le même forfait ajoute les jours à la date de fin.`
-        : agency.agencyPlan && agency.agencyPlanUntil ? `${planNames[agency.agencyPlan]} expiré le ${new Date(agency.agencyPlanUntil).toLocaleDateString('fr-MA')}.` : 'Aucun forfait payant. Activez-le après réception du paiement.'}</p>
-      <div className="flex flex-wrap gap-2">
-        {planActions.map((action) => <button key={action.label} type="button" className={`${button} ${action.plan === 'PREMIUM' ? 'border-amber-400/40 text-amber-200' : ''}`} disabled={planMutation.isPending}
+        : agency.agencyPlan && agency.agencyPlanUntil ? `${planNames[agency.agencyPlan]} expiré le ${new Date(agency.agencyPlanUntil).toLocaleDateString('fr-MA')}.` : 'Essentiel (gratuit). Activez un forfait après réception du paiement.'}>
+      <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+        {planActions.map((action) => <button key={action.label} type="button" className={`${button} ${action.plan === 'PREMIUM' ? 'admin-button--gold' : ''}`} disabled={planMutation.isPending}
           onClick={() => planMutation.mutate({ plan: action.plan, days: action.days })}>{action.label}</button>)}
-        {current && <button type="button" className={`${button} border-red-500/40 text-red-400`} disabled={planMutation.isPending} onClick={() => {
+        {current && <button type="button" className={`${button} admin-button--danger`} disabled={planMutation.isPending} onClick={() => {
           if (window.confirm('Retirer le forfait de cette agence ? Elle repassera au forfait Essentiel.')) planMutation.mutate({ plan: null, days: 0 });
         }}>Retirer le forfait</button>}
       </div>
-      {planMutation.isSuccess && <p role="status" className="text-emerald-400">Forfait mis à jour. L’agence a été notifiée.</p>}
-      {planMutation.isError && <p role="alert" className="text-red-400">Impossible de modifier le forfait. Réessayez.</p>}
-    </section>
-    <form onSubmit={handleLimit} className="space-y-2 border-t border-white/10 pt-5">
-      <label className="block" htmlFor="agency-limit">Plafond de véhicules</label>
-      <div className="flex flex-wrap gap-3"><input id="agency-limit" required type="number" min="1" max="2147483647" step="1" value={limit} onChange={(event) => setLimit(event.target.value)} className="w-32 rounded-xl border border-white/10 bg-[#0d0f10] p-3 text-white" />
-        <button className={button} disabled={limitMutation.isPending}>Enregistrer le plafond</button></div>
-      <p className="text-sm">Actuellement {agency.vehicles.length} / {current === 'PREMIUM' ? 'illimité' : current === 'PRO' ? Math.max(AGENCY_PRO_LIMIT, agency.vehicleLimit) : agency.vehicleLimit} véhicules, tous statuts confondus{current ? ` (forfait ${planNames[current]})` : ''}. Ce plafond s’applique à l’offre Essentiel ; Agence Pro garantit au moins {AGENCY_PRO_LIMIT} véhicules et Premium est illimité. Réduire le plafond ne supprime aucun véhicule.</p>
-      {limitMutation.isSuccess && <p role="status" className="text-emerald-400">Plafond enregistré.</p>}
-      {limitMutation.isError && <p role="alert" className="text-red-400">Impossible d’enregistrer le plafond. Réessayez.</p>}
-    </form>
-    <div className="border-t border-white/10 pt-5"><h4 className="text-lg text-white">Véhicules ({agency.vehicles.length})</h4>
-      {agency.vehicles.length === 0 ? <p className="mt-2">Aucun véhicule.</p> : <ul className="mt-2 space-y-2">{agency.vehicles.map((vehicle) => <li key={vehicle.id}>{vehicle.title} · {labels[vehicle.status]} · {new Intl.NumberFormat('fr-MA').format(vehicle.dailyPrice)} DH / jour</li>)}</ul>}
-    </div>
-    <div className="flex flex-wrap gap-3 border-t border-white/10 pt-5">
-      <button type="button" className={button} disabled={enabledMutation.isPending} onClick={() => enabledMutation.mutate()}>{agency.enabled ? 'Suspendre le compte' : 'Réactiver le compte'}</button>
-      <button type="button" className={`${button} border-red-500/40 text-red-400`} disabled={deleteMutation.isPending} onClick={() => {
-        if (window.confirm(`Supprimer définitivement le compte de ${agency.firstName} ${agency.lastName} ? Son magasin et ses véhicules de location seront supprimés. Ses annonces de vente resteront sans propriétaire associé.`)) deleteMutation.mutate();
-      }}>Supprimer le compte</button>
-    </div>
-    {(enabledMutation.isError || deleteMutation.isError) && <p role="alert" className="text-red-400">Action impossible. Réessayez.</p>}
-  </article>;
+      {planMutation.isSuccess && <p role="status" className="mt-3 text-sm text-emerald-400">Forfait mis à jour. L’agence a été notifiée.</p>}
+      {planMutation.isError && <p role="alert" className="mt-3 text-sm text-red-400">Impossible de modifier le forfait. Réessayez.</p>}
+    </AdminCard>
+    <AdminCard title={`Véhicules (${agency.vehicles.length} / ${limitLabel})`} as="h3" subtitle={`Le plafond s’applique à l’offre Essentiel ; Agence Pro garantit au moins ${AGENCY_PRO_LIMIT} véhicules et Premium est illimité.`}>
+      <form onSubmit={handleLimit} className="flex flex-wrap items-end gap-2">
+        <label className="block text-xs text-stone" htmlFor="agency-limit">Plafond de véhicules
+          <input id="agency-limit" required type="number" min="1" max="2147483647" step="1" value={limit} onChange={(event) => setLimit(event.target.value)} className="admin-select mt-1 w-32" />
+        </label>
+        <button className={button} disabled={limitMutation.isPending}>Enregistrer</button>
+      </form>
+      <p className="mt-2 text-xs text-stone/70">Réduire le plafond ne supprime aucun véhicule.</p>
+      {limitMutation.isSuccess && <p role="status" className="mt-2 text-sm text-emerald-400">Plafond enregistré.</p>}
+      {limitMutation.isError && <p role="alert" className="mt-2 text-sm text-red-400">Impossible d’enregistrer le plafond. Réessayez.</p>}
+      {agency.vehicles.length === 0 ? <AdminEmpty>Aucun véhicule.</AdminEmpty> : (
+        <ul className="mt-4 divide-y divide-white/5">{agency.vehicles.map((vehicle) => (
+          <li key={vehicle.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
+            <span className="min-w-0 truncate text-white">{vehicle.title}</span>
+            <span className="flex shrink-0 items-center gap-2"><StatusChip tone={vehicle.status === 'ACTIVE' ? 'success' : vehicle.status === 'RENTED' ? 'info' : 'neutral'}>{labels[vehicle.status]}</StatusChip><span className="tabular-nums text-stone">{new Intl.NumberFormat('fr-MA').format(vehicle.dailyPrice)} DH/j</span></span>
+          </li>
+        ))}</ul>
+      )}
+    </AdminCard>
+    <AdminCard title="Compte" as="h3" subtitle="La suppression retire aussi le magasin et les véhicules de location.">
+      <div className="grid gap-2 sm:flex sm:flex-wrap">
+        <button type="button" className={button} disabled={enabledMutation.isPending} onClick={() => enabledMutation.mutate()}>{agency.enabled ? 'Suspendre le compte' : 'Réactiver le compte'}</button>
+        <button type="button" className={`${button} admin-button--danger`} disabled={deleteMutation.isPending} onClick={() => {
+          if (window.confirm(`Supprimer définitivement le compte de ${agency.firstName} ${agency.lastName} ? Son magasin et ses véhicules de location seront supprimés. Ses annonces de vente resteront sans propriétaire associé.`)) deleteMutation.mutate();
+        }}><Trash2 size={14} aria-hidden="true" /> Supprimer le compte</button>
+      </div>
+      {(enabledMutation.isError || deleteMutation.isError) && <p role="alert" className="mt-3 text-sm text-red-400">Action impossible. Réessayez.</p>}
+    </AdminCard>
+  </div>;
 }
+
+type AgencyFilter = 'all' | 'paid' | 'free' | 'suspended';
 
 export function AdminAgenciesTab() {
   const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState<AgencyFilter>('all');
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const query = useQuery({ queryKey: ['admin', 'agencies'], queryFn: getAdminAgencies });
-  if (query.isLoading) return <p role="status">Chargement des agences…</p>;
-  if (query.isError || !query.data) return <div role="alert">Impossible de charger les agences. <button type="button" className="text-ember" onClick={() => void query.refetch()}>Réessayer</button></div>;
-  const selected = query.data.find((agency) => agency.userId === selectedId);
-  const matching = query.data.filter((agency) => `${agency.store?.name ?? ''} ${agency.store?.city ?? ''} ${agency.store?.email ?? ''} ${agency.store?.phone ?? ''} ${agency.firstName} ${agency.lastName} ${agency.accountEmail} ${agency.accountPhone ?? ''}`.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()));
-  return <section className="space-y-4">
-    <div className={panel}><h2 className="text-3xl text-white">Gestion des agences</h2><p>Consultez les magasins et gérez les comptes et les plafonds de véhicules.</p></div>
-    {selectedId !== null ? selected ? <AgencyDetails key={selected.userId} agency={selected} onBack={() => setSelectedId(null)} /> : <div className={panel}><p role="alert">Ce compte agence n’existe plus.</p><button type="button" className="text-ember" onClick={() => setSelectedId(null)}>Retour aux agences</button></div> : <>
-      <input className="w-full rounded-xl border border-white/10 bg-[#0d0f10] p-3 text-white" placeholder="Rechercher une agence, une ville ou un compte" aria-label="Rechercher une agence" value={search} onChange={(event) => setSearch(event.target.value)} />
-      <div className={panel}><p className="mb-3">{matching.length} agence{matching.length === 1 ? '' : 's'}</p>
-        <ul className="space-y-2">{matching.map((agency) => <li key={agency.userId}>
-          <button type="button" onClick={() => setSelectedId(agency.userId)} className="w-full rounded-xl border border-white/10 p-4 text-left hover:bg-white/5">
-            <span className="flex flex-wrap items-center gap-2 font-medium text-white">{agency.store?.name ?? 'Magasin non configuré'} · {agency.store?.city ?? 'Ville non renseignée'} <AgencyBadge plan={activePlan(agency)} /></span>
-            <span className="block text-sm">{agency.firstName} {agency.lastName} · {agency.accountEmail} · {agency.enabled ? 'Actif' : 'Suspendu'} · {agency.vehicles.length} / {activePlan(agency) === 'PREMIUM' ? '∞' : activePlan(agency) === 'PRO' ? Math.max(AGENCY_PRO_LIMIT, agency.vehicleLimit) : agency.vehicleLimit} véhicules</span>
-          </button>
-        </li>)}</ul>
-        {!matching.length && <p>Aucune agence trouvée.</p>}
-      </div>
+  const selected = query.data?.find((agency) => agency.userId === selectedId);
+  const matching = (query.data ?? []).filter((agency) => `${agency.store?.name ?? ''} ${agency.store?.city ?? ''} ${agency.store?.email ?? ''} ${agency.store?.phone ?? ''} ${agency.firstName} ${agency.lastName} ${agency.accountEmail} ${agency.accountPhone ?? ''}`.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()));
+  const tests: Record<AgencyFilter, (agency: AdminAgency) => boolean> = { all: () => true, paid: (agency) => activePlan(agency) !== null, free: (agency) => activePlan(agency) === null, suspended: (agency) => !agency.enabled };
+  const shown = matching.filter(tests[filter]);
+  return <section className="space-y-5">
+    {selectedId === null && <AdminSectionHeader title="Agences de location" description="Magasins, forfaits, plafonds de véhicules et comptes.">
+      <div className="w-full sm:w-80"><AdminSearch value={search} onChange={setSearch} placeholder="Agence, ville ou compte" label="Rechercher une agence" /></div>
+    </AdminSectionHeader>}
+    {query.isLoading ? <LoadingPanel /> : query.isError || !query.data ? <ErrorPanel error={query.error} onRetry={() => void query.refetch()} /> : selectedId !== null ? (
+      selected ? <AgencyDetails key={selected.userId} agency={selected} onBack={() => setSelectedId(null)} /> : <div className="space-y-3"><AdminEmpty>Ce compte agence n’existe plus.</AdminEmpty><button type="button" className="admin-button" onClick={() => setSelectedId(null)}>Retour aux agences</button></div>
+    ) : <>
+      <AdminFilters id="agencies" label="Filtrer les agences" value={filter} onChange={setFilter} options={([['all', 'Toutes'], ['paid', 'Pro / Premium'], ['free', 'Essentiel'], ['suspended', 'Suspendues']] as [AgencyFilter, string][]).map(([value, label]) => ({ value, label, count: matching.filter(tests[value]).length }))} />
+      {shown.length === 0 ? <AdminEmpty>Aucune agence trouvée.</AdminEmpty> : (
+        <AdminList>{shown.map((agency) => {
+          const plan = activePlan(agency);
+          return <AdminListItem key={agency.userId} className="admin-item--button">
+            <button type="button" onClick={() => setSelectedId(agency.userId)} className="admin-item__button">
+              {agency.store?.logo ? <img src={assetUrl(agency.store.logo)} alt="" className="h-11 w-11 shrink-0 rounded-xl object-cover" /> : <span className="admin-avatar" aria-hidden="true"><Store size={18} /></span>}
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-medium text-white">{agency.store?.name ?? 'Magasin non configuré'}</span>
+                <span className="block truncate text-xs text-stone">{agency.store?.city ?? 'Ville non renseignée'} · {agency.firstName} {agency.lastName}</span>
+                <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                  <AgencyBadge plan={plan} />
+                  {!agency.enabled && <StatusChip tone="danger">Suspendu</StatusChip>}
+                  <StatusChip>{agency.vehicles.length} / {plan === 'PREMIUM' ? '∞' : plan === 'PRO' ? Math.max(AGENCY_PRO_LIMIT, agency.vehicleLimit) : agency.vehicleLimit} véhicules</StatusChip>
+                </span>
+              </span>
+              <ChevronRight className="shrink-0 text-stone" size={18} aria-hidden="true" />
+            </button>
+          </AdminListItem>;
+        })}</AdminList>
+      )}
     </>}
   </section>;
 }

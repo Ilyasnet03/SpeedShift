@@ -110,9 +110,9 @@ public class GoogleAnalyticsService {
                 RunReportResponse devices = runReport(client, property, dateRange,
                     List.of("deviceCategory"), List.of("activeUsers"), null, "activeUsers", 10);
                 RunReportResponse countries = runReport(client, property, dateRange,
-                    List.of("country"), List.of("activeUsers"), null, "activeUsers", 10);
+                    List.of("country"), List.of("activeUsers"), null, "activeUsers", 50);
                 RunReportResponse cities = runReport(client, property, dateRange,
-                    List.of("city", "country"), List.of("activeUsers"), null, "activeUsers", 10);
+                    List.of("city", "country"), List.of("activeUsers"), null, "activeUsers", 50);
                 RunReportResponse landingPages = runReport(client, property, dateRange,
                     List.of("landingPagePlusQueryString"), List.of("sessions", "activeUsers"), null, "sessions", 10);
                 RunReportResponse newVsReturning = runReport(client, property, dateRange,

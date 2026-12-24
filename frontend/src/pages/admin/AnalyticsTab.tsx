@@ -1,27 +1,17 @@
 import { type ReactNode, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
-import { Activity, CheckCircle2, Clock, Download, Eye, Flag, MessageCircle, MousePointerClick, Phone, Timer, Users } from 'lucide-react';
+import { Activity, CheckCircle2, Clock, Eye, Flag, MessageCircle, FileSpreadsheet, MousePointerClick, Phone, Timer, Users } from 'lucide-react';
 import { downloadAdminCsv, getAdminActivity, getAdminAnalytics, getAdminGoogleAnalytics, getVisitorStats, type GoogleAnalyticsReport } from '../../services/api';
 import { DataDetails, DonutChart, formatNumber, formatPercent, FunnelChart, KpiCard, RankList, TrendChart } from '../../components/charts';
 import { ErrorPanel, LoadingPanel } from '../../components/StatusPanels';
+import { AdminCard, ExportMenu } from './AdminShell';
 import { daysBetween, formatDuration, localDay, pageLabel, shiftDay } from './adminUtils';
 
 const measurementId = import.meta.env.VITE_GA_MEASUREMENT_ID as string | undefined;
 
-function Card({ title, subtitle, action, children, className = '' }: { title: string; subtitle?: string; action?: ReactNode; children: ReactNode; className?: string }) {
-  return (
-    <article className={`admin-card ${className}`}>
-      <header className="mb-4 flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h3 className="admin-card__title">{title}</h3>
-          {subtitle && <p className="admin-card__subtitle">{subtitle}</p>}
-        </div>
-        {action}
-      </header>
-      {children}
-    </article>
-  );
+function Card(props: Omit<Parameters<typeof AdminCard>[0], 'as'>) {
+  return <AdminCard {...props} as="h3" />;
 }
 
 function Segmented<T extends string | number>({ id, value, options, onChange, label }: { id: string; value: T; options: [T, string][]; onChange: (value: T) => void; label: string }) {
@@ -49,7 +39,7 @@ const sourceLabel = (raw: string) => {
   return kind ? `${name} · ${kind}` : name;
 };
 
-const translate: Record<string, string> = { desktop: 'Ordinateur', mobile: 'Mobile', tablet: 'Tablette', smarttv: 'TV', new: 'Nouveaux visiteurs', returning: 'Visiteurs fidèles', '(not set)': 'Non défini', Morocco: 'Maroc', France: 'France', Spain: 'Espagne', Belgium: 'Belgique', 'United States': 'États-Unis', Netherlands: 'Pays-Bas', Germany: 'Allemagne', Italy: 'Italie', Canada: 'Canada' };
+const translate: Record<string, string> = { desktop: 'Ordinateur', mobile: 'Mobile', tablet: 'Tablette', smarttv: 'TV', new: 'Nouveaux visiteurs', returning: 'Visiteurs fidèles', '(not set)': 'Non défini', Morocco: 'Maroc', France: 'France', Spain: 'Espagne', Belgium: 'Belgique', 'United States': 'États-Unis', Netherlands: 'Pays-Bas', Germany: 'Allemagne', Italy: 'Italie', Canada: 'Canada', 'United Kingdom': 'Royaume-Uni', Switzerland: 'Suisse', Portugal: 'Portugal', Algeria: 'Algérie', Tunisia: 'Tunisie', Mauritania: 'Mauritanie', Senegal: 'Sénégal', Egypt: 'Égypte', 'Saudi Arabia': 'Arabie saoudite', 'United Arab Emirates': 'Émirats arabes unis', Qatar: 'Qatar', Turkey: 'Turquie', Türkiye: 'Turquie', Ireland: 'Irlande', Sweden: 'Suède', Norway: 'Norvège', Denmark: 'Danemark', Austria: 'Autriche', Luxembourg: 'Luxembourg', Poland: 'Pologne', Russia: 'Russie', China: 'Chine', India: 'Inde', Japan: 'Japon', Brazil: 'Brésil', Mexico: 'Mexique', 'Ivory Coast': "Côte d'Ivoire", "Côte d'Ivoire": "Côte d'Ivoire", Cameroon: 'Cameroun', Libya: 'Libye', Gibraltar: 'Gibraltar' };
 const tr = (label: string) => translate[label] ?? label;
 const statusNames: Record<string, string> = { published: 'En ligne', pending: 'En attente', rejected: 'Refusées', archived: 'Archivées', sold: 'Vendues', reserved: 'Réservées' };
 const statusLabel = (status: string) => statusNames[status.toLowerCase()] ?? status;
@@ -129,10 +119,10 @@ function GoogleReport({ data }: { data: GoogleAnalyticsReport }) {
           <RankList items={data.landingPages.map((page) => ({ key: page.page, label: pageLabel(page.page), hint: page.page, value: page.sessions }))} format={(value) => `${formatNumber(value)} visites`} />
         </Card>
         <Card title="Villes">
-          <RankList items={data.cities.filter((item) => !item.label.startsWith('(not set)')).map((item) => ({ key: item.label, label: item.label.split(' · ')[0], hint: item.label, value: item.count }))} />
+          <RankList items={data.cities.filter((item) => !item.label.startsWith('(not set)')).map((item) => ({ key: item.label, label: item.label.split(' · ')[0], hint: item.label, value: item.count }))} expandable />
         </Card>
         <Card title="Pays">
-          <RankList items={data.countries.map((item) => ({ key: item.label, label: tr(item.label), value: item.count }))} />
+          <RankList items={data.countries.filter((item) => item.label !== '(not set)').map((item) => ({ key: item.label, label: tr(item.label), value: item.count }))} expandable />
         </Card>
       </div>
 
@@ -197,8 +187,10 @@ export function AdminAnalyticsTab() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Segmented id="analytics-days" label="Période" value={days} onChange={setDays} options={[[7, '7 jours'], [30, '30 jours'], [90, '90 jours']]} />
         <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={() => void downloadAdminCsv('users')} className="press inline-flex items-center gap-1.5 rounded-full border border-white/10 px-3.5 py-2 text-sm text-white hover:bg-white/5"><Download size={14} aria-hidden="true" /> Utilisateurs</button>
-          <button type="button" onClick={() => void downloadAdminCsv('listings')} className="press inline-flex items-center gap-1.5 rounded-full border border-white/10 px-3.5 py-2 text-sm text-white hover:bg-white/5"><Download size={14} aria-hidden="true" /> Annonces</button>
+          <ExportMenu items={[
+            { label: 'Utilisateurs', hint: 'Fichier CSV de tous les comptes', icon: Users, onSelect: () => void downloadAdminCsv('users') },
+            { label: 'Annonces', hint: 'Fichier CSV de toutes les annonces', icon: FileSpreadsheet, onSelect: () => void downloadAdminCsv('listings') }
+          ]} />
         </div>
       </div>
 

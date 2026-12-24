@@ -23,6 +23,7 @@ import { MAX_COMPARE, useCompareStore } from './store/compareStore';
 import { LANGS, useLangStore, useT } from './lib/i18n';
 import { LoadingError, LoadingIndicator } from './LoadingIndicator';
 import { LoadingImage } from './LoadingImage';
+import { AdminEmpty, AdminFilters, AdminList, AdminListItem, AdminSearch, AdminSectionHeader, type ChipTone, ShowMoreButton, StatusChip, useShowMore } from './pages/admin/AdminShell';
 
 const card = 'rounded-3xl border border-white/10 bg-[#121416] p-5';
 const input = 'w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-3 text-sm text-white outline-none focus:border-ember';
@@ -373,66 +374,97 @@ export function useUnreadCount(enabled: boolean, userEmail?: string) {
   });
 }
 
+const REPORT_STATUS: Record<string, { label: string; tone: ChipTone }> = { OPEN: { label: 'À traiter', tone: 'accent' }, RESOLVED: { label: 'Résolu', tone: 'success' }, DISMISSED: { label: 'Rejeté', tone: 'neutral' } };
+
 export function AdminReportsTab() {
   const t = useT();
   const queryClient = useQueryClient();
+  const [filter, setFilter] = useState<'OPEN' | 'DONE' | 'ALL'>('OPEN');
   const { data, isLoading, isError, refetch } = useQuery({ queryKey: ['admin-reports'], queryFn: getAdminReports });
   const resolve = useMutation({
     mutationFn: (args: { id: number; status: 'RESOLVED' | 'DISMISSED'; archive: boolean }) => resolveAdminReport(args.id, args.status, args.archive),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admin-reports'] });
       queryClient.invalidateQueries({ queryKey: ['admin-analytics'] });
+      queryClient.invalidateQueries({ queryKey: ['admin', 'overview'] });
     }
   });
-  if (isLoading) return <LoadingIndicator panel />;
-  if (isError || !data) return <LoadingError onRetry={() => void refetch()} />;
-  if (data.length === 0) return <p className="text-stone">{t('Aucun signalement.')}</p>;
+  const reports = data ?? [];
+  const open = reports.filter((report) => report.status === 'OPEN');
+  const shown = filter === 'OPEN' ? open : filter === 'DONE' ? reports.filter((report) => report.status !== 'OPEN') : reports;
   return (
-    <div className="space-y-3">
-      {resolve.isError && <p role="alert" className="text-sm text-red-300">Erreur</p>}
-      {data.map((report) => (
-        <div key={report.id} className={card}>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <Link to={`/listing/${report.listingId}`} className="font-medium text-white hover:text-ember">{report.listingTitle}</Link>
-            <span className={`rounded-full px-3 py-1 text-xs ${report.status === 'OPEN' ? 'bg-ember/20 text-ember' : 'bg-white/10 text-stone'}`}>{report.status}</span>
-          </div>
-          <div className="mt-1 text-sm text-stone">{report.reason}{report.details ? ` — ${report.details}` : ''}</div>
-          <div className="text-xs text-stone/70">{report.reporterEmail} · {new Date(report.createdAt).toLocaleString()}</div>
-          {report.status === 'OPEN' && (
-            <div className="mt-3 flex flex-wrap gap-2">
-              <button type="button" disabled={resolve.isPending} onClick={() => resolve.mutate({ id: report.id, status: 'RESOLVED', archive: false })} className={ghostBtn}>{t('Résoudre')}</button>
-              <button type="button" disabled={resolve.isPending} onClick={() => resolve.mutate({ id: report.id, status: 'DISMISSED', archive: false })} className={ghostBtn}>{t('Rejeter')}</button>
-              <button type="button" disabled={resolve.isPending} onClick={() => resolve.mutate({ id: report.id, status: 'RESOLVED', archive: true })} className={ghostBtn}>{t('Archiver l\'annonce')}</button>
-            </div>
+    <section className="space-y-5">
+      <AdminSectionHeader title={t('Signalements')} description="Annonces signalées par les utilisateurs. Traitez d’abord celles qui sont « À traiter »." />
+      {isLoading ? <LoadingIndicator panel /> : isError || !data ? <LoadingError onRetry={() => void refetch()} /> : (
+        <>
+          <AdminFilters id="reports" label="Filtrer les signalements" value={filter} onChange={setFilter} options={[
+            { value: 'OPEN', label: 'À traiter', count: open.length },
+            { value: 'DONE', label: 'Traités', count: reports.length - open.length },
+            { value: 'ALL', label: 'Tous', count: reports.length }
+          ]} />
+          {resolve.isError && <p role="alert" className="text-sm text-red-400">{resolve.error instanceof Error ? resolve.error.message : 'Action impossible. Réessayez.'}</p>}
+          {shown.length === 0 ? <AdminEmpty>{filter === 'OPEN' ? 'Aucun signalement à traiter. Tout est en ordre.' : t('Aucun signalement.')}</AdminEmpty> : (
+            <AdminList>
+              {shown.map((report) => {
+                const status = REPORT_STATUS[report.status] ?? { label: report.status, tone: 'neutral' as ChipTone };
+                return (
+                  <AdminListItem key={report.id} className={report.status === 'OPEN' ? 'admin-item--alert' : ''}>
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <StatusChip tone={status.tone}>{status.label}</StatusChip>
+                        <Link to={`/listing/${report.listingId}`} className="mt-1.5 block font-semibold text-white hover:text-ember">{report.listingTitle}</Link>
+                      </div>
+                      <time className="shrink-0 text-xs tabular-nums text-stone" dateTime={report.createdAt}>{new Date(report.createdAt).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</time>
+                    </div>
+                    <p className="admin-quote mt-3"><span className="font-medium text-white">{report.reason}</span>{report.details ? ` — ${report.details}` : ''}</p>
+                    <p className="mt-2 truncate text-xs text-stone">Signalé par {report.reporterEmail}</p>
+                    {report.status === 'OPEN' && (
+                      <div className="mt-3 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+                        <button type="button" disabled={resolve.isPending} onClick={() => resolve.mutate({ id: report.id, status: 'RESOLVED', archive: false })} className="admin-button justify-center disabled:opacity-50"><Check size={14} aria-hidden="true" /> {t('Résoudre')}</button>
+                        <button type="button" disabled={resolve.isPending} onClick={() => resolve.mutate({ id: report.id, status: 'DISMISSED', archive: false })} className="admin-button justify-center disabled:opacity-50">{t('Rejeter')}</button>
+                        <button type="button" disabled={resolve.isPending} onClick={() => resolve.mutate({ id: report.id, status: 'RESOLVED', archive: true })} className="admin-button admin-button--danger col-span-2 justify-center disabled:opacity-50">{t('Archiver l\'annonce')}</button>
+                      </div>
+                    )}
+                  </AdminListItem>
+                );
+              })}
+            </AdminList>
           )}
-        </div>
-      ))}
-    </div>
+        </>
+      )}
+    </section>
   );
 }
 
 export function AdminAuditTab() {
   const t = useT();
+  const [search, setSearch] = useState('');
   const { data, isLoading, isError, refetch } = useQuery({ queryKey: ['admin-audit'], queryFn: getAdminAudit });
-  if (isLoading) return <LoadingIndicator panel />;
-  if (isError || !data) return <LoadingError onRetry={() => void refetch()} />;
-  if (data.length === 0) return <p className="text-stone">{t('Aucune entrée.')}</p>;
+  const needle = search.trim().toLowerCase();
+  const entries = (data ?? []).filter((entry) => !needle || `${entry.adminEmail ?? ''} ${entry.action} ${entry.targetType ?? ''} ${entry.targetId ?? ''} ${entry.details ?? ''}`.toLowerCase().includes(needle));
+  const list = useShowMore(entries, 40, needle);
   return (
-    <div className="overflow-x-auto rounded-3xl border border-white/10 bg-[#121416]">
-      <table className="admin-responsive-table w-full min-w-[600px] text-left text-sm">
-        <thead className="text-xs uppercase text-stone"><tr><th className="p-3">Date</th><th className="p-3">Admin</th><th className="p-3">Action</th><th className="p-3">Cible</th><th className="p-3">Détails</th></tr></thead>
-        <tbody>
-          {data.map((entry) => (
-            <tr key={entry.id} className="border-t border-white/5 text-stone">
-              <td data-label="Date" className="whitespace-nowrap p-3">{new Date(entry.createdAt).toLocaleString()}</td>
-              <td data-label="Admin" className="p-3">{entry.adminEmail}</td>
-              <td data-label="Action" className="p-3 text-white">{entry.action}</td>
-              <td data-label="Cible" className="p-3">{entry.targetType} {entry.targetId ?? ''}</td>
-              <td data-label="Détails" className="p-3">{entry.details}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <section className="space-y-5">
+      <AdminSectionHeader title={t("Journal d'audit")} description="Chaque action d’administration, la plus récente en premier (200 dernières).">
+        <div className="w-full sm:w-80"><AdminSearch value={search} onChange={setSearch} placeholder="Admin, action, cible…" label="Filtrer le journal" /></div>
+      </AdminSectionHeader>
+      {isLoading ? <LoadingIndicator panel /> : isError || !data ? <LoadingError onRetry={() => void refetch()} /> : entries.length === 0 ? <AdminEmpty>{data.length === 0 ? t('Aucune entrée.') : 'Aucune entrée ne correspond.'}</AdminEmpty> : (
+        <div className="admin-card">
+          <AdminList className="admin-timeline">
+            {list.visible.map((entry) => (
+              <AdminListItem key={entry.id} className="admin-timeline__item">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                  <p className="font-medium text-white">{entry.action}</p>
+                  <time className="text-xs tabular-nums text-stone" dateTime={entry.createdAt}>{new Date(entry.createdAt).toLocaleString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</time>
+                </div>
+                <p className="mt-0.5 text-xs text-stone">{entry.adminEmail ?? 'Système'}{entry.targetType ? ` · ${entry.targetType}${entry.targetId != null ? ` #${entry.targetId}` : ''}` : ''}</p>
+                {entry.details && <p className="mt-1.5 break-words text-sm text-stone/90">{entry.details}</p>}
+              </AdminListItem>
+            ))}
+          </AdminList>
+          <ShowMoreButton rest={list.rest} onClick={list.more} step={40} />
+        </div>
+      )}
+    </section>
   );
 }
