@@ -10,6 +10,11 @@ import { SUPPORT_PHONE, whatsappUrl } from './whatsapp';
 export type SubscriptionPlan = PlanTier;
 
 export const FREE_LISTING_LIMIT = 3;
+export const PREMIUM_LISTING_LIMIT = 6;
+export const PRO_LISTING_LIMIT = 12;
+/** Annonces boostées au choix de l'abonné (Pro+ : toutes ses annonces). */
+export const PREMIUM_BOOST_SLOTS = 2;
+export const PRO_BOOST_SLOTS = 4;
 export const PRO_TRIAL_DAYS = 7;
 /** Paiement annuel : 10 mois payés, 2 offerts. */
 export const YEARLY_MONTHS_PAID = 10;
@@ -36,16 +41,16 @@ export const PLANS: Plan[] = [
     perks: [`${FREE_LISTING_LIMIT} annonces actives`, 'Messagerie et contact WhatsApp', 'Favoris et alertes de messages']
   },
   {
-    id: 'premium', tier: 'PREMIUM', name: 'Premium', audience: 'Particuliers actifs', monthly: 99, listingLimit: 10, Icon: Star,
-    perks: ['10 annonces actives', 'Annonces mises en avant dans les résultats', 'Badge Premium sur le profil et les annonces', 'Statistiques des annonces']
+    id: 'premium', tier: 'PREMIUM', name: 'Premium', audience: 'Particuliers actifs', monthly: 99, listingLimit: PREMIUM_LISTING_LIMIT, Icon: Star,
+    perks: [`${PREMIUM_LISTING_LIMIT} annonces actives`, `${PREMIUM_BOOST_SLOTS} annonces boostées au choix, en tête des résultats`, 'Vos autres annonces affichées sous chacune de vos annonces', 'Badge Premium sur le profil et les annonces', 'Statistiques des annonces']
   },
   {
-    id: 'pro', tier: 'PRO', name: 'Pro', audience: 'Petits concessionnaires et garages', monthly: 249, listingLimit: 30, Icon: Store, highlight: true, trial: true,
-    perks: ['30 annonces actives', 'Boutique en ligne avec votre logo', '1 remontée automatique par jour', 'Suivi des contacts : vues, WhatsApp, appels', 'Rapport mensuel de performance']
+    id: 'pro', tier: 'PRO', name: 'Pro', audience: 'Petits concessionnaires et garages', monthly: 249, listingLimit: PRO_LISTING_LIMIT, Icon: Store, highlight: true, trial: true,
+    perks: [`${PRO_LISTING_LIMIT} annonces actives`, `${PRO_BOOST_SLOTS} annonces boostées au choix, en tête des résultats`, 'Boutique en ligne avec votre logo, ouverte depuis votre profil', '1 remontée automatique par jour', 'Suivi des contacts : vues, WhatsApp, appels', 'Rapport mensuel de performance']
   },
   {
     id: 'pro_plus', tier: 'PRO_PLUS', name: 'Pro+', audience: 'Grands concessionnaires', monthly: 499, listingLimit: null, Icon: Crown, trial: true,
-    perks: ['Annonces illimitées', 'Tout le contenu de l’offre Pro', 'Assistance prioritaire sur WhatsApp', 'Mise en ligne de votre stock par notre équipe']
+    perks: ['Annonces illimitées', 'Toutes vos annonces boostées', 'Tout le contenu de l’offre Pro', 'Assistance prioritaire sur WhatsApp', 'Mise en ligne de votre stock par notre équipe']
   },
   {
     id: 'location', name: 'Location', audience: 'Agences de location', monthly: null, listingLimit: null, Icon: Building2,

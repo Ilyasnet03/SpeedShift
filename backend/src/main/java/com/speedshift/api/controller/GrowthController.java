@@ -89,8 +89,16 @@ public class GrowthController {
         return stores.save(user, request);
     }
 
-    @GetMapping("/public/stores/{id}")
-    public PublicStore store(@PathVariable Long id) {
-        return stores.publicStore(id);
+    /** Vérifie un lien de boutique (forme normalisée + disponibilité) pendant la saisie. */
+    @GetMapping("/pro/store/slug-check")
+    public com.speedshift.api.service.DealerStoreService.SlugCheck checkStoreSlug(@AuthenticationPrincipal User user,
+                                                                               @org.springframework.web.bind.annotation.RequestParam String value) {
+        return stores.checkSlug(user, value);
+    }
+
+    /** Boutique publique : {key} est le lien propre (garage-atlas) ou l'ancien identifiant numérique. */
+    @GetMapping("/public/stores/{key}")
+    public PublicStore store(@PathVariable String key) {
+        return stores.publicStore(key);
     }
 }

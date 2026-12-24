@@ -19,6 +19,9 @@ public class DealerStore {
 
     @Column(nullable = false, length = 120)
     private String name;
+    /** Lien public : /boutique/{slug} (minuscules, chiffres, tirets ; contient au moins une lettre). */
+    @Column(length = 60, unique = true)
+    private String slug;
     @Column(length = 1000)
     private String logo;
     @Column(nullable = false, length = 50)

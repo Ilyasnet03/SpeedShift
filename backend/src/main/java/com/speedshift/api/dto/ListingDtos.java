@@ -31,6 +31,27 @@ public class ListingDtos {
         Boolean showPhone
     ) {}
 
+    /**
+     * Brouillon enregistré automatiquement pendant la saisie : tous les champs sont facultatifs
+     * (le formulaire peut être à moitié rempli). Les règles complètes s'appliquent à la publication.
+     */
+    public record DraftRequest(
+        @Size(max = 255) String title,
+        @Pattern(regexp = "Motos|Voitures|Jet Skis|Quads|Buggys|Pièces & Accessoires") String category,
+        @Size(max = 100) String brand,
+        @Size(max = 100) String model,
+        Integer year,
+        Integer mileage,
+        @Size(max = 60) String fuel,
+        @Size(max = 60) String transmission,
+        @Size(max = 120) String city,
+        BigDecimal price,
+        @Size(max = 4000) String imageUrl,
+        @Size(max = 2000) String description,
+        @Pattern(regexp = "DISPONIBLE|SUR_COMMANDE|RUPTURE") String availability,
+        Boolean showPhone
+    ) {}
+
     public record ListingResponse(
         Long id,
         String title,
@@ -63,7 +84,9 @@ public class ListingDtos {
         boolean sellerCertified,
         Long storeId,
         com.speedshift.api.entity.User.SubscriptionPlan sellerSubscription,
-        boolean urgent
+        boolean urgent,
+        /** Annonce choisie par son vendeur abonné pour être boostée (Premium 2, Pro 4). */
+        boolean subscriptionBoost
     ) {}
 
     /** Page de résultats du catalogue. {@code recentCount} : annonces de moins de 24 h (tri « À la une »). */
@@ -124,7 +147,9 @@ public class ListingDtos {
         boolean sellerCertified,
         Long storeId,
         com.speedshift.api.entity.User.SubscriptionPlan sellerSubscription,
-        boolean urgent
+        boolean urgent,
+        /** Annonce choisie par son vendeur abonné pour être boostée (Premium 2, Pro 4). */
+        boolean subscriptionBoost
     ) {}
 
 }

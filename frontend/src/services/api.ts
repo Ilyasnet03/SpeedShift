@@ -4,8 +4,18 @@ import { trackEvent } from '../lib/analytics';
 const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api';
 
 export class ApiError extends Error {
-  constructor(public status: number) {
-    super(`Erreur HTTP ${status}`);
+  /** serverMessage : texte rédigé par l'API (en français), absent pour les erreurs techniques. */
+  constructor(public status: number, public serverMessage?: string) {
+    super(serverMessage || `Erreur HTTP ${status}`);
+  }
+}
+
+async function readServerMessage(response: Response): Promise<string | undefined> {
+  try {
+    const body = await response.json();
+    return typeof body?.message === 'string' && body.message.trim() ? body.message : undefined;
+  } catch {
+    return undefined;
   }
 }
 
@@ -23,7 +33,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 
   if (!response.ok) {
     if (response.status === 401 && token) useAuthStore.getState().logout();
-    throw new ApiError(response.status);
+    throw new ApiError(response.status, await readServerMessage(response));
   }
 
   const text = await response.text();
@@ -308,6 +318,15 @@ export async function getListing(id: number) {
   return request<any>(`/listings/${id}`);
 }
 
+/** Quota d'annonces boostées : slots null = toutes (Pro+), 0 = sans abonnement. */
+export type BoostStatus = { plan: CurrentPlan; slots: number | null; used: number };
+export const getBoostStatus = () => request<BoostStatus>('/subscriptions/boosts');
+export const setSubscriptionBoost = (listingId: number, boosted: boolean) =>
+  request<BoostStatus>(`/listings/${listingId}/subscription-boost`, { method: 'PUT', body: JSON.stringify({ boosted }) });
+/** Autres annonces d'un vendeur abonné (vide si le vendeur n'a pas d'abonnement actif). */
+export const getSubscriberListings = (sellerId: number, excludeId?: number, limit = 12) =>
+  request<any[]>(`/public/sellers/${sellerId}/listings?${new URLSearchParams({ ...(excludeId ? { exclude: String(excludeId) } : {}), limit: String(limit) })}`);
+
 export async function deleteMyListing(id: number) {
   return request<void>(`/listings/${id}`, { method: 'DELETE' });
 }
@@ -388,8 +407,8 @@ export async function setAdminUserPro(id: number, proUntil: string | null, plan?
 }
 
 export type ReferralInfo = { code: string; invited: number; rewarded: number; rewardDays: number };
-export type DealerStoreInput = { name: string; logo: string; phone: string; city: string; address: string; description: string };
-export type DealerStore = DealerStoreInput & { id: number; ownerId: number };
+export type DealerStoreInput = { name: string; logo: string; phone: string; city: string; address: string; description: string; slug?: string };
+export type DealerStore = DealerStoreInput & { id: number; ownerId: number; slug: string };
 export type ProStatus = {
   pro: boolean;
   proUntil: string | null;
@@ -430,7 +449,14 @@ export const getAdminBoosts = () => request<ActiveBoost[]>('/admin/boosts');
 export const getReferral = () => request<ReferralInfo>('/referral');
 export const getProStatus = () => request<ProStatus>('/pro');
 export const saveDealerStore = (body: DealerStoreInput) => request<DealerStore>('/pro/store', { method: 'PUT', body: JSON.stringify(body) });
-export const getPublicStore = (id: string) => request<PublicStore>(`/public/stores/${id}`);
+/** key : lien propre (« garage-atlas ») ou ancien identifiant numérique. */
+export const getPublicStore = (key: string) => request<PublicStore>(`/public/stores/${encodeURIComponent(key)}`);
+export type SlugCheck = { slug: string; valid: boolean; available: boolean };
+export const checkStoreSlug = (value: string) => request<SlugCheck>(`/pro/store/slug-check?${new URLSearchParams({ value })}`);
+/** Lien affiché et copié : speedshift.ma/boutique/nom-du-garage. */
+export const storeUrl = (slug: string) => `${window.location.origin}/boutique/${slug}`;
+/** Lien partagé sur WhatsApp / Facebook : même page, avec l'aperçu (logo, nom, bio) lu par les robots de partage. */
+export const storeShareUrl = (slug: string) => (import.meta.env.PROD ? `${window.location.origin}/share/boutique/${slug}` : storeUrl(slug));
 
 export async function setAdminUserCertification(id: number, certified: boolean) {
   return request<AdminUser>(`/admin/users/${id}/certification`, {
@@ -590,6 +616,41 @@ export async function updateListing(id: number, payload: CreateListingPayload) {
   });
 }
 
+/** Brouillon : mêmes champs qu'une annonce, tous facultatifs (formulaire en cours de saisie). */
+export type DraftPayload = Partial<Omit<CreateListingPayload, 'price' | 'year' | 'mileage'>> & {
+  price?: number | null;
+  year?: number | null;
+  mileage?: number | null;
+};
+
+export const saveListingDraft = (id: number | null, payload: DraftPayload) =>
+  request<any>(id === null ? '/listings/drafts' : `/listings/drafts/${id}`, {
+    method: id === null ? 'POST' : 'PUT',
+    body: JSON.stringify(payload)
+  });
+
+/**
+ * Dernier enregistrement quand on quitte la page : keepalive laisse la requête aboutir
+ * même si l'onglet se ferme (id null : crée le brouillon).
+ */
+export function flushListingDraft(id: number | null, payload: DraftPayload) {
+  const token = useAuthStore.getState().user?.token;
+  if (!token) return;
+  try {
+    void fetch(`${API_BASE}${id === null ? '/listings/drafts' : `/listings/drafts/${id}`}`, {
+      method: id === null ? 'POST' : 'PUT',
+      keepalive: true,
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify(payload)
+    }).catch(() => undefined);
+  } catch {
+    // keepalive refusé (corps trop gros) : l'enregistrement automatique précédent fait foi.
+  }
+}
+
+export const publishListingDraft = (id: number, payload: CreateListingPayload) =>
+  request<any>(`/listings/drafts/${id}/publish`, { method: 'POST', body: JSON.stringify(payload) });
+
 export type CreateListingPayload = {
   title: string;
   category: string;
@@ -683,6 +744,10 @@ export type AdminListing = {
   sellerCertified?: boolean;
   sellerSubscription?: PlanTier | null;
   urgent?: boolean;
+  /** Annonce choisie par son vendeur abonné pour être boostée. */
+  subscriptionBoost?: boolean;
+  /** Annonce effectivement mise en avant (boost payant, choix d'abonné ou Pro+). */
+  sellerPremium?: boolean;
   showPhone?: boolean | null;
   expiresAt?: string | null;
 };

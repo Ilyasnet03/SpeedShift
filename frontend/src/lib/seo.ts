@@ -27,10 +27,11 @@ const ROUTE_TITLES: Record<string, string> = {
   '/notifications': 'Notifications',
   '/subscription': 'Abonnement Premium',
   '/agence': 'Espace agence',
+  '/ma-boutique': 'Ma boutique',
   '/admin': 'Administration'
 };
 
 export function titleForPath(pathname: string): string | undefined {
-  if (pathname.startsWith('/listing/') || pathname.startsWith('/location/agence/') || pathname.startsWith('/messages/')) return undefined;
+  if (pathname.startsWith('/listing/') || pathname.startsWith('/location/agence/') || pathname.startsWith('/messages/') || pathname.startsWith('/boutique/')) return undefined;
   return ROUTE_TITLES[pathname];
 }

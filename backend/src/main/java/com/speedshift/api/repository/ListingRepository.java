@@ -28,12 +28,38 @@ public interface ListingRepository extends JpaRepository<Listing, Long> {
     @Query("select l from Listing l where l.showcaseUntil > :now and lower(l.status) in ('published', 'reserved') order by l.showcaseUntil desc")
     List<Listing> findShowcase(@Param("now") java.time.Instant now, org.springframework.data.domain.Pageable page);
 
+    /** Annonces actives qu'un abonné a choisies pour être boostées. */
+    @Query("select count(l) from Listing l where l.sellerId = :sellerId and l.subscriptionBoost = true and lower(l.status) in ('published', 'reserved')")
+    long countSubscriptionBoosted(@Param("sellerId") Long sellerId);
+
+    /** Annonces choisies pour le boost d'abonnement, la plus récemment choisie d'abord. */
+    @Query("select l from Listing l where l.sellerId = :sellerId and l.subscriptionBoost = true and lower(l.status) in ('published', 'reserved') order by l.subscriptionBoostedAt desc nulls last, l.id desc")
+    List<Listing> findSubscriptionBoosted(@Param("sellerId") Long sellerId);
+
     /** Annonce publiée la moins récemment remontée d'un vendeur (remontée automatique Pro). */
     @Query("select l from Listing l where l.sellerId = :sellerId and lower(l.status) = 'published' order by coalesce(l.bumpedAt, l.createdAt) asc, l.id asc")
     List<Listing> findOldestPublishedBySeller(@Param("sellerId") Long sellerId, org.springframework.data.domain.Pageable page);
 
-    @Query("select avg(l.price) from Listing l")
+    @Query("select avg(l.price) from Listing l where lower(coalesce(l.status, '')) <> 'draft'")
     Double averagePrice();
+
+    /** Toutes les annonces sauf les brouillons (invisibles hors de « Mes annonces »). */
+    @Query("select l from Listing l where lower(coalesce(l.status, '')) <> 'draft'")
+    List<Listing> findAllExceptDrafts();
+
+    @Query("select count(l) from Listing l where lower(coalesce(l.status, '')) <> 'draft'")
+    long countExceptDrafts();
+
+    @Query("select count(l) from Listing l where l.sellerId = :sellerId and lower(l.status) = 'draft'")
+    long countDraftsBySeller(@Param("sellerId") Long sellerId);
+
+    /** Brouillons non modifiés depuis {@code before} et pas encore rappelés à leur auteur. */
+    @Query("select l from Listing l where lower(l.status) = 'draft' and l.updatedAt < :before and l.draftRemindedAt is null")
+    List<Listing> findDraftsToRemind(@Param("before") java.time.LocalDateTime before);
+
+    /** Brouillons non modifiés depuis {@code before} : à supprimer. */
+    @Query("select l from Listing l where lower(l.status) = 'draft' and l.updatedAt < :before")
+    List<Listing> findStaleDrafts(@Param("before") java.time.LocalDateTime before);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select l from Listing l where l.id = :id")

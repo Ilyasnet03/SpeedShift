@@ -43,7 +43,8 @@ class ListingOrderTest {
         assertEquals(List.of(1L, 2L, 3L), service.publicListingsBySeller(3L).stream().map(item -> item.id()).toList());
         assertNull(service.publicListingsBySeller(3L).get(0).expiresAt());
         assertEquals(1L, service.getListingById(1L).id());
-        assertThrows(IllegalArgumentException.class, () -> service.getListingById(4L));
+        var missing = assertThrows(org.springframework.web.server.ResponseStatusException.class, () -> service.getListingById(4L));
+        assertEquals(404, missing.getStatusCode().value());
     }
 
     @Test

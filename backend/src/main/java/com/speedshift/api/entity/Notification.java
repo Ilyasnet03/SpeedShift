@@ -55,6 +55,8 @@ public class Notification {
         SUBSCRIPTION_EXPIRED,
         SUBSCRIPTION_EXPIRING,
         SUBSCRIPTION_PROMOTION,
-        SYSTEM_ANNOUNCEMENT
+        SYSTEM_ANNOUNCEMENT,
+        /** Brouillon d'annonce non modifié depuis 24 h. */
+        DRAFT_REMINDER
     }
 }

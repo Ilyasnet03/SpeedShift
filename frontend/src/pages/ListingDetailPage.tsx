@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowLeft, CalendarDays, Car, ChevronLeft, ChevronRight, Clock, Fuel, Gauge, Hash, Layers, MapPin, MessageCircle, Phone, Settings2, ShieldCheck, Siren, Star, Store, Tag, type LucideIcon } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { addAdminListingViews, assetUrl, cancelAdminViewSchedule, getAdminListingStats, getAdminViewSchedule, getListing, recordListingEvent, setAdminListingBoost, setAdminViewSchedule, thumbUrl } from '../services/api';
+import { addAdminListingViews, assetUrl, cancelAdminViewSchedule, getAdminListingStats, getAdminViewSchedule, getListing, getSubscriberListings, recordListingEvent, setAdminListingBoost, setAdminViewSchedule, thumbUrl } from '../services/api';
 import { useAuthStore } from '../store/authStore';
 import { setPageMeta } from '../lib/seo';
 import { trackPageView, trackViewListing } from '../lib/analytics';
@@ -13,7 +13,7 @@ import { CompareToggle, ContactSellerButton, ReportButton, SellerReviews, ShareB
 import { buildWhatsAppUrl, formatPrice, getListingImages, statusLabels, timeAgo } from '../lib/listingUtils';
 import { ErrorPanel } from '../components/StatusPanels';
 import { DetailSkeleton } from '../components/Skeletons';
-import { AvailabilityBadge, CertifiedBadge, StoreBadge } from '../components/listing/ListingCard';
+import { AvailabilityBadge, CertifiedBadge, ListingCard, StoreBadge } from '../components/listing/ListingCard';
 
 export function AdminListingPanel({ id }: { id: number }) {
   const client = useQueryClient();
@@ -330,13 +330,22 @@ export function ListingDetailPage() {
 
           <section className="surface-card space-y-4 p-5" aria-labelledby="seller-title">
             <h2 id="seller-title" className="text-xs font-semibold uppercase tracking-[0.18em] text-stone">Vendeur</h2>
-            <div className="flex items-center gap-3">
-              <span aria-hidden="true" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-ember to-amber-500 text-base font-bold text-white">{sellerInitials}</span>
-              <div className="min-w-0 flex-1">
-                <p className="truncate font-semibold text-white">{data.sellerName ?? 'Vendeur'}</p>
-                {Number.isFinite(rating) && rating > 0 && <p className="inline-flex items-center gap-1 text-sm text-stone"><Star size={14} className="fill-current text-yellow-400" aria-hidden="true" /> {rating.toFixed(1)} / 5</p>}
-              </div>
-            </div>
+            {(() => {
+              const profile = (
+                <>
+                  <span aria-hidden="true" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-ember to-amber-500 text-base font-bold text-white">{sellerInitials}</span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-semibold text-white">{data.sellerName ?? 'Vendeur'}</p>
+                    {Number.isFinite(rating) && rating > 0 && <p className="inline-flex items-center gap-1 text-sm text-stone"><Star size={14} className="fill-current text-yellow-400" aria-hidden="true" /> {rating.toFixed(1)} / 5</p>}
+                    {data.storeId && !(Number.isFinite(rating) && rating > 0) && <p className="text-xs text-stone">Voir toutes ses annonces</p>}
+                  </div>
+                </>
+              );
+              // Pro et Pro+ : le profil ouvre la boutique du vendeur.
+              return data.storeId
+                ? <Link to={`/boutique/${data.storeId}`} className="seller-profile-link" aria-label={`Boutique de ${data.sellerName ?? 'ce vendeur'}`}>{profile}<ChevronRight size={18} className="shrink-0 text-stone" aria-hidden="true" /></Link>
+                : <div className="flex items-center gap-3">{profile}</div>;
+            })()}
             <div className="flex flex-wrap gap-2">
               {data.sellerCertified && <CertifiedBadge />}
               {data.sellerSubscription && <SubscriptionBadge plan={data.sellerSubscription} />}
@@ -391,6 +400,35 @@ export function ListingDetailPage() {
           {data.sellerId != null && <SellerReviews sellerId={data.sellerId} />}
         </div>
       </div>
+      {data.sellerId != null && data.sellerSubscription && (
+        <SellerMoreListings sellerId={data.sellerId} listingId={data.id} sellerName={data.sellerName} storeId={data.storeId} />
+      )}
     </div>
+  );
+}
+
+/** Autres annonces d'un vendeur abonné (Premium, Pro, Pro+), en bas de chacune de ses annonces. */
+function SellerMoreListings({ sellerId, listingId, sellerName, storeId }: { sellerId: number; listingId: number; sellerName?: string | null; storeId?: number | null }) {
+  const query = useQuery({ queryKey: ['seller-listings', sellerId, listingId], queryFn: () => getSubscriberListings(sellerId, listingId, 12), staleTime: 60000 });
+  const items = query.data ?? [];
+  if (!query.isSuccess || items.length === 0) return null;
+  return (
+    <section className="seller-more" aria-labelledby="seller-more-title">
+      <div className="seller-more__head">
+        <div className="min-w-0">
+          <h2 id="seller-more-title" className="seller-more__title">Autres annonces de {sellerName ?? 'ce vendeur'}</h2>
+          <p className="text-sm text-stone">{items.length} annonce{items.length > 1 ? 's' : ''} en ligne</p>
+        </div>
+        {storeId && <Link to={`/boutique/${storeId}`} className="seller-more__link"><Store size={15} aria-hidden="true" /> Voir la boutique</Link>}
+      </div>
+      <div className="seller-more__rail">
+        {items.map((listing, index) => (
+          <motion.div key={listing.id} className="seller-more__item" initial={{ opacity: 0, y: 12 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: 0.2 }}
+            transition={{ duration: 0.35, delay: Math.min(index, 6) * 0.05, ease: [0.22, 1, 0.36, 1] }}>
+            <ListingCard listing={listing} compact index={index} />
+          </motion.div>
+        ))}
+      </div>
+    </section>
   );
 }

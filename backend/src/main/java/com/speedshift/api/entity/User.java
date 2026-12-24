@@ -127,6 +127,10 @@ public class User implements UserDetails {
         return agencyPlan != null && agencyPlanUntil != null && agencyPlanUntil.isAfter(now) ? agencyPlan : null;
     }
 
+    /** Les jetons émis avant cet instant sont refusés (fixé lors d'une réinitialisation du mot de passe). */
+    @Column(name = "tokens_valid_after")
+    private Instant tokensValidAfter;
+
     @Column(nullable = false)
     private LocalDateTime createdAt;
 

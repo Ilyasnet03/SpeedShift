@@ -33,6 +33,9 @@ public class AuthenticationService {
     private static final int RESEND_DELAY_SECONDS = 60;
     private static final int LOGIN_ATTEMPTS_PER_ACCOUNT = 8;
     private static final java.time.Duration LOGIN_WINDOW = java.time.Duration.ofMinutes(15);
+    /** Codes (vérification, réinitialisation, avertissement) envoyés au plus par adresse et par heure, quelle que soit l'IP. */
+    private static final int CODES_PER_ACCOUNT = 5;
+    private static final java.time.Duration CODES_WINDOW = java.time.Duration.ofHours(1);
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
@@ -69,7 +72,19 @@ public class AuthenticationService {
     public PendingVerificationResponse register(RegisterRequest request) {
         User user = userRepository.findByEmail(request.email()).orElse(null);
         if (user != null && user.isEmailVerified()) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Un compte existe déjà pour cet email");
+            // Même réponse que pour une nouvelle inscription : on ne révèle pas quelles adresses ont un compte.
+            // Le titulaire reçoit un e-mail l'invitant à se connecter ou à réinitialiser son mot de passe.
+            if (codeQuotaAvailable(user.getEmail())) {
+                try {
+                    emailService.sendAccountAlreadyExists(user.getEmail(), user.getFirstName());
+                } catch (RuntimeException exception) {
+                    log.error("Échec de l'envoi de l'avertissement de compte existant", exception);
+                }
+            }
+            return new PendingVerificationResponse(request.email(), true);
+        }
+        if (!codeQuotaAvailable(request.email())) {
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "Trop de codes demandés pour cette adresse. Réessayez dans une heure.");
         }
         if (user == null) {
             user = User.builder().email(request.email()).enabled(true)
@@ -97,7 +112,8 @@ public class AuthenticationService {
         User user = userRepository.findByEmail(request.email())
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Code invalide"));
         if (user.isEmailVerified()) {
-            return issueTokens(user);
+            // Ne jamais émettre de jeton sans code valide : un compte déjà vérifié se connecte avec son mot de passe.
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Code invalide");
         }
         if (user.getVerificationCode() == null || user.getVerificationExpiresAt() == null
             || user.getVerificationExpiresAt().isBefore(LocalDateTime.now())) {
@@ -123,6 +139,9 @@ public class AuthenticationService {
     }
 
     public PendingVerificationResponse resendCode(ResendCodeRequest request) {
+        if (!codeQuotaAvailable(request.email())) {
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "Trop de codes demandés pour cette adresse. Réessayez dans une heure.");
+        }
         User user = userRepository.findByEmail(request.email()).orElse(null);
         if (user != null && !user.isEmailVerified()) {
             if (user.getVerificationSentAt() != null
@@ -141,6 +160,9 @@ public class AuthenticationService {
         }
         if (user.getPasswordResetSentAt() != null
             && user.getPasswordResetSentAt().isAfter(LocalDateTime.now().minusSeconds(RESEND_DELAY_SECONDS))) {
+            return;
+        }
+        if (!codeQuotaAvailable(user.getEmail())) {
             return;
         }
 
@@ -175,6 +197,8 @@ public class AuthenticationService {
         }
 
         user.setPassword(passwordEncoder.encode(request.password()));
+        // Déconnecte toutes les sessions ouvertes avec l'ancien mot de passe.
+        user.setTokensValidAfter(java.time.Instant.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS));
         user.setPasswordResetCode(null);
         user.setPasswordResetExpiresAt(null);
         user.setPasswordResetAttempts(0);
@@ -216,6 +240,13 @@ public class AuthenticationService {
         }
         promoteConfiguredAdmin(user);
         return issueTokens(user);
+    }
+
+    /** Quota d'envoi de codes par adresse e-mail (indépendant de l'IP, donc non contournable en changeant d'adresse). */
+    private boolean codeQuotaAvailable(String email) {
+        if (!rateLimitEnabled || email == null) return true;
+        return rateLimiter.tryAcquire("codes-account:" + email.trim().toLowerCase(java.util.Locale.ROOT),
+            CODES_PER_ACCOUNT, CODES_WINDOW) == 0;
     }
 
     private void promoteConfiguredAdmin(User user) {

@@ -34,9 +34,12 @@ public class ListingController {
 
     private final ListingEventService eventService;
 
+    private final com.speedshift.api.service.SubscriptionBoostService boostService;
+
     public ListingController(ListingService listingService, ListingViewRepository listingViewRepository, ListingEventService eventService,
-        com.speedshift.api.service.ReferralService referralService) {
+        com.speedshift.api.service.ReferralService referralService, com.speedshift.api.service.SubscriptionBoostService boostService) {
         this.referralService = referralService;
+        this.boostService = boostService;
         this.listingService = listingService;
         this.listingViewRepository = listingViewRepository;
         this.eventService = eventService;
@@ -106,6 +109,29 @@ public class ListingController {
         return ResponseEntity.ok(created);
     }
 
+    /** Crée un brouillon (enregistrement automatique du formulaire de publication). */
+    @PostMapping("/listings/drafts")
+    public ResponseEntity<ListingResponse> createDraft(@Valid @RequestBody com.speedshift.api.dto.ListingDtos.DraftRequest request,
+                                                       @AuthenticationPrincipal User seller) {
+        return ResponseEntity.ok(listingService.saveDraft(null, request, seller));
+    }
+
+    @PutMapping("/listings/drafts/{id}")
+    public ResponseEntity<ListingResponse> saveDraft(@PathVariable Long id,
+                                                     @Valid @RequestBody com.speedshift.api.dto.ListingDtos.DraftRequest request,
+                                                     @AuthenticationPrincipal User seller) {
+        return ResponseEntity.ok(listingService.saveDraft(id, request, seller));
+    }
+
+    /** Publie un brouillon : mêmes contrôles qu'une nouvelle annonce. */
+    @PostMapping("/listings/drafts/{id}/publish")
+    public ResponseEntity<ListingResponse> publishDraft(@PathVariable Long id, @Valid @RequestBody CreateListingRequest request,
+                                                        @AuthenticationPrincipal User seller) {
+        ListingResponse published = listingService.publishDraft(id, request, seller);
+        referralService.onListingPublished(seller);
+        return ResponseEntity.ok(published);
+    }
+
     @PostMapping("/listings/{id}/boost-request")
     public ResponseEntity<Void> requestBoost(@PathVariable Long id, @RequestBody(required = false) BoostRequest request, @AuthenticationPrincipal User actor) {
         listingService.requestBoost(id, actor, request == null ? 7 : request.days());
@@ -113,6 +139,29 @@ public class ListingController {
     }
 
     public record BoostRequest(Integer days) {}
+
+    /** Autres annonces d'un vendeur abonné (vide sans abonnement actif). */
+    @GetMapping("/public/sellers/{sellerId}/listings")
+    public List<ListingResponse> subscriberListings(@PathVariable Long sellerId,
+                                                    @RequestParam(required = false) Long exclude,
+                                                    @RequestParam(defaultValue = "12") int limit) {
+        return listingService.subscriberListings(sellerId, exclude, limit);
+    }
+
+    /** Quota d'annonces boostées de l'abonné connecté. */
+    @GetMapping("/subscriptions/boosts")
+    public com.speedshift.api.service.SubscriptionBoostService.BoostStatus boostStatus(@AuthenticationPrincipal User actor) {
+        return boostService.status(actor);
+    }
+
+    public record SubscriptionBoostRequest(boolean boosted) {}
+
+    /** Choisit ou retire une annonce boostée par l'abonnement. */
+    @PutMapping("/listings/{id}/subscription-boost")
+    public com.speedshift.api.service.SubscriptionBoostService.BoostStatus setSubscriptionBoost(@PathVariable Long id,
+            @RequestBody SubscriptionBoostRequest request, @AuthenticationPrincipal User actor) {
+        return boostService.set(id, actor, request.boosted());
+    }
 
     @PutMapping("/listings/{id}")
     public ResponseEntity<ListingResponse> updateListing(

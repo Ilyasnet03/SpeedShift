@@ -1,15 +1,15 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { ArrowUpRight, ChevronDown, Clock, Eye, ImageOff, Mail, MessageCircle, Pencil, Phone, Plus, Rocket, Share2, ShieldAlert, Trash2 } from 'lucide-react';
-import { type BoostDuration, type ListingStats, deleteMyListing, getMyListings, getMyListingStats, getSubscriptionInfo, requestListingBoost, requestListingOption, thumbUrl, updateListingStatus } from '../services/api';
+import { ArrowUpRight, ChevronDown, Clock, Eye, FilePen, ImageOff, Mail, MessageCircle, Pencil, Phone, Plus, Rocket, Share2, ShieldAlert, Trash2, Zap } from 'lucide-react';
+import { type BoostDuration, type BoostStatus, type ListingStats, deleteMyListing, getBoostStatus, getMyListings, setSubscriptionBoost, getMyListingStats, getSubscriptionInfo, requestListingBoost, requestListingOption, thumbUrl, updateListingStatus } from '../services/api';
 import { useAuthStore } from '../store/authStore';
 import { useT } from '../lib/i18n';
 import { LoadingImage } from '../LoadingImage';
 import { whatsappUrl } from '../lib/whatsapp';
-import { planOf, SubscriptionBadge } from '../lib/subscriptionOffers';
-import { formatPrice, getListingFirstImage, statusLabels } from '../lib/listingUtils';
+import { PREMIUM_BOOST_SLOTS, planOf, SubscriptionBadge } from '../lib/subscriptionOffers';
+import { formatPrice, getListingFirstImage, getListingImages, statusLabels, timeAgo } from '../lib/listingUtils';
 import { CONTACT_PHONE } from '../lib/contact';
 import { BOOST_OPTIONS, BOOST_PRICES, LISTING_OPTIONS, listingOptionUrl } from '../lib/boost';
 import { ErrorPanel, LoadingPanel } from '../components/StatusPanels';
@@ -17,21 +17,25 @@ import { QuotaMeter } from '../components/PlanCards';
 import { AvailabilityBadge, CertifiedBadge } from '../components/listing/ListingCard';
 
 type Listing = Awaited<ReturnType<typeof getMyListings>>[number];
-type Filter = 'all' | 'published' | 'reserved' | 'sold' | 'other';
+type Filter = 'all' | 'published' | 'reserved' | 'sold' | 'draft' | 'other';
 type SaleStatus = 'PUBLISHED' | 'RESERVED' | 'SOLD';
 
 const statusOf = (listing: Listing) => String(listing.status).toLowerCase();
 const filterOf = (listing: Listing): Filter => {
   const status = statusOf(listing);
-  return status === 'published' || status === 'reserved' || status === 'sold' ? status : 'other';
+  return status === 'published' || status === 'reserved' || status === 'sold' || status === 'draft' ? status : 'other';
 };
-const FILTERS: [Filter, string][] = [['all', 'Toutes'], ['published', 'En ligne'], ['reserved', 'Réservées'], ['sold', 'Vendues'], ['other', 'À traiter']];
+const FILTERS: [Filter, string][] = [['all', 'Toutes'], ['published', 'En ligne'], ['reserved', 'Réservées'], ['sold', 'Vendues'], ['draft', 'Brouillons'], ['other', 'À traiter']];
+const OPTIONAL_TABS: Filter[] = ['draft', 'other'];
+const isFilter = (value: string | null): value is Filter => FILTERS.some(([id]) => id === value);
 const SALE_STATUSES: [SaleStatus, string][] = [['PUBLISHED', 'En ligne'], ['RESERVED', 'Réservée'], ['SOLD', 'Vendue']];
 
 export function MyListingsPage() {
   const queryClient = useQueryClient();
   const reduceMotion = useReducedMotion();
-  const [filter, setFilter] = useState<Filter>('all');
+  const [searchParams] = useSearchParams();
+  const requestedTab = searchParams.get('tab');
+  const [filter, setFilter] = useState<Filter>(isFilter(requestedTab) ? requestedTab : 'all');
   const [openPromo, setOpenPromo] = useState<number | null>(null);
   const [boostDurations, setBoostDurations] = useState<Record<number, BoostDuration>>({});
   const t = useT();
@@ -39,6 +43,18 @@ export function MyListingsPage() {
   const listingsQuery = useQuery({ queryKey: ['my-listings', user?.email], queryFn: getMyListings, enabled: Boolean(user) });
   const statsQuery = useQuery({ queryKey: ['my-listing-stats', user?.email], queryFn: getMyListingStats, enabled: Boolean(user), staleTime: 0, refetchInterval: 30000 });
   const subscription = useQuery({ queryKey: ['subscription', user?.email], queryFn: getSubscriptionInfo, enabled: Boolean(user) });
+  const boostsQuery = useQuery({ queryKey: ['subscription-boosts', user?.email], queryFn: getBoostStatus, enabled: Boolean(user) });
+  const boostToggle = useMutation({
+    mutationFn: ({ id, boosted }: { id: number; boosted: boolean }) => setSubscriptionBoost(id, boosted),
+    onSuccess: async (status) => {
+      queryClient.setQueryData(['subscription-boosts', user?.email], status);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['my-listings'] }),
+        queryClient.invalidateQueries({ queryKey: ['listings'] }),
+        queryClient.invalidateQueries({ queryKey: ['home'] })
+      ]);
+    }
+  });
   const statsById = useMemo(() => new Map((statsQuery.data ?? []).map((item) => [item.listingId, item])), [statsQuery.data]);
   const boostMutation = useMutation({ mutationFn: requestListingBoost });
   const optionMutation = useMutation({ mutationFn: requestListingOption });
@@ -69,9 +85,13 @@ export function MyListingsPage() {
     }
   });
 
-  const listings = listingsQuery.data ?? [];
+  // Les brouillons passent en tête : ce sont les annonces à terminer.
+  const listings = useMemo(() => {
+    const all = listingsQuery.data ?? [];
+    return [...all.filter((item) => statusOf(item) === 'draft'), ...all.filter((item) => statusOf(item) !== 'draft')];
+  }, [listingsQuery.data]);
   const counts = useMemo(() => {
-    const result: Record<Filter, number> = { all: listings.length, published: 0, reserved: 0, sold: 0, other: 0 };
+    const result: Record<Filter, number> = { all: listings.length, published: 0, reserved: 0, sold: 0, draft: 0, other: 0 };
     listings.forEach((listing) => { result[filterOf(listing)] += 1; });
     return result;
   }, [listings]);
@@ -106,6 +126,7 @@ export function MyListingsPage() {
             <div className="my-overview__quota">
               <QuotaMeter used={info.activeListings ?? 0} limit={info.listingLimit === undefined ? plan.listingLimit : info.listingLimit} />
               <p className="mt-2 text-xs text-stone">Offre {plan.name} · <Link to="/subscription" className="text-white underline-offset-2 hover:underline">voir les offres</Link></p>
+              {boostsQuery.data && <BoostSlots status={boostsQuery.data} />}
             </div>
           )}
         </div>
@@ -113,6 +134,7 @@ export function MyListingsPage() {
       {statsQuery.isError && <p role="alert" className="text-sm text-red-400">Impossible de charger les statistiques. <button type="button" onClick={() => void statsQuery.refetch()} className="underline">{t('Réessayer')}</button></p>}
       {deleteMutation.isError && <p role="alert" className="text-sm text-red-400">Suppression impossible : {deleteMutation.error.message}</p>}
       {statusMutation.isError && <p role="alert" className="text-sm text-red-400">Changement de statut impossible : {statusMutation.error.message}</p>}
+      {boostToggle.isError && <p role="alert" className="text-sm text-red-400">{boostToggle.error.message}</p>}
 
       {listingsQuery.isLoading ? <LoadingPanel /> : listingsQuery.isError ? <ErrorPanel error={listingsQuery.error} onRetry={() => listingsQuery.refetch()} /> : !listingsQuery.data ? <ErrorPanel /> : (
         listings.length === 0 ? (
@@ -126,7 +148,7 @@ export function MyListingsPage() {
           <>
             <div className="-mx-1 overflow-x-auto px-1 pb-1">
               <div className="notif-tabs my-tabs !mt-0" role="tablist" aria-label="Filtrer mes annonces">
-                {FILTERS.filter(([id]) => id !== 'other' || counts.other > 0).map(([id, label]) => (
+                {FILTERS.filter(([id]) => !OPTIONAL_TABS.includes(id) || counts[id] > 0 || filter === id).map(([id, label]) => (
                   <button key={id} type="button" role="tab" aria-selected={filter === id} onClick={() => setFilter(id)} className="whitespace-nowrap">
                     {filter === id && <motion.span layoutId="my-listings-tab" className="notif-tabs__pill" transition={{ type: 'spring', stiffness: 500, damping: 38 }} />}
                     <span className="relative">{label}</span>
@@ -146,6 +168,15 @@ export function MyListingsPage() {
                       initial={reduceMotion ? false : { opacity: 0, y: 12 }}
                       animate={{ opacity: 1, y: 0, transition: { duration: 0.32, delay: Math.min(index, 6) * 0.04, ease: [0.22, 1, 0.36, 1] } }}
                       exit={reduceMotion ? undefined : { opacity: 0, scale: 0.98, transition: { duration: 0.18 } }}>
+                      {statusOf(listing) === 'draft' ? (
+                        <DraftCard
+                          listing={listing}
+                          deletePending={deleteMutation.isPending}
+                          onDelete={() => {
+                            if (window.confirm(`Supprimer définitivement le brouillon « ${listing.title?.trim() || 'Sans titre'} » ?`)) deleteMutation.mutate(listing.id);
+                          }}
+                        />
+                      ) : (
                       <MyListingCard
                         listing={listing}
                         stats={statsById.get(listing.id)}
@@ -164,7 +195,11 @@ export function MyListingsPage() {
                         boostError={boostMutation.isError && boostMutation.variables?.id === listing.id}
                         onBoost={(days) => boostMutation.mutate({ id: listing.id, days })}
                         onOption={(option) => { if (!optionMutation.isPending) optionMutation.mutate({ id: listing.id, option }); }}
+                        boostSlots={boostsQuery.data}
+                        boostTogglePending={boostToggle.isPending && boostToggle.variables?.id === listing.id}
+                        onToggleBoost={(boosted) => boostToggle.mutate({ id: listing.id, boosted })}
                       />
+                      )}
                     </motion.li>
                   ))}
                 </AnimatePresence>
@@ -174,6 +209,81 @@ export function MyListingsPage() {
         )
       )}
     </section>
+  );
+}
+
+/** Brouillon : annonce commencée mais pas publiée (formulaire quitté ou publication interrompue). */
+/** Brouillon non repris : supprimé automatiquement 5 jours après sa dernière modification. */
+function draftDeletionLabel(expiresAt?: string | null) {
+  if (!expiresAt) return null;
+  const hours = (new Date(expiresAt).getTime() - Date.now()) / 3_600_000;
+  if (!Number.isFinite(hours)) return null;
+  if (hours <= 24) return { text: 'Supprimé automatiquement dans moins de 24 h', soon: true };
+  const days = Math.ceil(hours / 24);
+  return { text: `Supprimé automatiquement dans ${days} jours sans modification`, soon: days <= 2 };
+}
+
+function DraftCard({ listing, deletePending, onDelete }: { listing: Listing; deletePending: boolean; onDelete: () => void }) {
+  const image = getListingFirstImage(listing.imageUrl);
+  const title = listing.title?.trim();
+  const price = Number(listing.price ?? 0);
+  const missing = [
+    !title && 'titre',
+    !(price > 0) && 'prix',
+    getListingImages(listing.imageUrl).length === 0 && 'photo'
+  ].filter(Boolean) as string[];
+  const started = timeAgo(listing.createdAt);
+  const deletion = draftDeletionLabel(listing.expiresAt);
+  return (
+    <article className="my-card my-draft surface-card">
+      <Link to={`/sell?draft=${listing.id}`} className="my-draft__thumb" aria-label={`Continuer le brouillon ${title || 'sans titre'}`}>
+        {image ? <LoadingImage src={thumbUrl(image)} alt="" className="h-full w-full object-cover" /> : <FilePen size={22} aria-hidden="true" />}
+      </Link>
+      <div className="my-draft__body">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="my-draft__badge"><FilePen size={12} aria-hidden="true" /> Brouillon</span>
+          {started && <span className="text-xs text-stone">Commencé {started}</span>}
+        </div>
+        <h3 className="my-draft__title">{title || 'Annonce sans titre'}</h3>
+        <p className="text-sm text-stone">
+          {price > 0 ? formatPrice(price) : 'Prix à définir'}
+          {listing.category ? ` · ${listing.category}` : ''}
+          {listing.city ? ` · ${listing.city}` : ''}
+        </p>
+        <p className={`my-draft__todo ${missing.length === 0 ? 'is-ready' : ''}`}>
+          {missing.length === 0 ? 'Prêt à publier' : `À compléter : ${missing.join(', ')}`}
+        </p>
+        {deletion && <p className={`my-draft__expiry ${deletion.soon ? 'is-soon' : ''}`}>{deletion.text}</p>}
+      </div>
+      <div className="my-draft__actions">
+        <Link to={`/sell?draft=${listing.id}`} className="press btn-accent inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold">
+          <Pencil size={14} aria-hidden="true" /> {missing.length === 0 ? 'Publier' : 'Continuer'}
+        </Link>
+        <button type="button" className="my-btn my-btn--icon my-btn--danger" disabled={deletePending} onClick={onDelete} aria-label={`Supprimer le brouillon ${title || 'sans titre'}`} title="Supprimer">
+          <Trash2 size={15} aria-hidden="true" />
+        </button>
+      </div>
+    </article>
+  );
+}
+
+/** Emplacements de boost de l'abonnement : Premium 2, Pro 4, Pro+ toutes les annonces. */
+function BoostSlots({ status }: { status: BoostStatus }) {
+  if (status.slots === null) {
+    return <p className="my-boosts"><Zap size={13} aria-hidden="true" /> Toutes vos annonces sont boostées (Pro+)</p>;
+  }
+  if (status.slots === 0) {
+    return <p className="my-boosts is-empty"><Zap size={13} aria-hidden="true" /> <Link to="/subscription">Passez Premium</Link> pour booster {PREMIUM_BOOST_SLOTS} annonces en tête des résultats</p>;
+  }
+  const slots = status.slots;
+  return (
+    <div className="my-boosts" aria-label={`${status.used} annonce(s) boostée(s) sur ${slots}`}>
+      <Zap size={13} aria-hidden="true" />
+      <span>Boosts <strong className="tabular">{Math.min(status.used, slots)}/{slots}</strong></span>
+      <span className="my-boosts__dots" aria-hidden="true">
+        {Array.from({ length: slots }, (_, index) => <i key={index} className={index < status.used ? 'is-on' : ''} />)}
+      </span>
+    </div>
   );
 }
 
@@ -202,15 +312,23 @@ type CardProps = {
   boostError: boolean;
   onBoost: (days: BoostDuration) => void;
   onOption: (option: (typeof LISTING_OPTIONS)[number]['id']) => void;
+  boostSlots: BoostStatus | undefined;
+  boostTogglePending: boolean;
+  onToggleBoost: (boosted: boolean) => void;
 };
 
-function MyListingCard({ listing, stats, statsLoading, promoOpen, onTogglePromo, days, onDays, statusPending, onStatus, deletePending, onDelete, boostPending, boostError, onBoost, onOption }: CardProps) {
+function MyListingCard({ listing, stats, statsLoading, promoOpen, onTogglePromo, days, onDays, statusPending, onStatus, deletePending, onDelete, boostPending, boostError, onBoost, onOption, boostSlots, boostTogglePending, onToggleBoost }: CardProps) {
   const t = useT();
   const user = useAuthStore((state) => state.user);
   const status = statusOf(listing);
   const image = getListingFirstImage(listing.imageUrl);
   const isSaleStatus = status === 'published' || status === 'reserved' || status === 'sold';
   const price = BOOST_PRICES[days];
+  const online = status === 'published' || status === 'reserved';
+  const chosen = Boolean(listing.subscriptionBoost);
+  const allBoosted = boostSlots?.slots === null;
+  const canChoose = online && boostSlots?.slots != null && boostSlots.slots > 0;
+  const slotsFull = canChoose && !chosen && boostSlots!.used >= boostSlots!.slots!;
   const boostUrl = user ? whatsappUrl(CONTACT_PHONE, `Bonjour SpeedShift, je suis ${user.firstName} ${user.lastName} (${user.email}). Je souhaite booster mon annonce #${listing.id} « ${listing.title} » pour ${price} DH (${days} jours). Pouvez-vous m’indiquer les étapes de paiement ?`) : null;
   const statItems: [typeof Eye, string, number | undefined][] = [
     [Eye, t('Vues'), stats?.views],
@@ -238,6 +356,7 @@ function MyListingCard({ listing, stats, statsLoading, promoOpen, onTogglePromo,
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {online && (chosen || allBoosted) && <span className="boost-chip"><Zap size={11} aria-hidden="true" /> Boostée</span>}
             {listing.urgent && <span className="urgent-badge">Urgent</span>}
             {listing.sellerSubscription && <SubscriptionBadge plan={listing.sellerSubscription} />}
             {listing.sellerCertified && <CertifiedBadge />}
@@ -271,6 +390,13 @@ function MyListingCard({ listing, stats, statsLoading, promoOpen, onTogglePromo,
           </div>
         )}
         <div className="my-card__actions">
+          {canChoose && (
+            <button type="button" className="my-btn my-btn--boost" aria-pressed={chosen} disabled={boostTogglePending || slotsFull}
+              title={slotsFull ? `Vos ${boostSlots!.slots} boosts sont utilisés : retirez-en un pour le déplacer ici.` : chosen ? 'Retirer le boost de cette annonce' : 'Booster cette annonce en tête des résultats'}
+              onClick={() => onToggleBoost(!chosen)}>
+              <Zap size={14} aria-hidden="true" /> {chosen ? 'Boostée' : 'Booster'}
+            </button>
+          )}
           <Link to={`/listing/${listing.id}/edit`} className="my-btn"><Pencil size={14} aria-hidden="true" /> Modifier</Link>
           <Link to={`/listing/${listing.id}`} className="my-btn my-btn--view"><ArrowUpRight size={14} aria-hidden="true" /> Voir</Link>
           {status === 'published' && user && (

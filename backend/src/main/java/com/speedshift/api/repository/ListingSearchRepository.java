@@ -125,15 +125,29 @@ public class ListingSearchRepository {
         return where.toArray(Predicate[]::new);
     }
 
-    /** Vrai si l'annonce est boostée ou si son vendeur a un abonnement Premium/Pro actif. */
+    /**
+     * Vrai si l'annonce est mise en avant : boost payant à l'unité, annonce choisie par un abonné
+     * Premium / Pro (dans son quota), ou annonce d'un abonné Pro+ (toutes ses annonces).
+     */
     private Predicate highlighted(CriteriaBuilder cb, CriteriaQuery<?> query, Root<Listing> listing, Instant now) {
-        Subquery<Long> premiumSeller = query.subquery(Long.class);
-        Root<User> user = premiumSeller.from(User.class);
-        premiumSeller.select(user.<Long>get("id")).where(
+        Subquery<Long> subscribedSeller = query.subquery(Long.class);
+        Root<User> user = subscribedSeller.from(User.class);
+        subscribedSeller.select(user.<Long>get("id")).where(
             cb.equal(user.<Long>get("id"), listing.<Long>get("sellerId")),
             cb.or(cb.greaterThan(user.<Instant>get("premiumUntil"), now), cb.greaterThan(user.<Instant>get("proUntil"), now))
         );
-        return cb.or(cb.greaterThan(listing.<Instant>get("boostedUntil"), now), cb.exists(premiumSeller));
+        Subquery<Long> plusSeller = query.subquery(Long.class);
+        Root<User> plus = plusSeller.from(User.class);
+        plusSeller.select(plus.<Long>get("id")).where(
+            cb.equal(plus.<Long>get("id"), listing.<Long>get("sellerId")),
+            cb.greaterThan(plus.<Instant>get("proUntil"), now),
+            cb.equal(plus.get("proPlan"), User.SubscriptionPlan.PRO_PLUS)
+        );
+        return cb.or(
+            cb.greaterThan(listing.<Instant>get("boostedUntil"), now),
+            cb.and(cb.isTrue(listing.<Boolean>get("subscriptionBoost")), cb.exists(subscribedSeller)),
+            cb.exists(plusSeller)
+        );
     }
 
     private List<Order> order(CriteriaBuilder cb, CriteriaQuery<?> query, Root<Listing> listing, String sort, Instant now) {

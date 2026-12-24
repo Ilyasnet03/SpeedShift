@@ -2,6 +2,7 @@ package com.speedshift.api.service;
 
 import com.speedshift.api.dto.ListingDtos.CategorySummary;
 import com.speedshift.api.dto.ListingDtos.CreateListingRequest;
+import com.speedshift.api.dto.ListingDtos.DraftRequest;
 import com.speedshift.api.dto.ListingDtos.HomeResponse;
 import com.speedshift.api.dto.ListingDtos.ListingDetailResponse;
 import com.speedshift.api.dto.ListingDtos.ListingPage;
@@ -92,6 +93,9 @@ public class ListingService {
         if (actor.getRole() != User.Role.ADMIN && !actor.getId().equals(listing.getSellerId())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Vous ne pouvez supprimer que vos propres annonces.");
         }
+        if (isDraft(listing)) {
+            notificationService.clearDraftReminders(List.of(listing.getId()));
+        }
         listingRepository.delete(listing);
     }
 
@@ -142,6 +146,15 @@ public class ListingService {
         if (actor.getRole() != User.Role.ADMIN && !actor.getId().equals(listing.getSellerId())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Vous ne pouvez modifier que vos propres annonces.");
         }
+        if (isDraft(listing)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Ce brouillon se publie depuis la page de publication.");
+        }
+        applyRequest(listing, request);
+        listing.setUpdatedAt(LocalDateTime.now());
+        return toResponse(listingRepository.save(listing));
+    }
+
+    private void applyRequest(Listing listing, CreateListingRequest request) {
         listing.setTitle(request.title().trim());
         listing.setCategory(request.category().trim());
         listing.setSubcategory(request.subcategory());
@@ -161,8 +174,112 @@ public class ListingService {
         if (request.imageUrl() != null && !request.imageUrl().isBlank()) {
             listing.setImageUrl(request.imageUrl());
         }
-        listing.setUpdatedAt(LocalDateTime.now());
-        return toResponse(listingRepository.save(listing));
+    }
+
+    // ---------- Brouillons ----------
+
+    /** Au-delà, il faut publier ou supprimer des brouillons avant d'en commencer un autre. */
+    public static final int MAX_DRAFTS = 20;
+    /** Un brouillon non modifié depuis ce délai est supprimé (voir {@link DraftCleanupJob}). */
+    public static final int DRAFT_LIFETIME_DAYS = 5;
+    private static final BigDecimal MAX_PRICE = new BigDecimal("9999999999.99");
+
+    /**
+     * Crée (id null) ou met à jour un brouillon. Appelé automatiquement pendant la saisie :
+     * un formulaire abandonné en cours de route reste disponible dans « Mes annonces ».
+     */
+    @Transactional
+    public ListingResponse saveDraft(Long id, DraftRequest request, User seller) {
+        LocalDateTime now = LocalDateTime.now();
+        Listing listing;
+        if (id == null) {
+            if (listingRepository.countDraftsBySeller(seller.getId()) >= MAX_DRAFTS) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Vous avez déjà " + MAX_DRAFTS + " brouillons. Publiez ou supprimez-en un avant d'en commencer un nouveau.");
+            }
+            listing = Listing.builder()
+                .title("")
+                .category("Motos")
+                .countryCode("MA")
+                .price(BigDecimal.ZERO)
+                .status("draft")
+                .sellerId(seller.getId())
+                .verified(false)
+                .sellerRating(BigDecimal.ZERO)
+                .views(0)
+                .featured(false)
+                .expiryReminderSent(false)
+                .showPhone(true)
+                .createdAt(now)
+                .build();
+        } else {
+            listing = ownedDraft(id, seller);
+        }
+        applyDraft(listing, request);
+        listing.setSellerName((seller.getFirstName() + " " + seller.getLastName()).trim());
+        listing.setSellerPhone(seller.getPhone());
+        listing.setUpdatedAt(now);
+        // Le brouillon a été repris : le prochain rappel ne partira qu'après 24 h de nouvelle inactivité.
+        listing.setDraftRemindedAt(null);
+        return toResponse(listingRepository.save(listing), seller, Instant.now());
+    }
+
+    /** Publie un brouillon avec les règles complètes d'une nouvelle annonce (champs obligatoires, photo, quota). */
+    @Transactional
+    public ListingResponse publishDraft(Long id, CreateListingRequest request, User seller) {
+        Listing listing = ownedDraft(id, seller);
+        if (request.imageUrl() == null || request.imageUrl().isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Au moins une photo est obligatoire.");
+        }
+        enforceListingLimit(seller);
+        applyRequest(listing, request);
+        if (request.showPhone() == null) listing.setShowPhone(true);
+        LocalDateTime now = LocalDateTime.now();
+        listing.setStatus("published");
+        listing.setSellerName((seller.getFirstName() + " " + seller.getLastName()).trim());
+        listing.setSellerPhone(seller.getPhone());
+        listing.setCreatedAt(now);
+        listing.setUpdatedAt(now);
+        listing.setDraftRemindedAt(null);
+        notificationService.clearDraftReminders(List.of(listing.getId()));
+        return toResponse(listingRepository.save(listing), seller, Instant.now());
+    }
+
+    private Listing ownedDraft(Long id, User seller) {
+        Listing listing = listingRepository.findById(id)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Brouillon introuvable."));
+        if (!seller.getId().equals(listing.getSellerId())) {
+            // Même réponse qu'un identifiant inexistant : on ne confirme pas l'existence des brouillons des autres.
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Brouillon introuvable.");
+        }
+        if (!isDraft(listing)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Cette annonce est déjà publiée.");
+        }
+        return listing;
+    }
+
+    private void applyDraft(Listing listing, DraftRequest request) {
+        listing.setTitle(request.title() == null ? "" : request.title().trim());
+        if (request.category() != null) listing.setCategory(request.category());
+        listing.setBrand(clean(request.brand()));
+        listing.setModel(clean(request.model()));
+        listing.setYear(request.year() != null && request.year() > 0 && request.year() < 10000 ? request.year() : null);
+        listing.setMileage(request.mileage() != null && request.mileage() >= 0 ? request.mileage() : null);
+        listing.setFuel(clean(request.fuel()));
+        listing.setTransmission(clean(request.transmission()));
+        listing.setCity(clean(request.city()));
+        BigDecimal price = request.price();
+        listing.setPrice(price == null || price.signum() < 0 || price.compareTo(MAX_PRICE) > 0
+            ? BigDecimal.ZERO : price.setScale(2, RoundingMode.HALF_UP));
+        listing.setImageUrl(request.imageUrl() == null || request.imageUrl().isBlank() ? null : request.imageUrl());
+        listing.setDescription(request.description() == null || request.description().isBlank() ? null : request.description());
+        listing.setAvailability("Pièces & Accessoires".equals(listing.getCategory())
+            ? (request.availability() == null ? "DISPONIBLE" : request.availability()) : null);
+        listing.setShowPhone(request.showPhone() == null || request.showPhone());
+    }
+
+    static boolean isDraft(Listing listing) {
+        return "draft".equalsIgnoreCase(listing.getStatus());
     }
 
     private String resolveAvailability(CreateListingRequest request) {
@@ -203,18 +320,17 @@ public class ListingService {
     public ListingResponse publishListing(Long id) {
         Listing listing = listingRepository.findById(id)
             .filter(item -> "pending".equalsIgnoreCase(item.getStatus()))
-            .orElseThrow(() -> new IllegalArgumentException("Pending listing not found: " + id));
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Annonce en attente introuvable."));
         listing.setStatus("published");
         listing.setUpdatedAt(LocalDateTime.now());
         return toResponse(listingRepository.save(listing));
     }
 
     public ListingDetailResponse getListingById(Long id) {
+        // Même 404 pour une annonce inexistante, en brouillon, en attente ou supprimée : rien n'est révélé.
         Listing listing = listingRepository.findById(id)
-            .orElseThrow(() -> new IllegalArgumentException("Listing not found: " + id));
-        if (!isVisible(listing)) {
-            throw new IllegalArgumentException("Listing not found: " + id);
-        }
+            .filter(this::isVisible)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Annonce introuvable."));
 
         User seller = sellerFor(listing);
         return new ListingDetailResponse(
@@ -246,11 +362,12 @@ public class ListingService {
             listing.getSellerId(),
             listing.getShowPhone(),
             listing.getCreatedAt(),
-            isPremium(seller, Instant.now()) || boostedNow(listing),
+            highlightedNow(listing, seller, Instant.now()),
             seller != null && seller.isSpeedshiftCertified(),
             storeIdFor(seller),
             seller != null ? seller.activeSubscription(Instant.now()) : null,
-            urgentNow(listing, Instant.now())
+            urgentNow(listing, Instant.now()),
+            Boolean.TRUE.equals(listing.getSubscriptionBoost())
         );
     }
 
@@ -288,13 +405,30 @@ public class ListingService {
 
         Double average = listingRepository.averagePrice();
         MarketSummary summary = new MarketSummary(
-            (int) listingRepository.count(),
+            (int) listingRepository.countExceptDrafts(),
             1842,
             21,
             BigDecimal.valueOf(average == null ? 0 : average).setScale(2, RoundingMode.HALF_UP).toPlainString() + " DH"
         );
 
         return new HomeResponse(featured, latest, categories, summary);
+    }
+
+    /**
+     * Autres annonces en ligne d'un vendeur abonné (Premium, Pro, Pro+), affichées en bas de ses annonces :
+     * annonces mises en avant d'abord, puis les plus récentes. Vide si le vendeur n'a pas d'abonnement actif.
+     */
+    public List<ListingResponse> subscriberListings(Long sellerId, Long excludeId, int limit) {
+        User seller = userRepository.findById(sellerId).orElse(null);
+        Instant now = Instant.now();
+        if (seller == null || seller.activeSubscription(now) == null) return List.of();
+        return listingRepository.findBySellerIdOrderByCreatedAtDesc(sellerId).stream()
+            .filter(this::isVisible)
+            .filter(listing -> !listing.getId().equals(excludeId))
+            .sorted(java.util.Comparator.comparing((Listing listing) -> !highlightedNow(listing, seller, now)))
+            .limit(Math.max(1, Math.min(limit, 24)))
+            .map(listing -> toResponse(listing, seller, now))
+            .toList();
     }
 
     public List<ListingResponse> publicListingsBySeller(Long sellerId) {
@@ -338,12 +472,14 @@ public class ListingService {
             listing.getDescription(),
             listing.getSellerId(),
             listing.getShowPhone(),
-            null,
-            isPremium(seller, now) || boostedNow(listing),
+            // Pour un brouillon : date de suppression automatique s'il n'est pas repris d'ici là.
+            isDraft(listing) && listing.getUpdatedAt() != null ? listing.getUpdatedAt().plusDays(DRAFT_LIFETIME_DAYS) : null,
+            highlightedNow(listing, seller, now),
             seller != null && seller.isSpeedshiftCertified(),
             storeIdFor(seller),
             seller != null ? seller.activeSubscription(now) : null,
-            urgentNow(listing, now)
+            urgentNow(listing, now),
+            Boolean.TRUE.equals(listing.getSubscriptionBoost())
         );
     }
 
@@ -377,10 +513,6 @@ public class ListingService {
 
     private static boolean urgentNow(Listing listing, Instant now) {
         return listing.getUrgentUntil() != null && listing.getUrgentUntil().isAfter(now);
-    }
-
-    private boolean boostedNow(Listing listing) {
-        return listing.getBoostedUntil() != null && listing.getBoostedUntil().isAfter(Instant.now());
     }
 
     @Transactional
@@ -448,8 +580,12 @@ public class ListingService {
         listingRepository.save(listing);
     }
 
-    private boolean isPremium(User seller, Instant now) {
-        return seller != null && seller.boosted(now);
+    /** Même règle que le tri du catalogue : boost payant, annonce choisie par un abonné, ou abonné Pro+. */
+    static boolean highlightedNow(Listing listing, User seller, Instant now) {
+        if (listing.getBoostedUntil() != null && listing.getBoostedUntil().isAfter(now)) return true;
+        User.SubscriptionPlan plan = seller == null ? null : seller.activeSubscription(now);
+        if (plan == null) return false;
+        return plan == User.SubscriptionPlan.PRO_PLUS || Boolean.TRUE.equals(listing.getSubscriptionBoost());
     }
 
     private String phoneFor(Listing listing) {

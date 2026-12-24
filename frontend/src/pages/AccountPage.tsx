@@ -13,9 +13,9 @@ import { QuotaMeter } from '../components/PlanCards';
 import { ProfileInfoCard } from '../components/ProfileInfoCard';
 
 const NEXT_PLAN: Record<CurrentPlan, { id: 'premium' | 'pro' | 'pro_plus'; pitch: string } | null> = {
-  FREE: { id: 'premium', pitch: 'Passez Premium : 10 annonces mises en avant et un badge sur votre profil.' },
-  PREMIUM: { id: 'pro', pitch: 'Passez Pro : 30 annonces, votre boutique et une remontée automatique chaque jour.' },
-  PRO: { id: 'pro_plus', pitch: 'Passez Pro+ : annonces illimitées et assistance prioritaire.' },
+  FREE: { id: 'premium', pitch: 'Passez Premium : 6 annonces dont 2 boostées en tête des résultats, et un badge sur votre profil.' },
+  PREMIUM: { id: 'pro', pitch: 'Passez Pro : 12 annonces dont 4 boostées, votre boutique et une remontée automatique chaque jour.' },
+  PRO: { id: 'pro_plus', pitch: 'Passez Pro+ : annonces illimitées, toutes boostées, et assistance prioritaire.' },
   PRO_PLUS: null
 };
 

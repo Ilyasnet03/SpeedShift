@@ -92,7 +92,7 @@ public class AdminInsightsController {
     @GetMapping("/export/listings.csv")
     public ResponseEntity<byte[]> exportListings(@AuthenticationPrincipal User admin) {
         String header = "id,titre,categorie,marque,modele,annee,ville,prix,statut,vendeur,vues,cree_le,expire_le";
-        String body = listingRepository.findAll().stream()
+        String body = listingRepository.findAllExceptDrafts().stream()
             .sorted(Comparator.comparing(Listing::getId))
             .map(item -> csvRow(item.getId(), item.getTitle(), item.getCategory(), item.getBrand(), item.getModel(), item.getYear(),
                 item.getCity(), item.getPrice(), item.getStatus(), item.getSellerName(), item.getViews(), item.getCreatedAt(), null))

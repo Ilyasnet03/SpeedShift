@@ -48,14 +48,24 @@ export const statusLabels: Record<string, string> = {
   sold: 'Vendue',
   pending: 'En attente',
   rejected: 'Refusée',
-  archived: 'Archivée'
+  archived: 'Archivée',
+  draft: 'Brouillon'
 };
 
 export const fuelOptions = ['Essence', 'Diesel', 'Hybride', 'Électrique'];
 
 export const transmissionOptions = ['Manuelle', 'Automatique'];
 
-export const dataUrlToBlob = async (dataUrl: string) => (await fetch(dataUrl)).blob();
+/** Décodé localement (pas de fetch sur une URL data:, bloqué par la politique de sécurité du site). */
+export const dataUrlToBlob = async (dataUrl: string) => {
+  const [header, data = ''] = dataUrl.split(',', 2);
+  const mime = /data:([^;]+)/.exec(header)?.[1] ?? 'application/octet-stream';
+  if (!header.includes(';base64')) return new Blob([decodeURIComponent(data)], { type: mime });
+  const binary = atob(data);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+  return new Blob([bytes], { type: mime });
+};
 
 export function timeAgo(value?: string | null) {
   if (!value) return null;

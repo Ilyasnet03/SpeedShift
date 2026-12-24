@@ -47,26 +47,42 @@ public class JwtService {
         }
     }
 
+    static final String TYPE_CLAIM = "typ";
+    static final String ACCESS = "access";
+    static final String REFRESH = "refresh";
+
     public String generateToken(UserDetails userDetails) {
-        return buildToken(userDetails.getUsername(), jwtExpirationMs);
+        return buildToken(userDetails.getUsername(), jwtExpirationMs, ACCESS);
     }
 
     public String generateRefreshToken(UserDetails userDetails) {
-        return buildToken(userDetails.getUsername(), refreshExpirationMs);
+        return buildToken(userDetails.getUsername(), refreshExpirationMs, REFRESH);
     }
 
     public String extractUsername(String token) {
         return extractClaim(token, Claims::getSubject);
     }
 
+    /**
+     * Jeton d'accès valable pour ce compte : bonne signature, non expiré, pas un jeton de rafraîchissement
+     * (qui vit 7 jours) et émis après la dernière réinitialisation du mot de passe.
+     */
     public boolean isTokenValid(String token, UserDetails userDetails) {
-        final String username = extractUsername(token);
-        return username.equals(userDetails.getUsername()) && !isTokenExpired(token);
+        final Claims claims = Jwts.parser().verifyWith(getSignInKey()).build().parseSignedClaims(token).getPayload();
+        if (!userDetails.getUsername().equals(claims.getSubject())) return false;
+        if (claims.getExpiration() == null || claims.getExpiration().before(new Date())) return false;
+        if (REFRESH.equals(claims.get(TYPE_CLAIM, String.class))) return false;
+        if (userDetails instanceof com.speedshift.api.entity.User user && user.getTokensValidAfter() != null) {
+            Date issuedAt = claims.getIssuedAt();
+            return issuedAt != null && !issuedAt.toInstant().isBefore(user.getTokensValidAfter());
+        }
+        return true;
     }
 
-    private String buildToken(String subject, long expirationMs) {
+    private String buildToken(String subject, long expirationMs, String type) {
         return Jwts.builder()
             .subject(subject)
+            .claim(TYPE_CLAIM, type)
             .issuedAt(new Date())
             .expiration(new Date(System.currentTimeMillis() + expirationMs))
             .signWith(getSignInKey())
@@ -80,14 +96,6 @@ public class JwtService {
             .parseSignedClaims(token)
             .getPayload();
         return claimsResolver.apply(claims);
-    }
-
-    private boolean isTokenExpired(String token) {
-        return extractExpiration(token).before(new Date());
-    }
-
-    private Date extractExpiration(String token) {
-        return extractClaim(token, Claims::getExpiration);
     }
 
     private SecretKey getSignInKey() {

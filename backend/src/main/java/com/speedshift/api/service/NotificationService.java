@@ -81,7 +81,7 @@ public class NotificationService {
             user.getId(),
             NotificationType.SUBSCRIPTION_PROMOTION,
             "Offre Spéciale Premium",
-            "Passez Premium à 99 DH/mois (ou 990 DH/an, 2 mois offerts) pour publier jusqu'à 10 annonces mises en avant et atteindre plus d'acheteurs.",
+            "Passez Premium à 99 DH/mois (ou 990 DH/an, 2 mois offerts) pour publier jusqu'à 6 annonces, dont 2 boostées en tête des résultats, et atteindre plus d'acheteurs.",
             null,
             null,
             "/subscription"
@@ -100,6 +100,30 @@ public class NotificationService {
             null
         ));
         return null;
+    }
+
+    /** Rappel « brouillon à terminer », envoyé une fois après 24 h sans modification. */
+    @Transactional
+    public Notification notifyDraftReminder(Listing draft, java.time.LocalDateTime deletionAt) {
+        String title = draft.getTitle() == null || draft.getTitle().isBlank() ? "sans titre" : "« " + draft.getTitle().trim() + " »";
+        String when = deletionAt.format(java.time.format.DateTimeFormatter.ofPattern("EEEE d MMMM", java.util.Locale.FRENCH));
+        return createNotification(
+            draft.getSellerId(),
+            NotificationType.DRAFT_REMINDER,
+            "Votre annonce attend d'être publiée",
+            "Votre brouillon " + title + " n'est pas encore en ligne. Terminez-le avant " + when
+                + ", sinon il sera supprimé automatiquement.",
+            draft.getId(),
+            null,
+            "/sell?draft=" + draft.getId()
+        );
+    }
+
+    /** Retire les rappels d'un brouillon publié ou supprimé (leur lien ne mènerait plus nulle part). */
+    @Transactional
+    public void clearDraftReminders(List<Long> listingIds) {
+        if (listingIds.isEmpty()) return;
+        notificationRepository.deleteByListingIdsAndType(listingIds, NotificationType.DRAFT_REMINDER);
     }
 
     @Transactional

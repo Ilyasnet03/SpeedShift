@@ -10,4 +10,4 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Ping API (Render free tier sleeps after 15 min of inactivity)
-        run: curl -fsS --max-time 60 --retry 3 --retry-delay 10 https://speedshift-api.onrender.com/api/ping
+        run: curl -fsS --max-time 60 --retry 3 --retry-delay 10 https://www.speedshift.ma/api/ping

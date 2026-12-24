@@ -63,12 +63,20 @@ public class Listing {
     private Boolean featured;
     private LocalDateTime expiresAt;
     private java.time.Instant boostedUntil;
+    /** Annonce choisie par son vendeur abonné (Premium 2, Pro 4) pour être mise en avant. */
+    @Builder.Default
+    @Column(name = "subscription_boost", nullable = false)
+    private Boolean subscriptionBoost = false;
+    @Column(name = "subscription_boosted_at")
+    private java.time.Instant subscriptionBoostedAt;
     /** « Remonter en tête » : remplace la date de publication pour le tri par récence. */
     private LocalDateTime bumpedAt;
     private java.time.Instant urgentUntil;
     /** Place dans la vitrine de la page d'accueil. */
     private java.time.Instant showcaseUntil;
     private Boolean expiryReminderSent;
+    /** Brouillon : date du rappel « à terminer » (null tant qu'il n'est pas parti, remis à null à chaque modification). */
+    private LocalDateTime draftRemindedAt;
     private Boolean showPhone;
     
     @Builder.Default

@@ -1,8 +1,8 @@
-import { useState, type ChangeEvent, type ReactNode } from 'react';
+import { useEffect, useState, type ChangeEvent, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useParams } from 'react-router-dom';
-import { Copy, Gift, MessageCircle, Phone, Eye, MessagesSquare, TrendingUp } from 'lucide-react';
-import { assetUrl, getAdminBoosts, getAdminListings, getAdminUsers, getMyListings, getMyListingStats, getProReport, getProStatus, getPublicStore, getReferral, saveDealerStore, setAdminListingBoost, setAdminListingOption, setAdminUserPremium, setAdminUserPro, uploadImage, type AdminUser, type DealerStoreInput, type ListingOption, type MonthReport } from './services/api';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Check, Copy, Gift, Link2, MapPin, MessageCircle, Phone, Eye, MessagesSquare, Share2, Store, TrendingUp } from 'lucide-react';
+import { assetUrl, checkStoreSlug, storeShareUrl, storeUrl, type DealerStore, getAdminBoosts, getAdminListings, getAdminUsers, getMyListings, getMyListingStats, getProReport, getProStatus, getPublicStore, getReferral, saveDealerStore, setAdminListingBoost, setAdminListingOption, setAdminUserPremium, setAdminUserPro, uploadImage, type AdminUser, type DealerStoreInput, type ListingOption, type MonthReport } from './services/api';
 import { useAuthStore } from './store/authStore';
 import { SUPPORT_PHONE, whatsappUrl } from './lib/whatsapp';
 import { MOROCCAN_CITIES } from './lib/moroccoCities';
@@ -10,6 +10,8 @@ import { planById, PRO_TRIAL_DAYS, SubscriptionBadge } from './lib/subscriptionO
 import { PlanCard, QuotaMeter } from './components/PlanCards';
 import { LISTING_OPTIONS } from './lib/boost';
 import { useT } from './lib/i18n';
+import { setPageMeta } from './lib/seo';
+import { statusLabels } from './lib/listingUtils';
 
 const fieldClass = 'w-full rounded-xl border border-white/10 bg-[#0d0f10] p-3 text-white';
 const panelClass = 'rounded-[28px] border border-white/10 bg-[#121416] p-5 sm:p-6';
@@ -145,7 +147,8 @@ export function DealerDashboardPage() {
     shares: sum.shares + item.shares,
     conversations: sum.conversations + item.messages
   }), { views: 0, whatsapp: 0, calls: 0, shares: 0, conversations: 0 });
-  const storeUrl = query.data.store ? `${window.location.origin}/boutique/${query.data.store.id}` : null;
+  const store = query.data.store;
+  const storePath = store ? `/boutique/${store.slug ?? store.id}` : null;
   const isPlus = query.data.plan === 'PRO_PLUS';
   const supportUrl = user ? whatsappUrl(SUPPORT_PHONE, isPlus
     ? `Bonjour SpeedShift, je suis ${user.firstName} ${user.lastName} (${user.email}), abonné Pro+. Je souhaite une assistance prioritaire.`
@@ -163,18 +166,19 @@ export function DealerDashboardPage() {
         <div>
           <h1 className="font-display text-3xl uppercase text-white">{query.data.store?.name ?? 'Ma boutique'}</h1>
           <div className="mt-1"><SubscriptionBadge plan={query.data.plan ?? 'PRO'} /></div>
-          <p className="text-sm text-stone">{query.data.plan === 'PRO_PLUS' ? 'Pro+' : 'Pro'} actif jusqu’au {query.data.proUntil ? new Date(query.data.proUntil).toLocaleDateString('fr-MA') : ''} · annonces mises en avant et 1 remontée automatique par jour.</p>
-          <div className="mt-3 max-w-xs"><QuotaMeter used={query.data.activeListings ?? 0} limit={query.data.listingLimit === undefined ? (query.data.plan === 'PRO_PLUS' ? null : 30) : query.data.listingLimit} /></div>
+          <p className="text-sm text-stone">{query.data.plan === 'PRO_PLUS' ? 'Pro+' : 'Pro'} actif jusqu’au {query.data.proUntil ? new Date(query.data.proUntil).toLocaleDateString('fr-MA') : ''} · {query.data.plan === 'PRO_PLUS' ? 'toutes vos annonces boostées' : '4 annonces boostées au choix'} et 1 remontée automatique par jour.</p>
+          <div className="mt-3 max-w-xs"><QuotaMeter used={query.data.activeListings ?? 0} limit={query.data.listingLimit === undefined ? (query.data.plan === 'PRO_PLUS' ? null : 12) : query.data.listingLimit} /></div>
         </div>
         <div className="flex flex-wrap gap-3">
           {query.data.store
             ? <Link to="/sell" className={buttonClass}>+ Ajouter une annonce à ma boutique</Link>
             : <span className="text-sm text-amber-300">Enregistrez d’abord votre boutique pour publier.</span>}
-          {query.data.store && <Link to={`/boutique/${query.data.store.id}`} className="rounded-full border border-white/10 px-5 py-3 text-sm text-white">Voir ma boutique</Link>}
-          {storeUrl && <a href={`https://wa.me/?text=${encodeURIComponent(`Découvrez ma boutique ${query.data.store?.name} sur SpeedShift : ${storeUrl}`)}`} target="_blank" rel="noopener noreferrer" className="rounded-full border border-emerald-500/50 px-5 py-3 text-sm text-emerald-400">{t('Partager ma boutique sur WhatsApp')}</a>}
+          {storePath && <Link to={storePath} className="rounded-full border border-white/10 px-5 py-3 text-sm text-white">Voir ma boutique</Link>}
           {supportUrl ? <a href={supportUrl} target="_blank" rel="noopener noreferrer" className="rounded-full border border-amber-400/50 px-5 py-3 text-sm text-amber-400">{isPlus ? t('Assistance prioritaire sur WhatsApp') : 'Contacter le support sur WhatsApp'}</a> : <p role="alert" className="text-sm text-red-400">{t('Numéro WhatsApp indisponible.')}</p>}
         </div>
       </div>
+
+      {store && <StoreShareCard store={store} />}
 
       <ProMonthlyReport />
 
@@ -206,13 +210,13 @@ export function DealerDashboardPage() {
                   const stats = statsById.get(listing.id);
                   return (
                     <tr key={listing.id} className="border-t border-white/10">
-                      <td className="py-2 pr-3 text-white"><Link to={`/listing/${listing.id}`}>{listing.title}</Link></td>
-                      <td className="pr-3">{listing.status}</td>
+                      <td className="py-2 pr-3 text-white"><Link to={listing.status === 'draft' ? `/sell?draft=${listing.id}` : `/listing/${listing.id}`}>{listing.title?.trim() || 'Annonce sans titre'}</Link></td>
+                      <td className="pr-3">{statusLabels[String(listing.status)] ?? listing.status}</td>
                       <td className="pr-3 text-white">{stats?.views ?? 0}</td>
                       <td className="pr-3">{stats?.whatsapp ?? 0}</td>
                       <td className="pr-3">{stats?.calls ?? 0}</td>
                       <td className="pr-3">{stats?.messages ?? 0}</td>
-                      <td><Link to={`/listing/${listing.id}/edit`} className="text-xs text-ember">Modifier</Link></td>
+                      <td><Link to={listing.status === 'draft' ? `/sell?draft=${listing.id}` : `/listing/${listing.id}/edit`} className="text-xs text-ember">{listing.status === 'draft' ? 'Continuer' : 'Modifier'}</Link></td>
                     </tr>
                   );
                 })}
@@ -225,18 +229,23 @@ export function DealerDashboardPage() {
       <form className={`${panelClass} space-y-4 text-stone`} onSubmit={(event) => { event.preventDefault(); mutation.mutate(form); }}>
         <h2 className="font-display text-2xl uppercase text-white">Informations de la boutique</h2>
         <label className="block">Nom de la boutique<input required maxLength={120} className={fieldClass} value={form.name} onChange={(e) => set({ name: e.target.value })} /></label>
+        <StoreLinkField value={form.slug ?? ''} current={store?.slug} onChange={(slug) => set({ slug })} />
         <label className="block">Ville<input required maxLength={120} list="store-cities" className={fieldClass} value={form.city} onChange={(e) => set({ city: e.target.value })} /></label>
         <datalist id="store-cities">{MOROCCAN_CITIES.map((city) => <option key={city} value={city} />)}</datalist>
         <label className="block">Téléphone<input required maxLength={50} placeholder="+212612345678" className={fieldClass} value={form.phone} onChange={(e) => set({ phone: e.target.value })} /></label>
         <label className="block">Adresse<input maxLength={255} className={fieldClass} value={form.address ?? ''} onChange={(e) => set({ address: e.target.value })} /></label>
-        <label className="block">Description<textarea maxLength={2000} rows={4} className={fieldClass} value={form.description ?? ''} onChange={(e) => set({ description: e.target.value })} /></label>
+        <label className="block">Bio de la boutique
+          <textarea maxLength={2000} rows={4} className={fieldClass} value={form.description ?? ''} onChange={(e) => set({ description: e.target.value })}
+            placeholder="Ex. : Garage spécialisé motos sportives depuis 2015. Reprise, financement et livraison partout au Maroc." />
+          <span className="mt-1 block text-xs text-stone/70">Affichée en haut de votre boutique. Les 160 premiers caractères apparaissent dans l’aperçu WhatsApp et Facebook.</span>
+        </label>
         <label className="block">Logo<input type="file" accept="image/jpeg,image/png,image/webp" disabled={uploading} onChange={upload} className="mt-2 block w-full" /></label>
         {form.logo && <img src={assetUrl(form.logo)} alt="Logo" className="h-20 w-20 rounded-full object-cover" />}
-        {mutation.isError && <p role="alert" className="text-red-400">Enregistrement impossible. Réessayez.</p>}
+        {mutation.isError && <p role="alert" className="text-red-400">{mutation.error instanceof Error && mutation.error.message && !mutation.error.message.startsWith('Erreur HTTP') ? mutation.error.message : 'Enregistrement impossible. Réessayez.'}</p>}
         {mutation.isSuccess && <p role="status" className="text-emerald-400">Boutique enregistrée.</p>}
         <div className="flex flex-wrap gap-3">
           <button className={buttonClass} disabled={uploading || mutation.isPending}>Enregistrer la boutique</button>
-          {query.data.store && <Link to={`/boutique/${query.data.store.id}`} className="rounded-full border border-white/10 px-5 py-3 text-sm text-white">Voir ma boutique</Link>}
+          {storePath && <Link to={storePath} className="rounded-full border border-white/10 px-5 py-3 text-sm text-white">Voir ma boutique</Link>}
           <Link to="/sell" className="rounded-full border border-white/10 px-5 py-3 text-sm text-white">Publier une annonce</Link>
         </div>
         <p className="text-xs">Abonnement {query.data.plan === 'PRO_PLUS' ? 'Pro+' : 'Pro'} actif jusqu’au {query.data.proUntil ? new Date(query.data.proUntil).toLocaleDateString('fr-MA') : ''}.</p>
@@ -245,23 +254,158 @@ export function DealerDashboardPage() {
   );
 }
 
+/** Lien propre de la boutique : saisie libre, normalisée et vérifiée par l'API pendant la frappe. */
+function StoreLinkField({ value, current, onChange }: { value: string; current?: string; onChange: (slug: string) => void }) {
+  const [typed, setTyped] = useState(value);
+  useEffect(() => {
+    const id = window.setTimeout(() => setTyped(value), 400);
+    return () => window.clearTimeout(id);
+  }, [value]);
+  const wanted = typed.trim();
+  const check = useQuery({
+    queryKey: ['store-slug-check', wanted],
+    queryFn: () => checkStoreSlug(wanted),
+    enabled: wanted.length > 0 && wanted !== current,
+    staleTime: 30_000
+  });
+  const host = window.location.host.replace(/^www\./, '');
+  let hint: ReactNode = 'Laissez vide pour le créer à partir du nom de la boutique.';
+  let tone = 'text-stone/70';
+  if (wanted && wanted === current) hint = 'Votre lien actuel.';
+  else if (wanted && check.isFetching) hint = 'Vérification…';
+  else if (wanted && check.data && !check.data.valid) { hint = '3 à 50 caractères : lettres, chiffres et tirets, avec au moins une lettre.'; tone = 'text-amber-300'; }
+  else if (wanted && check.data && !check.data.available) { hint = `« ${check.data.slug} » est déjà utilisé par une autre boutique.`; tone = 'text-red-400'; }
+  else if (wanted && check.data) { hint = <>Disponible : <strong className="text-white">{host}/boutique/{check.data.slug}</strong></>; tone = 'text-emerald-400'; }
+  return (
+    <div className="block">
+      <label htmlFor="store-slug">Lien de la boutique</label>
+      <div className="store-slug-input">
+        <span aria-hidden="true">{host}/boutique/</span>
+        <input id="store-slug" maxLength={80} autoCapitalize="none" autoCorrect="off" spellCheck={false} value={value}
+          placeholder="nom-de-votre-garage" onChange={(event) => onChange(event.target.value.toLowerCase().replace(/\s+/g, '-'))} />
+      </div>
+      <span className={`mt-1 block text-xs ${tone}`} role="status" aria-live="polite">{hint}</span>
+    </div>
+  );
+}
+
+/** Le lien à partager : copie, WhatsApp, partage natif du téléphone, conseil pour la bio Instagram. */
+function StoreShareCard({ store }: { store: DealerStore }) {
+  const [copied, setCopied] = useState(false);
+  const url = storeUrl(store.slug ?? String(store.id));
+  const shareUrl = storeShareUrl(store.slug ?? String(store.id));
+  const display = url.replace(/^https?:\/\/(www\.)?/, '');
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      window.prompt('Copiez le lien de votre boutique :', url);
+    }
+  };
+  const nativeShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
+  return (
+    <div className={`${panelClass} store-share`}>
+      <div className="store-share__head">
+        <span className="store-share__icon"><Link2 size={18} aria-hidden="true" /></span>
+        <div>
+          <h2 className="text-lg font-semibold text-white">Le lien de votre boutique</h2>
+          <p className="text-sm text-stone">À partager sur WhatsApp, Instagram, Facebook ou sur votre carte de visite.</p>
+        </div>
+      </div>
+      <div className="store-share__link">
+        <a href={url} target="_blank" rel="noopener noreferrer">{display}</a>
+        <button type="button" onClick={() => void copy()} className="store-share__copy" aria-live="polite">
+          {copied ? <><Check size={15} aria-hidden="true" /> Copié</> : <><Copy size={15} aria-hidden="true" /> Copier</>}
+        </button>
+      </div>
+      <div className="store-share__actions">
+        <a href={`https://wa.me/?text=${encodeURIComponent(`Découvrez ma boutique ${store.name} sur SpeedShift : ${shareUrl}`)}`} target="_blank" rel="noopener noreferrer" className="store-share__btn is-wa">
+          <MessageCircle size={15} aria-hidden="true" /> WhatsApp
+        </a>
+        {nativeShare && (
+          <button type="button" className="store-share__btn" onClick={() => void navigator.share({ title: store.name, text: `Ma boutique ${store.name} sur SpeedShift`, url: shareUrl }).catch(() => undefined)}>
+            <Share2 size={15} aria-hidden="true" /> Partager…
+          </button>
+        )}
+      </div>
+      <p className="text-xs text-stone/80">Instagram : collez ce lien dans votre bio (Modifier le profil › Liens) pour que vos abonnés voient toutes vos annonces.</p>
+    </div>
+  );
+}
+
 export function DealerStorePage({ renderListing }: { renderListing: (listing: any) => ReactNode }) {
   const { id = '' } = useParams();
-  const query = useQuery({ queryKey: ['public-store', id], queryFn: () => getPublicStore(id) });
+  const navigate = useNavigate();
+  const [copied, setCopied] = useState(false);
+  const query = useQuery({ queryKey: ['public-store', id], queryFn: () => getPublicStore(id), retry: false });
+  const store = query.data?.store;
+
+  // Les anciens liens (/boutique/12) et les majuscules mènent au lien propre.
+  useEffect(() => {
+    if (store?.slug && id !== store.slug) navigate(`/boutique/${store.slug}`, { replace: true });
+  }, [store?.slug, id, navigate]);
+  useEffect(() => {
+    if (store) setPageMeta(`${store.name} - ${store.city}`, store.description?.slice(0, 160) || `Boutique ${store.name} à ${store.city} sur SpeedShift`);
+  }, [store]);
+
   if (query.isLoading) return <p className="text-stone">Chargement…</p>;
-  if (!query.data) return <p role="alert" className="text-red-400">Boutique introuvable.</p>;
-  const { store, listings, pro } = query.data;
+  if (!query.data || !store) {
+    return (
+      <div className={`${panelClass} text-center`}>
+        <p role="alert" className="text-lg text-white">Boutique introuvable.</p>
+        <p className="mt-1 text-sm text-stone">Le lien a peut-être changé.</p>
+        <Link to="/catalog" className={`${buttonClass} mt-4 inline-block`}>Voir les annonces</Link>
+      </div>
+    );
+  }
+  const { listings, pro } = query.data;
+  const shareKey = store.slug ?? String(store.id);
+  const contact = whatsappUrl(store.phone, `Bonjour ${store.name}, je vous contacte depuis votre boutique SpeedShift.`);
+  const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([store.address, store.city, 'Maroc'].filter(Boolean).join(', '))}`;
+  const initials = store.name.split(/\s+/).filter(Boolean).slice(0, 2).map((word) => word[0]?.toUpperCase()).join('');
+  const share = async () => {
+    const url = storeShareUrl(shareKey);
+    if (typeof navigator.share === 'function') {
+      await navigator.share({ title: store.name, url }).catch(() => undefined);
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(storeUrl(shareKey));
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      window.prompt('Lien de la boutique :', storeUrl(shareKey));
+    }
+  };
   return (
     <section className="space-y-6">
-      <div className={`${panelClass} flex flex-wrap items-center gap-4`}>
-        {store.logo && <img src={assetUrl(store.logo)} alt={`Logo ${store.name}`} className="h-20 w-20 rounded-full object-cover" />}
-        <div className="space-y-1">
-          <h1 className="font-display text-4xl text-white">{store.name} {pro && <SubscriptionBadge plan="PRO" />}</h1>
-          <p className="text-stone">{store.city}{store.address ? ` · ${store.address}` : ''}</p>
-          <a className="text-sm text-ember" href={`tel:${store.phone}`}>{store.phone}</a>
+      <header className="store-hero">
+        <div className="store-hero__identity">
+          <div className="store-hero__logo">
+            {store.logo ? <img src={assetUrl(store.logo)} alt={`Logo ${store.name}`} /> : <span aria-hidden="true">{initials || <Store size={26} />}</span>}
+          </div>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="store-hero__name">{store.name}</h1>
+              {pro && <SubscriptionBadge plan="PRO" />}
+            </div>
+            <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="store-hero__place">
+              <MapPin size={14} aria-hidden="true" /> {store.address ? `${store.address}, ` : ''}{store.city}
+            </a>
+            <p className="store-hero__count">{listings.length} annonce{listings.length > 1 ? 's' : ''} en ligne</p>
+          </div>
         </div>
-        {store.description && <p className="w-full text-sm text-stone">{store.description}</p>}
-      </div>
+        {store.description && <p className="store-hero__bio">{store.description}</p>}
+        <div className="store-hero__actions">
+          {contact && <a href={contact} target="_blank" rel="noopener noreferrer" className="store-hero__btn is-primary"><MessageCircle size={16} aria-hidden="true" /> WhatsApp</a>}
+          <a href={`tel:${store.phone}`} className="store-hero__btn"><Phone size={16} aria-hidden="true" /> Appeler</a>
+          <button type="button" onClick={() => void share()} className="store-hero__btn">
+            {copied ? <><Check size={16} aria-hidden="true" /> Lien copié</> : <><Share2 size={16} aria-hidden="true" /> Partager</>}
+          </button>
+        </div>
+      </header>
       {listings.length === 0 ? <p className="text-stone">Aucune annonce pour le moment.</p> : (
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {listings.map((listing) => <div key={listing.id}>{renderListing(listing)}</div>)}

@@ -2,6 +2,7 @@ package com.speedshift.api.repository;
 
 import com.speedshift.api.entity.Notification;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -24,4 +25,8 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
 
     @Query("SELECT n FROM Notification n WHERE n.userId = :userId ORDER BY n.createdAt DESC LIMIT :limit")
     List<Notification> findRecentByUserId(@Param("userId") Long userId, @Param("limit") int limit);
+
+    @Modifying
+    @Query("DELETE FROM Notification n WHERE n.relatedListingId IN :listingIds AND n.type = :type")
+    int deleteByListingIdsAndType(@Param("listingIds") List<Long> listingIds, @Param("type") Notification.NotificationType type);
 }

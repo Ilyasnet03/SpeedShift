@@ -63,6 +63,7 @@ public class SecurityConfig {
                 .requestMatchers(org.springframework.http.HttpMethod.HEAD, "/").permitAll()
                 .requestMatchers(
                     "/api/health",
+                    "/api/status",
                     "/ping",
                     "/api/ping",
                     "/api/home",
@@ -74,9 +75,10 @@ public class SecurityConfig {
                     "/v3/api-docs/**",
                     "/swagger-ui/**",
                     "/swagger-ui.html",
-                    "/ws/**",
                     "/webjars/**"
                 ).permitAll()
+                // Double protection : chaque méthode admin porte déjà @PreAuthorize, la règle d'URL couvre un oubli éventuel.
+                .requestMatchers("/api/admin/**").hasRole("ADMIN")
                 .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/listings").permitAll()
                 .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/listings/{id:\\d+}", "/api/sellers/*/reviews").permitAll()
                 .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/listings/*/events").permitAll()

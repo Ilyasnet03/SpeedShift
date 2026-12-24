@@ -28,6 +28,15 @@ public class EmailService {
     private final String brevoApiKey;
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
     private final ObjectMapper mapper = new ObjectMapper();
+    /**
+     * Les e-mails d'authentification partent en arrière-plan : la réponse HTTP prend le même temps
+     * que l'adresse ait un compte ou non (sinon la durée trahirait les comptes existants).
+     */
+    private final java.util.concurrent.Executor background = java.util.concurrent.Executors.newFixedThreadPool(2, task -> {
+        Thread thread = new Thread(task, "auth-mail");
+        thread.setDaemon(true);
+        return thread;
+    });
 
     public EmailService(ObjectProvider<JavaMailSender> mailSender,
                         @Value("${app.mail-from:}") String from,
@@ -45,7 +54,7 @@ public class EmailService {
             + "Il est valable 15 minutes. Si vous n'êtes pas à l'origine de cette inscription, ignorez cet e-mail.\n\n"
             + "L'équipe SpeedShift";
 
-        deliver(to, subject, text, "code de vérification = " + code);
+        deliverInBackground(to, subject, text, "code de vérification = " + code);
     }
 
     public void sendPasswordResetCode(String to, String firstName, String code) {
@@ -55,7 +64,18 @@ public class EmailService {
             + "Il est valable 15 minutes. Si vous n'êtes pas à l'origine de cette demande, ignorez cet e-mail.\n\n"
             + "L'équipe SpeedShift";
 
-        deliver(to, subject, text, "code de réinitialisation de mot de passe");
+        deliverInBackground(to, subject, text, "code de réinitialisation de mot de passe");
+    }
+
+    /** Envoyé quand quelqu'un tente de créer un compte avec une adresse déjà inscrite. */
+    public void sendAccountAlreadyExists(String to, String firstName) {
+        String subject = "SpeedShift : vous avez déjà un compte";
+        String text = "Bonjour " + (firstName == null ? "" : firstName) + ",\n\n"
+            + "Une inscription vient d'être tentée avec votre adresse e-mail, mais vous avez déjà un compte SpeedShift.\n"
+            + "Connectez-vous avec votre mot de passe, ou choisissez « Mot de passe oublié » sur la page de connexion pour le réinitialiser.\n\n"
+            + "Si vous n'êtes pas à l'origine de cette demande, ignorez cet e-mail : votre compte n'a pas été modifié.\n\n"
+            + "L'équipe SpeedShift";
+        deliverInBackground(to, subject, text, "avertissement : compte déjà existant");
     }
 
     public void sendListingExpiryReminder(String to, String firstName, String listingTitle, String renewUrl) {
@@ -65,6 +85,16 @@ public class EmailService {
             + "Renouvelez-la en un clic depuis « Mes annonces » : " + renewUrl + "\n\n"
             + "L'équipe SpeedShift";
         deliver(to, subject, text, "rappel d'expiration pour « " + listingTitle + " »");
+    }
+
+    private void deliverInBackground(String to, String subject, String text, String logFallback) {
+        background.execute(() -> {
+            try {
+                deliver(to, subject, text, logFallback);
+            } catch (RuntimeException exception) {
+                log.error("Échec de l'envoi de l'e-mail « {} »", subject, exception);
+            }
+        });
     }
 
     private void deliver(String to, String subject, String text, String logFallback) {

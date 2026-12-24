@@ -28,7 +28,11 @@ public class AdminService {
     private final ListingRepository listingRepository;
     private final NotificationService notificationService;
 
-    public AdminService(UserRepository userRepository, ListingRepository listingRepository, NotificationService notificationService) {
+    private final SubscriptionBoostService boosts;
+
+    public AdminService(UserRepository userRepository, ListingRepository listingRepository, NotificationService notificationService,
+                        SubscriptionBoostService boosts) {
+        this.boosts = boosts;
         this.userRepository = userRepository;
         this.listingRepository = listingRepository;
         this.notificationService = notificationService;
@@ -36,7 +40,7 @@ public class AdminService {
 
     public DashboardStats getDashboardStats() {
         List<User> users = userRepository.findAll();
-        List<Listing> listings = listingRepository.findAll();
+        List<Listing> listings = listingRepository.findAllExceptDrafts();
         LocalDateTime thirtyDaysAgo = LocalDateTime.now().minusDays(30);
         List<Listing> published = listings.stream()
             .filter(listing -> hasStatus(listing, "PUBLISHED"))
@@ -84,9 +88,11 @@ public class AdminService {
             notificationService.createNotification(user.getId(),
                 com.speedshift.api.entity.Notification.NotificationType.SUBSCRIPTION_PROMOTION,
                 "Abonnement Premium activé",
-                "Votre abonnement Premium a été activé ou prolongé par l'administration.",
-                null, null, "/subscription");
+                "Votre abonnement Premium est actif : jusqu'à " + SubscriptionPlans.PREMIUM_LISTING_LIMIT + " annonces, dont "
+                    + SubscriptionPlans.PREMIUM_BOOST_SLOTS + " boostées au choix. Choisissez-les dans « Mes annonces ».",
+                null, null, "/my-listings");
         }
+        boosts.trimToPlan(saved.getId());
         return toUserSummary(saved);
     }
 
@@ -111,13 +117,15 @@ public class AdminService {
         if (proUntil != null && (!proUntil.equals(previous) || user.getProPlan() != previousPlan)) {
             boolean plus = user.getProPlan() == User.SubscriptionPlan.PRO_PLUS;
             String label = plus ? "Pro+" : "Pro";
-            String quota = plus ? "annonces illimitées" : "jusqu'à " + SubscriptionPlans.PRO_LISTING_LIMIT + " annonces actives";
+            String quota = plus ? "annonces illimitées et toutes boostées" : "jusqu'à " + SubscriptionPlans.PRO_LISTING_LIMIT
+                + " annonces actives dont " + SubscriptionPlans.PRO_BOOST_SLOTS + " boostées au choix";
             notificationService.createNotification(user.getId(),
                 com.speedshift.api.entity.Notification.NotificationType.SUBSCRIPTION_PROMOTION,
                 "Abonnement " + label + " activé",
-                "Votre offre " + label + " est active : " + quota + ", boutique et mise en avant. Configurez votre boutique.",
+                "Votre offre " + label + " est active : " + quota + ", remontée quotidienne et boutique. Configurez votre boutique.",
                 null, null, "/ma-boutique");
         }
+        boosts.trimToPlan(saved.getId());
         return toUserSummary(saved);
     }
 
@@ -177,7 +185,7 @@ public class AdminService {
     }
 
     public List<ListingSummary> getListings() {
-        return listingRepository.findAll().stream()
+        return listingRepository.findAllExceptDrafts().stream()
             .sorted(Comparator.comparing(Listing::getCreatedAt, Comparator.nullsLast(Comparator.reverseOrder())))
             .map(this::toListingSummary)
             .toList();

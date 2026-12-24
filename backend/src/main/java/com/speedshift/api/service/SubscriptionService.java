@@ -43,7 +43,7 @@ public class SubscriptionService {
             listingRepository.countActiveBySeller(user.getId()),
             List.of(
                 "Jusqu’à " + SubscriptionPlans.PREMIUM_LISTING_LIMIT + " annonces actives",
-                "Annonces mises en avant dans les résultats",
+                SubscriptionPlans.PREMIUM_BOOST_SLOTS + " annonces boostées au choix",
                 "Badge Premium sur le profil et les annonces",
                 "Statistiques des annonces"
             )

@@ -53,7 +53,8 @@ class ListingSearchIntegrationTest {
 
     @Test
     void onlyPublicStatusesAreListedWithPremiumFirstForEverySort() {
-        Listing premiumOld = save(listing("Premium ancienne", premium.getId(), 2020, 900, 1, false, "published"));
+        // Annonce choisie par l'abonné Premium pour être boostée.
+        Listing premiumOld = save(chosen(listing("Premium ancienne", premium.getId(), 2020, 900, 1, false, "published")));
         Listing regularNew = save(listing("Récente", expired.getId(), 2025, 100, 100, true, "published"));
         Listing unowned = save(listing("Sans vendeur", null, 2024, 500, 10, true, "reserved"));
         save(listing("Vendue", null, 2023, 50, 0, false, "SOLD"));
@@ -147,7 +148,7 @@ class ListingSearchIntegrationTest {
 
     @Test
     void homePageShowsHighlightedAndLatestPublicListings() {
-        save(listing("Premium", premium.getId(), 2020, 900, 0, false, "published"));
+        save(chosen(listing("Premium", premium.getId(), 2020, 900, 0, false, "published")));
         save(listing("Mise en avant", null, 2021, 100, 0, true, "published"));
         save(listing("Normale", null, 2025, 300, 0, false, "published"));
         save(listing("En attente", premium.getId(), 2026, 200, 0, true, "pending"));
@@ -177,6 +178,12 @@ class ListingSearchIntegrationTest {
 
     private Listing save(Listing listing) {
         return listings.save(listing);
+    }
+
+    private Listing chosen(Listing listing) {
+        listing.setSubscriptionBoost(true);
+        listing.setSubscriptionBoostedAt(Instant.now());
+        return listing;
     }
 
     private Listing listing(String title, Long sellerId, int year, int price, int views, boolean featured, String status) {

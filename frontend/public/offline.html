@@ -22,8 +22,8 @@
     <img src="/icons/icon-192.png" alt="SpeedShift" />
     <h1>Vous êtes hors connexion</h1>
     <p>Vérifiez votre connexion internet. Les annonces et vos messages réapparaîtront dès que le réseau sera revenu.</p>
-    <button type="button" onclick="location.reload()">Réessayer</button>
+    <button type="button" id="retry">Réessayer</button>
   </main>
-  <script>window.addEventListener('online', () => location.reload());</script>
+  <script src="/offline.js"></script>
 </body>
 </html>

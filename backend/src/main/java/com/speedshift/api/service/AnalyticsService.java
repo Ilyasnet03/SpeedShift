@@ -45,7 +45,7 @@ public class AnalyticsService {
         int days = Math.min(Math.max(requestedDays, 7), 180);
         LocalDate today = LocalDate.now();
         LocalDateTime since = today.minusDays(days - 1L).atStartOfDay();
-        List<Listing> listings = listingRepository.findAll();
+        List<Listing> listings = listingRepository.findAllExceptDrafts();
         List<ListingEvent> events = eventRepository.findByCreatedAtAfter(since);
 
         List<DayCount> listingsByDay = series(days, today, listings.stream().map(Listing::getCreatedAt).toList());

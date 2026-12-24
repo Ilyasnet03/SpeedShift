@@ -43,7 +43,7 @@ public class AdminOverviewService {
     public AdminOverview getOverview() {
         LocalDateTime now = LocalDateTime.now();
         LocalDateTime weekAgo = now.minusDays(7);
-        List<Listing> listings = listingRepository.findAll();
+        List<Listing> listings = listingRepository.findAllExceptDrafts();
         Map<String, Long> events = eventRepository.findByCreatedAtAfter(now.minusDays(30)).stream()
             .collect(Collectors.groupingBy(ListingEvent::getEventType, Collectors.counting()));
         List<SellerCount> topSellers = listings.stream()

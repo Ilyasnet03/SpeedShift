@@ -34,6 +34,9 @@ class AdminServiceTest {
     @Mock
     private NotificationService notificationService;
 
+    @Mock
+    private SubscriptionBoostService boosts;
+
     @InjectMocks
     private AdminService adminService;
 

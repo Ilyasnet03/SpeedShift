@@ -72,8 +72,10 @@ class RentalIntegrationTest {
         users.save(client);
         mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
             .content("{" + base + ",\"email\":\"client-signup@example.test\",\"agency\":true}"))
-            .andExpect(status().isConflict());
+            // Même réponse qu'une nouvelle inscription (pas d'énumération) ; le compte existant n'est pas modifié.
+            .andExpect(status().isOk());
         assertEquals(User.Role.CLIENT, users.findById(client.getId()).orElseThrow().getRole());
+        org.mockito.Mockito.verify(emailService).sendAccountAlreadyExists(org.mockito.ArgumentMatchers.eq("client-signup@example.test"), org.mockito.ArgumentMatchers.any());
     }
 
     @Test

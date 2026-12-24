@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { animate, AnimatePresence, LayoutGroup, motion, useMotionValue, useReducedMotion, useTransform, type PanInfo } from 'framer-motion';
-import { AlarmClock, BadgeCheck, Bell, BellOff, Check, CheckCheck, CircleAlert, Crown, Megaphone, MessageCircle, RefreshCw, Trash2, type LucideIcon } from 'lucide-react';
+import { AlarmClock, BadgeCheck, Bell, BellOff, Check, CheckCheck, CircleAlert, Crown, FilePen, Megaphone, MessageCircle, RefreshCw, Trash2, type LucideIcon } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { deleteNotification, getNotificationCount, getNotifications, markAllNotificationsRead, markNotificationRead, type AppNotification } from './services/api';
 import { useAuthStore } from './store/authStore';
@@ -47,7 +47,8 @@ const TYPE_STYLE: Record<string, { Icon: LucideIcon; tone: string }> = {
   SUBSCRIPTION_EXPIRED: { Icon: CircleAlert, tone: 'red' },
   SUBSCRIPTION_EXPIRING: { Icon: AlarmClock, tone: 'amber' },
   SUBSCRIPTION_PROMOTION: { Icon: Crown, tone: 'amber' },
-  SYSTEM_ANNOUNCEMENT: { Icon: Megaphone, tone: 'neutral' }
+  SYSTEM_ANNOUNCEMENT: { Icon: Megaphone, tone: 'neutral' },
+  DRAFT_REMINDER: { Icon: FilePen, tone: 'amber' }
 };
 
 function groupOf(value: string) {

@@ -27,11 +27,34 @@ public class SeoController {
     private static final Pattern FIRST_URL = Pattern.compile("\"(https?://[^\"]+)\"");
 
     private final ListingRepository listingRepository;
+    private final com.speedshift.api.service.DealerStoreService stores;
+    private final com.speedshift.api.repository.DealerStoreRepository storeRepository;
     private final String siteUrl;
 
-    public SeoController(ListingRepository listingRepository, @Value("${app.site-url}") String siteUrl) {
+    public SeoController(ListingRepository listingRepository, com.speedshift.api.service.DealerStoreService stores,
+                         com.speedshift.api.repository.DealerStoreRepository storeRepository, @Value("${app.site-url}") String siteUrl) {
         this.listingRepository = listingRepository;
+        this.stores = stores;
+        this.storeRepository = storeRepository;
         this.siteUrl = siteUrl.replaceAll("/+$", "");
+    }
+
+    /** Aperçu WhatsApp / Instagram / Facebook d'une boutique Pro : logo, nom, ville et bio. */
+    @GetMapping(value = "/share/store/{key}", produces = MediaType.TEXT_HTML_VALUE)
+    public ResponseEntity<String> shareStore(@PathVariable String key) {
+        com.speedshift.api.entity.DealerStore store = stores.find(key).orElse(null);
+        if (store == null) {
+            return ResponseEntity.ok(page("SpeedShift", "Marketplace de véhicules au Maroc", null, siteUrl + "/catalog"));
+        }
+        String target = siteUrl + "/boutique/" + (store.getSlug() != null ? store.getSlug() : store.getId());
+        String bio = store.getDescription() == null ? "" : store.getDescription().replaceAll("\\s+", " ").trim();
+        if (bio.length() > 160) bio = bio.substring(0, 157).trim() + "…";
+        String description = store.getCity() + (bio.isEmpty() ? " · Boutique sur SpeedShift" : " · " + bio);
+        // Sans logo hébergé (Cloudinary), l'aperçu garde une image : l'icône SpeedShift.
+        String logo = store.getLogo() != null && store.getLogo().startsWith("http") ? store.getLogo() : siteUrl + "/icons/icon-512.png";
+        return ResponseEntity.ok()
+            .cacheControl(CacheControl.maxAge(5, TimeUnit.MINUTES).cachePublic())
+            .body(page(store.getName() + " | SpeedShift", description, logo, target));
     }
 
     // Les robots de partage (WhatsApp, Facebook) n'exécutent pas le JavaScript : cette page fournit les balises Open Graph puis redirige les visiteurs vers l'application.
@@ -62,6 +85,11 @@ public class SeoController {
             LocalDateTime updated = listing.getUpdatedAt();
             if (updated != null) xml.append("<lastmod>").append(updated.format(DateTimeFormatter.ISO_LOCAL_DATE)).append("</lastmod>");
             xml.append("</url>\n");
+        }
+        java.time.Instant now = java.time.Instant.now();
+        for (com.speedshift.api.entity.DealerStore store : storeRepository.findAll()) {
+            if (store.getSlug() == null || store.getOwner().getProUntil() == null || !store.getOwner().getProUntil().isAfter(now)) continue;
+            xml.append("  <url><loc>").append(siteUrl).append("/boutique/").append(store.getSlug()).append("</loc></url>\n");
         }
         xml.append("</urlset>\n");
         return ResponseEntity.ok().cacheControl(CacheControl.maxAge(1, TimeUnit.HOURS).cachePublic()).body(xml.toString());
