@@ -6,6 +6,7 @@ import { Link, NavLink, useLocation } from 'react-router-dom';
 import { useAuthStore } from '../../store/authStore';
 import { useCompareStore } from '../../store/compareStore';
 import { useT } from '../../lib/i18n';
+import { isFestiveSeason } from '../../lib/festive';
 import { NotificationLink } from '../../Notifications';
 import { LanguageSwitcher, useUnreadCount } from '../../features';
 
@@ -16,6 +17,18 @@ export const appNavItems = [
   { label: 'Mes annonces', to: '/my-listings' },
   { label: 'Poster une annonce', to: '/sell' }
 ];
+
+/** Petit bonnet de Noël posé sur le logo, décoratif uniquement. */
+function SantaHat() {
+  return (
+    <svg className="santa-hat" viewBox="0 0 32 28" aria-hidden="true" focusable="false">
+      <path className="santa-hat__cone" d="M5 21 C 7 11, 13 4, 21 4 C 25 4, 28 7, 29 12 C 26 10, 23 10, 21 12 C 22 15, 24 18, 25 21 Z" />
+      <path className="santa-hat__shade" d="M21 12 C 22 15, 24 18, 25 21 L 19 21 C 19 17, 20 14, 21 12 Z" />
+      <rect className="santa-hat__brim" x="3" y="19.5" width="24" height="6" rx="3" />
+      <circle className="santa-hat__pompom" cx="28.5" cy="13" r="3.2" />
+    </svg>
+  );
+}
 
 export function enableMessageNotifications() {
   if ('Notification' in window && Notification.permission === 'default') {
@@ -59,7 +72,10 @@ export function Header({ theme, onToggleTheme }: { theme: 'dark' | 'light'; onTo
     <header className={`site-header sticky top-0 z-40 border-b backdrop-blur-xl backdrop-saturate-150 ${scrolled ? 'is-scrolled border-white/10 bg-carbon/85' : 'border-transparent bg-carbon/60'}${isAdminPage ? ' admin-header' : ''}`}>
       <div className={`mx-auto flex max-w-7xl items-center justify-between px-4 transition-[padding] duration-300 sm:px-6 lg:px-8 ${scrolled ? 'py-2.5' : 'py-4'}`}>
         <Link to="/catalog" className="admin-header__brand group flex shrink-0 items-center gap-2 sm:gap-3">
-          <img src={logoSpeedshift} alt="SpeedShift" className="h-9 w-9 rounded-full object-cover ring-1 ring-white/10 transition duration-500 group-hover:rotate-[-8deg] sm:h-10 sm:w-10" />
+          <span className="relative shrink-0">
+            <img src={logoSpeedshift} alt="SpeedShift" className="h-9 w-9 rounded-full object-cover ring-1 ring-white/10 transition duration-500 group-hover:rotate-[-8deg] sm:h-10 sm:w-10" />
+            {isFestiveSeason() && <SantaHat />}
+          </span>
           <div className={user ? 'hidden min-[440px]:block lg:hidden xl:block' : undefined}>
             <div className="font-display text-2xl uppercase leading-none text-white sm:text-3xl">SpeedShift</div>
             <div className="text-[10px] uppercase tracking-[0.32em] text-stone">{isRentalPage ? t('Location') : 'Marketplace'}</div>

@@ -17,6 +17,8 @@ import { ErrorPanel } from '../components/StatusPanels';
 import { CatalogSkeleton, ListingCardSkeleton } from '../components/Skeletons';
 import { ListingCard } from '../components/listing/ListingCard';
 import { CategoryWheel } from '../components/CategoryWheel';
+import { Snowfall } from '../components/Snowfall';
+import { isFestiveSeason } from '../lib/festive';
 
 const CATALOG_UI_KEY = 'speedshift-catalog-ui';
 type CatalogUi = { sort?: string; filtersOpen?: boolean; filters?: Record<string, string> };
@@ -179,6 +181,7 @@ export function CatalogPage() {
 
   return (
     <div className="catalog-page space-y-5">
+      {isFestiveSeason() && <Snowfall />}
       <CatalogBanner />
       <section id="catalog-search" className="catalog-search-panel surface-card p-3 sm:p-4" aria-label="Recherche">
         <div className="catalog-search-bar flex w-full items-center gap-2 rounded-2xl border border-white/10 bg-black/20 p-1.5">
