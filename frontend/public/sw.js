@@ -7,7 +7,7 @@
  * - L'API (données privées, messages, comptes) n'est JAMAIS mise en cache.
  * Changer VERSION invalide les anciens caches.
  */
-const VERSION = 'v4';
+const VERSION = 'v5';
 const SHELL_CACHE = `speedshift-shell-${VERSION}`;
 const ASSET_CACHE = `speedshift-assets-${VERSION}`;
 const IMAGE_CACHE = `speedshift-images-${VERSION}`;
@@ -16,7 +16,7 @@ const KNOWN_CACHES = [SHELL_CACHE, ASSET_CACHE, IMAGE_CACHE, FONT_CACHE];
 const MAX_IMAGES = 120;
 const IMAGE_HOSTS = [self.location.hostname, 'res.cloudinary.com'];
 const OFFLINE_URL = '/offline.html';
-const SHELL = ['/', OFFLINE_URL, '/offline.js', '/host-redirect.js', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png'];
+const SHELL = ['/', OFFLINE_URL, '/offline.js', '/host-redirect.js', '/splash.js', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(SHELL_CACHE).then((cache) => cache.addAll(SHELL)));

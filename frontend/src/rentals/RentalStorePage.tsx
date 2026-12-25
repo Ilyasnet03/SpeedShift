@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'framer-motion';
 import { ArrowLeft, Building2, CarFront, Mail, MapPin, Phone } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
+import { useGoBack } from '../hooks/useGoBack';
 import { getRentalStore, type RentalVehicle } from '../services/api';
 import { whatsappUrl } from '../lib/whatsapp';
 import { AgencyBadge } from '../lib/agencyPlans';
@@ -12,6 +13,7 @@ import { Contours } from './RouteMap';
 export function RentalStorePage() {
   const { id = '' } = useParams();
   const reduce = useReducedMotion();
+  const { goBack, hasPrevious } = useGoBack('/location');
   const query = useQuery({ queryKey: ['rental-store', id], queryFn: () => getRentalStore(id), retry: false });
   const [category, setCategory] = useState('');
   const [selected, setSelected] = useState<RentalVehicle | null>(null);
@@ -42,7 +44,7 @@ export function RentalStorePage() {
   const wa = whatsappUrl(agency.phone, `Bonjour ${agency.name}, j’ai vu votre agence sur SpeedShift. Je souhaite louer un véhicule : pouvez-vous me dire ce qui est disponible ?`);
   return (
     <div className="rentx rx-store">
-      <Link to="/location" className="rx-back"><ArrowLeft size={15} aria-hidden="true" /> Toutes les locations</Link>
+      <button type="button" onClick={goBack} className="rx-back"><ArrowLeft size={15} aria-hidden="true" /> {hasPrevious ? 'Retour' : 'Toutes les locations'}</button>
 
       <motion.section className={`rx-store-hero${agency.plan === 'PREMIUM' ? ' is-premium' : ''}`}
         initial={reduce ? false : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: EASE }}>

@@ -129,7 +129,7 @@ export function CatalogPage() {
       const params = new URLSearchParams(previous);
       if (next) params.set('city', next); else params.delete('city');
       return params;
-    });
+    }, { replace: true });
   };
   const t = useT();
 
@@ -174,13 +174,13 @@ export function CatalogPage() {
     const next = new URLSearchParams(previous);
     query.trim() ? next.set('query', query.trim()) : next.delete('query');
     return next;
-  }); };
+  }, { replace: true }); };
   const resetSearch = () => {
     setQuery('');
     setCity('');
     setFilters(emptyFilters);
     setSort('newest');
-    setSearchParams({});
+    setSearchParams({}, { replace: true });
   };
 
   return (
@@ -211,7 +211,7 @@ export function CatalogPage() {
               const next = new URLSearchParams(previous);
               if (value) next.set('category', value); else next.delete('category');
               return next;
-            });
+            }, { replace: true });
           }} />
           <button type="button" onClick={() => setFiltersOpen((open) => !open)} className="catalog-filter-toggle catalog-toolbar__filters press" aria-label={activeFilterCount ? `Filtres (${activeFilterCount} actifs)` : "Filtres"} aria-expanded={filtersOpen} aria-controls="catalog-detailed-filters">
             <SlidersHorizontal size={16} aria-hidden="true" /> <span className="catalog-toolbar__filters-label">Filtres</span>
@@ -225,7 +225,7 @@ export function CatalogPage() {
               <div className="grid gap-4 text-sm text-stone sm:grid-cols-2 lg:grid-cols-3">
                 <label className="block space-y-2">
                   <span>Catégorie</span>
-                  <select value={category ?? ''} onChange={(event) => setSearchParams((previous) => { const next = new URLSearchParams(previous); event.target.value ? next.set('category', event.target.value) : next.delete('category'); return next; })} className="w-full rounded-xl border border-white/10 bg-[#0b0c0e] p-3 text-white">
+                  <select value={category ?? ''} onChange={(event) => setSearchParams((previous) => { const next = new URLSearchParams(previous); event.target.value ? next.set('category', event.target.value) : next.delete('category'); return next; }, { replace: true })} className="w-full rounded-xl border border-white/10 bg-[#0b0c0e] p-3 text-white">
                     <option value="">Toutes</option>
                     {['Motos', 'Voitures', 'Jet Skis', 'Quads', 'Buggys', 'Pièces & Accessoires'].map((item) => <option key={item} value={item}>{item}</option>)}
                   </select>

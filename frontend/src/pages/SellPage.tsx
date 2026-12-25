@@ -350,7 +350,7 @@ function ListingForm({ editingId, initialDraftId: draftFromUrl, onDraftCreated }
         queryClient.invalidateQueries({ queryKey: ['my-listings'] })
       ]);
       // Une annonce archivée modifiée reste archivée : on revient sur l'onglet où elle se trouve.
-      navigate(String(source?.status).toLowerCase() === 'archived' ? '/my-listings?tab=archived' : '/my-listings');
+      navigate(String(source?.status).toLowerCase() === 'archived' ? '/my-listings?tab=archived' : '/my-listings', { replace: true });
     } catch (error) {
       publishing.current = false;
       setSubmitError(error);
@@ -368,7 +368,7 @@ function ListingForm({ editingId, initialDraftId: draftFromUrl, onDraftCreated }
       if (inflight.current) await inflight.current.catch(() => undefined);
       await deleteMyListing(draftIdRef.current);
       await queryClient.invalidateQueries({ queryKey: ['my-listings'] });
-      navigate('/my-listings');
+      navigate('/my-listings', { replace: true });
     } catch (error) {
       publishing.current = false;
       setSubmitError(error);

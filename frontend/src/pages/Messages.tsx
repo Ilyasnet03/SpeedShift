@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, LayoutGroup, motion } from 'framer-motion';
 import { ArrowLeft, ArrowUp, Check, CheckCheck, ImageOff, MessageCircle, Search } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
+import { useGoBack } from '../hooks/useGoBack';
 import { getConversation, getConversations, sendMessage, thumbUrl, type ConversationSummary, type MessageItem } from '../services/api';
 import { useLangStore, useT } from '../lib/i18n';
 import { LoadingError } from '../LoadingIndicator';
@@ -173,6 +174,7 @@ function ConversationList({ activeId }: { activeId: number | null }) {
 type Pending = { key: number; body: string; failed: boolean };
 
 function Thread({ id }: { id: number }) {
+  const { goBack } = useGoBack('/messages');
   const t = useT();
   const lang = useLangStore((state) => state.lang);
   const queryClient = useQueryClient();
@@ -260,7 +262,7 @@ function Thread({ id }: { id: number }) {
   return (
     <section className="msg-thread" aria-label={`Conversation avec ${conversation.otherUserName}`}>
       <header className="msg-thread__head">
-        <Link to="/messages" className="msg-icon-btn lg:hidden" aria-label={t('Retour')}><ArrowLeft size={19} /></Link>
+        <button type="button" onClick={goBack} className="msg-icon-btn lg:hidden" aria-label={t('Retour')}><ArrowLeft size={19} /></button>
         <Avatar name={conversation.otherUserName} size={38} />
         <div className="min-w-0 flex-1">
           <h2>{conversation.otherUserName}</h2>

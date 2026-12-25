@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+
+type P = [number, number];
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Snowflake } from 'lucide-react';
 import logoSpeedshift from '../assets/logo-speedshift.jpeg';
@@ -6,144 +8,163 @@ import { celebratedYear, isNewYearWindow, setSnowEnabled, useSnowEnabled } from 
 
 /* ------------------------------------------------------------------ Guirlande lumineuse */
 
-const BULB_GAP = 34;
-const BULB_COLORS = ['#ff4d5e', '#ffc94d', '#3ddc84', '#6ec6ff'];
+const BULB_COLORS = ['#ff3b30', '#ffb020', '#19c46b', '#2f8cff', '#ffe2a0'];
+const HOOK_GAP = 96;
+const BULB_GAP = 24;
+const SAG = 8;
 
-/** Guirlande d'ampoules qui pend sous le header et scintille doucement. */
+/** Graine pseudo-aléatoire stable, pour que la guirlande et la neige restent identiques d'un rendu à l'autre. */
+function seeded(seed: number) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function useViewportWidth() {
+  const [width, setWidth] = useState(() => window.innerWidth);
+  useEffect(() => {
+    const onResize = () => setWidth(window.innerWidth);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+  return width;
+}
+
+/**
+ * Guirlande d'ampoules en verre (type C9) sur un fil torsadé qui pend entre des crochets.
+ * Chaque ampoule a son reflet, son halo et un scintillement irrégulier.
+ */
 export function ChristmasLights() {
-  const bulbs = Array.from({ length: 60 }, (_, index) => index);
+  const width = useViewportWidth();
+  const { wire, bulbs, hooks } = useMemo(() => {
+    const random = seeded(1225);
+    const spans = Math.ceil(width / HOOK_GAP) + 1;
+    let path = '';
+    const hookList: number[] = [];
+    const list: { x: number; y: number; angle: number; color: number; duration: number; delay: number }[] = [];
+    for (let i = 0; i < spans; i += 1) {
+      const x0 = i * HOOK_GAP;
+      const x1 = x0 + HOOK_GAP;
+      hookList.push(x0);
+      path += `${i === 0 ? `M${x0} 2` : ''} Q${x0 + HOOK_GAP / 2} ${2 + SAG * 2} ${x1} 2`;
+      for (let b = 0; b < HOOK_GAP / BULB_GAP; b += 1) {
+        const k = (b + 0.5) / (HOOK_GAP / BULB_GAP);
+        const x = x0 + HOOK_GAP * k;
+        const y = 2 + 2 * k * (1 - k) * SAG * 2;
+        const slope = (1 - 2 * k) * SAG * 4 / HOOK_GAP;
+        list.push({ x, y, angle: -slope * 40 + (random() - 0.5) * 16, color: list.length % BULB_COLORS.length, duration: 2.6 + random() * 3.4, delay: -random() * 6 });
+      }
+    }
+    return { wire: path, bulbs: list, hooks: hookList };
+  }, [width]);
+
   return (
     <div className="xmas-lights" aria-hidden="true">
-      <span className="xmas-lights__wire" />
-      {bulbs.map((index) => (
-        <span key={index} className="xmas-lights__bulb"
-          style={{ left: index * BULB_GAP + BULB_GAP / 2, ['--bulb' as string]: BULB_COLORS[index % BULB_COLORS.length], animationDelay: `${(index * 0.37) % 2.4}s` }} />
-      ))}
+      <svg width={width} height="30" viewBox={`0 0 ${width} 30`}>
+        <defs>
+          {BULB_COLORS.map((color, i) => (
+            <g key={color}>
+              <radialGradient id={`bulb-glass-${i}`} cx="35%" cy="30%" r="80%">
+                <stop offset="0" stopColor="#ffffff" stopOpacity="0.95" />
+                <stop offset="0.28" stopColor={color} />
+                <stop offset="1" stopColor={color} stopOpacity="0.85" />
+              </radialGradient>
+              <radialGradient id={`bulb-glow-${i}`}>
+                <stop offset="0" stopColor={color} stopOpacity="0.75" />
+                <stop offset="0.45" stopColor={color} stopOpacity="0.22" />
+                <stop offset="1" stopColor={color} stopOpacity="0" />
+              </radialGradient>
+            </g>
+          ))}
+        </defs>
+        <path d={wire} fill="none" stroke="#1d3424" strokeWidth="1.5" />
+        <path d={wire} fill="none" stroke="#3b6a48" strokeWidth="0.7" strokeDasharray="2.4 1.8" />
+        {hooks.map((x) => <circle key={x} cx={x} cy="2" r="1.4" fill="#2a2f2b" />)}
+        {bulbs.map((bulb, i) => (
+          <g key={i} transform={`translate(${bulb.x} ${bulb.y}) rotate(${bulb.angle})`}>
+            <g className="xmas-bulb" style={{ animationDuration: `${bulb.duration}s`, animationDelay: `${bulb.delay}s` }}>
+              <circle className="xmas-bulb__glow" cx="0" cy="8" r="9" fill={`url(#bulb-glow-${bulb.color})`} />
+              <path d="M-2.5 3.2 C-2.9 7, -1.3 10.2, 0 11.6 C1.3 10.2, 2.9 7, 2.5 3.2 Z" fill={`url(#bulb-glass-${bulb.color})`} />
+              <path d="M-2.5 3.2 C-2.9 7, -1.3 10.2, 0 11.6 C1.3 10.2, 2.9 7, 2.5 3.2 Z" fill="none" stroke="#000000" strokeOpacity="0.18" strokeWidth="0.4" />
+              <ellipse cx="-1.05" cy="5.6" rx="0.5" ry="1.6" fill="#ffffff" opacity="0.7" />
+            </g>
+            <rect x="-1.7" y="0" width="3.4" height="3.6" rx="0.6" fill="#1f3a26" />
+            <line x1="-1.7" y1="1.6" x2="1.7" y2="1.6" stroke="#0f1f14" strokeWidth="0.5" />
+          </g>
+        ))}
+      </svg>
     </div>
   );
 }
 
 /* ------------------------------------------------------------------ Père Noël sur ses véhicules */
 
-/** Père Noël assis : siège en (sx, sy), main sur le guidon en (hx, hy). */
-function Santa({ sx, sy, hx, hy, fx, fy }: { sx: number; sy: number; hx: number; hy: number; fx: number; fy: number }) {
+export { SantaRider } from './SantaRide';
+
+/* ------------------------------------------------------------------ Neige accumulée */
+
+/**
+ * Couche de neige posée sur le haut d'un bloc : bord bosselé et irrégulier, ombre au bas,
+ * quelques stalactites et paillettes. La forme dépend de la graine (stable pour une annonce).
+ */
+export function SnowCap({ seed, variant }: { seed: number; variant: 'card' | 'banner' }) {
+  const width = variant === 'banner' ? 1200 : 320;
+  const height = variant === 'banner' ? 24 : 20;
+  const shape = useMemo(() => {
+    const random = seeded(seed * 7919 + (variant === 'banner' ? 3 : 1));
+    const base = height * 0.34;
+    const waves = Array.from({ length: 4 }, () => ({ freq: 1 + random() * 5, amp: 0.6 + random() * 1.6, phase: random() * Math.PI * 2 }));
+    const points: P[] = [];
+    for (let x = 0; x <= width; x += 5 + random() * 7) {
+      let y = base;
+      for (const wave of waves) y += Math.sin((x / width) * Math.PI * 2 * wave.freq + wave.phase) * wave.amp;
+      if (random() < 0.12) y += 1.5 + random() * 2.5; // petite coulée
+      points.push([x, Math.max(3, Math.min(height * 0.62, y))]);
+    }
+    points.push([width, points[points.length - 1][1]]);
+    let edge = `M${points[0][0]} ${points[0][1]}`;
+    for (let i = 1; i < points.length; i += 1) {
+      const [x0, y0] = points[i - 1];
+      const [x1, y1] = points[i];
+      edge += ` Q${x0 + (x1 - x0) * 0.5} ${Math.max(y0, y1) + 1.4} ${x1} ${y1}`;
+    }
+    const outline = `M0 0 ${edge.replace(/^M/, 'L')} L${width} 0 Z`;
+    const icicles: string[] = [];
+    for (const [x, y] of points) {
+      if (random() < (variant === 'banner' ? 0.05 : 0.08)) {
+        const len = 3 + random() * (height * 0.32);
+        const w = 1 + random() * 1.2;
+        icicles.push(`M${x - w} ${y - 0.5} Q${x} ${y + len * 0.3} ${x + 0.2} ${y + len} Q${x + w * 0.4} ${y + len * 0.3} ${x + w} ${y - 0.5} Z`);
+      }
+    }
+    const sparkles = Array.from({ length: variant === 'banner' ? 14 : 5 }, () => ({ x: random() * width, y: 1.5 + random() * (base - 2), delay: -random() * 4, duration: 2 + random() * 3 }));
+    return { outline, edge, icicles, sparkles };
+  }, [seed, variant, width, height]);
+  const id = `snow-${variant}-${seed}`;
   return (
-    <g className="santa-ride__santa">
-      <path d={`M${sx - 1} ${sy - 1} L${fx} ${fy}`} stroke="#b3121f" strokeWidth="3.4" strokeLinecap="round" />
-      <circle cx={fx + 0.6} cy={fy + 0.4} r="2" fill="#1d1d1f" />
-      <path d={`M${sx - 6} ${sy} L${sx - 5} ${sy - 12} Q${sx} ${sy - 15.5} ${sx + 5} ${sy - 12} L${sx + 6} ${sy} Z`} fill="#e11d2e" />
-      <rect x={sx - 6.2} y={sy - 1.6} width="12.4" height="2.4" rx="1.2" fill="#f8fafc" />
-      <rect x={sx - 5.8} y={sy - 6} width="11.6" height="2.2" fill="#1d1d1f" />
-      <rect x={sx - 1.3} y={sy - 6.3} width="2.6" height="2.8" rx="0.5" fill="#ffc94d" />
-      <path d={`M${sx + 3} ${sy - 10.5} L${hx} ${hy}`} stroke="#e11d2e" strokeWidth="3" strokeLinecap="round" />
-      <circle cx={hx} cy={hy} r="1.7" fill="#1f7a3a" />
-      <circle cx={sx + 1} cy={sy - 18} r="4.6" fill="#f6c9a4" />
-      <path d={`M${sx - 3.6} ${sy - 18} Q${sx - 2} ${sy - 9} ${sx + 2} ${sy - 10} Q${sx + 6} ${sy - 11} ${sx + 5.6} ${sy - 17.4} Q${sx + 1} ${sy - 15} ${sx - 3.6} ${sy - 18} Z`} fill="#f8fafc" />
-      <circle cx={sx + 3.2} cy={sy - 19} r="0.7" fill="#1d1d1f" />
-      <path d={`M${sx - 4} ${sy - 21.5} Q${sx - 1} ${sy - 30} ${sx + 9} ${sy - 27} L${sx + 5.6} ${sy - 21.5} Z`} fill="#e11d2e" />
-      <circle cx={sx + 9.2} cy={sy - 27} r="1.8" fill="#f8fafc" />
-      <rect x={sx - 4.8} y={sy - 23} width="11" height="2.8" rx="1.4" fill="#f8fafc" />
-    </g>
-  );
-}
-
-function Wheel({ cx, cy, r }: { cx: number; cy: number; r: number }) {
-  return (
-    <g className="santa-ride__wheel">
-      <circle cx={cx} cy={cy} r={r} fill="#1d1d1f" />
-      <circle cx={cx} cy={cy} r={r * 0.55} fill="#9aa1ab" />
-      <path d={`M${cx - r * 0.55} ${cy} H${cx + r * 0.55} M${cx} ${cy - r * 0.55} V${cy + r * 0.55}`} stroke="#1d1d1f" strokeWidth="1" />
-    </g>
-  );
-}
-
-const VEHICLES: { id: string; label: string; draw: () => JSX.Element }[] = [
-  {
-    id: 'moto', label: 'à moto', draw: () => (
-      <>
-        <Wheel cx={14} cy={35} r={6.5} />
-        <Wheel cx={54} cy={35} r={6.5} />
-        <path d="M14 35 L26 26 L44 26 L54 35" stroke="#7b8494" strokeWidth="2.6" fill="none" strokeLinejoin="round" />
-        <path d="M22 24 Q30 18 42 21 L46 27 L24 28 Z" fill="#e8442f" />
-        <path d="M46 27 L50 15" stroke="#7b8494" strokeWidth="2.2" strokeLinecap="round" />
-        <Santa sx={31} sy={21} hx={49} hy={16} fx={38} fy={31} />
-      </>
-    )
-  },
-  {
-    id: 'voiture', label: 'en voiture', draw: () => (
-      <>
-        <Santa sx={30} sy={27} hx={42} hy={21} fx={36} fy={30} />
-        <path d="M4 33 Q4 25 12 24 L20 23 L28 27 L48 27 Q54 20 60 24 Q67 26 67 33 Z" fill="#e8442f" />
-        <path d="M44 27 L49 19" stroke="#cfe8ff" strokeWidth="2" strokeLinecap="round" />
-        <rect x="3" y="31" width="65" height="4" rx="2" fill="#b3121f" />
-        <Wheel cx={17} cy={36} r={5.6} />
-        <Wheel cx={55} cy={36} r={5.6} />
-      </>
-    )
-  },
-  {
-    id: 'jetski', label: 'en jet-ski', draw: () => (
-      <>
-        <path className="santa-ride__wave" d="M0 39 Q6 35 12 39 T24 39 T36 39 T48 39 T60 39 T72 39 V44 H0 Z" fill="#3b9ae8" opacity="0.85" />
-        <path d="M6 33 L60 33 Q66 33 68 28 L52 26 L20 26 Q10 26 6 33 Z" fill="#f2f4f7" />
-        <path d="M8 33 L60 33 Q63 36 56 37 L14 37 Q9 36 8 33 Z" fill="#1d8fd8" />
-        <path d="M48 26 L52 16" stroke="#7b8494" strokeWidth="2.2" strokeLinecap="round" />
-        <Santa sx={32} sy={24} hx={51} hy={17} fx={42} fy={31} />
-        <circle className="santa-ride__spray" cx="4" cy="34" r="1.4" fill="#cfe8ff" />
-        <circle className="santa-ride__spray" cx="1" cy="31" r="1" fill="#cfe8ff" />
-      </>
-    )
-  },
-  {
-    id: 'quad', label: 'en quad', draw: () => (
-      <>
-        <Wheel cx={15} cy={34} r={7.5} />
-        <Wheel cx={53} cy={34} r={7.5} />
-        <path d="M8 28 Q10 22 20 22 L48 22 Q60 22 62 28 L58 30 L12 30 Z" fill="#2f9e5b" />
-        <rect x="22" y="19" width="20" height="4" rx="2" fill="#1d1d1f" />
-        <path d="M48 22 L52 13" stroke="#7b8494" strokeWidth="2.2" strokeLinecap="round" />
-        <Santa sx={31} sy={19} hx={51} hy={14} fx={40} fy={28} />
-      </>
-    )
-  },
-  {
-    id: 'traineau', label: 'en traîneau', draw: () => (
-      <>
-        <path d="M4 38 L58 38 Q66 38 66 31" stroke="#c9a227" strokeWidth="2.4" fill="none" strokeLinecap="round" />
-        <path d="M14 38 L16 34 M46 38 L44 34" stroke="#c9a227" strokeWidth="2" />
-        <path d="M6 34 Q4 22 12 20 L18 26 L50 26 Q60 24 60 34 Z" fill="#b3121f" />
-        <path d="M6 34 Q4 22 12 20" stroke="#ffc94d" strokeWidth="1.6" fill="none" />
-        <rect x="36" y="18" width="10" height="9" rx="1.5" fill="#3ddc84" />
-        <path d="M41 18 V27 M36 22.5 H46" stroke="#ffc94d" strokeWidth="1.4" />
-        <Santa sx={25} sy={25} hx={34} hy={19} fx={31} fy={30} />
-      </>
-    )
-  }
-];
-
-const RIDE_SECONDS = 4;
-
-/** Petit Père Noël qui change de véhicule toutes les 4 secondes, à droite du logo. */
-export function SantaRider() {
-  const reduce = useReducedMotion();
-  const [index, setIndex] = useState(0);
-  useEffect(() => {
-    if (reduce) return;
-    const timer = window.setInterval(() => { if (!document.hidden) setIndex((value) => (value + 1) % VEHICLES.length); }, RIDE_SECONDS * 1000);
-    return () => window.clearInterval(timer);
-  }, [reduce]);
-  const vehicle = VEHICLES[index];
-  return (
-    <div className="santa-ride" role="img" aria-label={`Le Père Noël ${vehicle.label}`}>
-      <AnimatePresence mode="wait" initial={false}>
-        <motion.svg key={vehicle.id} viewBox="0 0 72 44" className="santa-ride__svg"
-          initial={reduce ? false : { x: -26, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={reduce ? undefined : { x: 30, opacity: 0 }}
-          transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}>
-          <g className="santa-ride__body">{vehicle.draw()}</g>
-        </motion.svg>
-      </AnimatePresence>
-    </div>
+    <svg className={`snowcap snowcap--${variant}`} viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" aria-hidden="true">
+      <defs>
+        <linearGradient id={`${id}-fill`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#ffffff" />
+          <stop offset="0.55" stopColor="#f4f8fd" />
+          <stop offset="1" stopColor="#d3e0ee" />
+        </linearGradient>
+        <linearGradient id={`${id}-ice`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#ffffff" stopOpacity="0.95" />
+          <stop offset="1" stopColor="#bfdcf5" stopOpacity="0.55" />
+        </linearGradient>
+      </defs>
+      <path d={shape.outline} fill="#16233a" opacity="0.28" transform="translate(0 1.4)" />
+      {shape.icicles.map((d, i) => <path key={i} d={d} fill={`url(#${id}-ice)`} />)}
+      <path d={shape.outline} fill={`url(#${id}-fill)`} />
+      <path d={shape.edge} fill="none" stroke="#a9bed6" strokeOpacity="0.55" strokeWidth="1" transform="translate(0 -1.2)" />
+      {shape.sparkles.map((s, i) => <circle key={i} className="snowcap__sparkle" cx={s.x} cy={s.y} r="0.8" style={{ animationDelay: `${s.delay}s`, animationDuration: `${s.duration}s` }} />)}
+    </svg>
   );
 }
 
@@ -169,7 +190,7 @@ export function FestiveBannerDecor({ shiftToggle }: { shiftToggle: boolean }) {
   const snow = useSnowEnabled();
   return (
     <>
-      <span className="snowcap snowcap--banner" aria-hidden="true" />
+      <SnowCap seed={2026} variant="banner" />
       <div className="xmas-greeting">
         <Holly className="xmas-greeting__holly" />
         <span><span className="hidden sm:inline">Joyeuses fêtes de la part de SpeedShift</span><span className="sm:hidden">Joyeuses fêtes !</span></span>

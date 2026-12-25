@@ -11,6 +11,7 @@ import { LoadingImage } from '../../LoadingImage';
 import { rememberOpenedListing } from '../../hooks/useScrollRestoration';
 import { availabilityOptions, formatPrice, getListingImages, timeAgo } from '../../lib/listingUtils';
 import { GIFT_PRICE_LIMIT, isFestiveSeason } from '../../lib/festive';
+import { SnowCap } from '../Festive';
 
 export function CertifiedBadge() {
   return <span className="certified-badge inline-flex w-fit items-center gap-1 rounded-full px-2 py-1 text-[10px] font-semibold"><ShieldCheck size={13} aria-hidden="true" /> Certifié SpeedShift</span>;
@@ -72,7 +73,7 @@ export const ListingCard = memo(function ListingCard({ listing, compact = false,
     >
       <div className={`listing-card group flex h-full flex-col overflow-hidden border bg-[#121416] ${listing.sellerPremium ? 'border-amber-400/50' : 'border-white/10'}`}>
         <div className="listing-card__media relative overflow-hidden">
-          {festive && <span className="snowcap snowcap--card" aria-hidden="true" />}
+          {festive && <SnowCap seed={listing.id} variant="card" />}
           {images.length > 0 ? (
             <div
               className="listing-gallery"

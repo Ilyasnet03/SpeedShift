@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowLeft, CalendarDays, Car, ChevronLeft, ChevronRight, Clock, Fuel, Gauge, Hash, Layers, MapPin, MessageCircle, Phone, Settings2, ShieldCheck, Siren, Star, Store, Tag, type LucideIcon } from 'lucide-react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
+import { useGoBack } from '../hooks/useGoBack';
 import { addAdminListingViews, assetUrl, cancelAdminViewSchedule, getAdminListingStats, getAdminViewSchedule, getListing, getSubscriberListings, recordListingEvent, setAdminListingBoost, setAdminViewSchedule, thumbUrl } from '../services/api';
 import { useAuthStore } from '../store/authStore';
 import { setPageMeta } from '../lib/seo';
@@ -173,7 +174,7 @@ function Description({ text }: { text: string }) {
 export function ListingDetailPage() {
   const { id } = useParams();
   const isAdmin = useAuthStore((state) => state.user?.role === 'ADMIN');
-  const navigate = useNavigate();
+  const { goBack } = useGoBack('/catalog');
   const [activeImage, setActiveImage] = useState(0);
   const { data, isLoading, isError } = useQuery({ queryKey: ['listing', id], queryFn: () => getListing(Number(id)), staleTime: 0 });
   useEffect(() => {
@@ -213,7 +214,7 @@ export function ListingDetailPage() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <button type="button" onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/catalog'))} className="press group inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-stone hover:text-white">
+        <button type="button" onClick={goBack} className="press group inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-stone hover:text-white">
           <ArrowLeft size={16} className="transition-transform duration-300 group-hover:-translate-x-0.5" /> Retour
         </button>
         <nav aria-label="Fil d’Ariane" className="flex min-w-0 items-center gap-1.5 text-xs text-stone">

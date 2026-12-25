@@ -3357,32 +3357,38 @@ html[data-theme='light'] .rent-logo--fallback { background: linear-gradient(140d
    Fêtes de fin d'année (actives du 1er décembre au 6 janvier)
    ========================================================================= */
 
-/* Guirlande sous le header */
-.xmas-lights { position: absolute; left: 0; right: 0; top: 100%; height: 18px; overflow: hidden; pointer-events: none; }
-.xmas-lights__wire { position: absolute; inset: 0 0 auto; height: 12px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='34' height='12'%3E%3Cpath d='M0 1 Q17 11 34 1' fill='none' stroke='%23384a3c' stroke-width='1.4'/%3E%3C/svg%3E") repeat-x 0 0 / 34px 12px; }
-.xmas-lights__bulb { position: absolute; top: 5px; width: 6px; height: 9px; margin-left: -3px; border-radius: 50% 50% 50% 50% / 40% 40% 60% 60%; background: var(--bulb); box-shadow: 0 0 6px 1px var(--bulb); animation: xmas-twinkle 2.4s ease-in-out infinite; }
-.xmas-lights__bulb::before { content: ''; position: absolute; top: -2px; left: 1.5px; width: 3px; height: 3px; border-radius: 1px; background: #4b5563; }
-@keyframes xmas-twinkle { 0%, 100% { opacity: 1; box-shadow: 0 0 7px 1px var(--bulb); } 50% { opacity: 0.45; box-shadow: 0 0 2px 0 var(--bulb); } }
-html[data-theme='light'] .xmas-lights__bulb { box-shadow: 0 0 4px 0 var(--bulb); }
-.site-header.is-scrolled .xmas-lights { opacity: 0.85; }
+/* Guirlande sous le header : ampoules en verre, halo et scintillement irrégulier */
+.xmas-lights { position: absolute; left: 0; right: 0; top: calc(100% - 3px); height: 30px; overflow: hidden; pointer-events: none; }
+.xmas-lights svg { display: block; }
+.xmas-bulb { animation: xmas-flicker 4s ease-in-out infinite; }
+.xmas-bulb__glow { mix-blend-mode: screen; }
+@keyframes xmas-flicker {
+  0%, 100% { opacity: 1; }
+  38% { opacity: 0.92; }
+  44% { opacity: 0.55; }
+  47% { opacity: 0.95; }
+  70% { opacity: 0.85; }
+  74% { opacity: 1; }
+}
+html[data-theme='light'] .xmas-bulb__glow { opacity: 0.45; mix-blend-mode: multiply; }
 
 /* Père Noël sur ses véhicules, à droite du logo */
-.santa-ride { position: absolute; left: 58px; top: calc(100% + 12px); width: 52px; height: 32px; pointer-events: none; transition: opacity 250ms ease; }
+.santa-ride { position: absolute; left: 52px; top: calc(100% - 6px); width: 150px; height: 53px; pointer-events: none; transition: opacity 250ms ease; overflow: hidden; -webkit-mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent); mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent); }
+.santa-ride svg { overflow: hidden; }
 .site-header.is-scrolled .santa-ride { opacity: 0; }
 @media (min-width: 640px) {
-  .santa-ride { position: relative; left: auto; top: auto; flex-shrink: 0; width: 62px; height: 38px; margin: 0 auto 0 10px; }
+  .santa-ride { position: relative; left: auto; top: auto; flex-shrink: 0; width: 160px; height: 56px; margin: -8px auto -8px 8px; }
   .site-header.is-scrolled .santa-ride { opacity: 1; }
 }
-@media (min-width: 1024px) { .santa-ride { margin: 0 0 0 6px; } }
+@media (min-width: 1024px) { .santa-ride { margin: -8px 0 -8px 4px; } }
 .santa-ride__svg { display: block; width: 100%; height: 100%; overflow: visible; }
-.santa-ride__body { animation: santa-bob 0.5s ease-in-out infinite alternate; }
-.santa-ride__wheel { transform-box: fill-box; transform-origin: center; animation: santa-wheel 0.6s linear infinite; }
-.santa-ride__wave { animation: santa-wave 1.2s linear infinite; }
-.santa-ride__spray { animation: santa-spray 0.8s ease-out infinite; }
-@keyframes santa-bob { from { transform: translateY(0); } to { transform: translateY(-1.2px); } }
-@keyframes santa-wheel { to { transform: rotate(360deg); } }
-@keyframes santa-wave { from { transform: translateX(0); } to { transform: translateX(-12px); } }
-@keyframes santa-spray { from { opacity: 1; transform: translate(0, 0); } to { opacity: 0; transform: translate(-5px, -3px); } }
+.santa-ride__ground { stroke: rgba(255, 255, 255, 0.22); }
+.santa-ride__shadow { fill: rgba(0, 0, 0, 0.45); }
+.santa-ride__smoke { fill: #c9ced6; }
+.santa-ride__dust { fill: #b79a73; }
+html[data-theme='light'] .santa-ride__ground { stroke: rgba(15, 17, 20, 0.22); }
+html[data-theme='light'] .santa-ride__shadow { fill: rgba(15, 17, 20, 0.18); }
+html[data-theme='light'] .santa-ride__smoke { fill: #9aa1ab; }
 
 /* Bannière d'accueil : message, houx et bouton neige */
 .xmas-greeting { position: absolute; z-index: 2; top: 10px; right: 12px; display: inline-flex; align-items: center; gap: 6px; padding: 4px 11px 4px 6px; border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 999px; background: rgba(12, 14, 18, 0.62); backdrop-filter: blur(8px); font-size: 12px; font-weight: 600; color: #fff; }
@@ -3397,10 +3403,12 @@ html[data-theme='light'] .xmas-lights__bulb { box-shadow: 0 0 4px 0 var(--bulb);
 @media (max-width: 639px) { .xmas-greeting { top: 8px; right: 8px; padding-right: 9px; font-size: 11px; } .snow-toggle { right: 8px; bottom: 8px; } .snow-toggle.is-shifted { bottom: 36px; } }
 
 /* Neige accumulée en haut de la bannière et des cartes (première page uniquement) */
-.snowcap { position: absolute; z-index: 3; left: 0; right: 0; top: 0; height: 12px; pointer-events: none; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='12' preserveAspectRatio='none'%3E%3Cpath d='M0 0 H120 V5 Q112 10 104 6 Q96 3 88 7 Q80 11 70 6 Q62 2 52 7 Q44 11 34 6 Q26 3 18 8 Q10 11 0 5 Z' fill='%23f8fbff'/%3E%3C/svg%3E") repeat-x 0 0 / 120px 12px; filter: drop-shadow(0 1px 1.5px rgba(40, 60, 90, 0.35)); }
-.snowcap--card { display: none; height: 10px; background-size: 96px 10px; }
+.snowcap { position: absolute; z-index: 3; left: -1px; top: -1px; width: calc(100% + 2px); height: 18px; overflow: visible; pointer-events: none; }
+.snowcap--card { display: none; height: 17px; }
 .catalog-page.is-festive .snowcap--card { display: block; }
-.snowcap--banner { height: 14px; background-size: 140px 14px; }
+.snowcap--banner { height: 22px; }
+.snowcap__sparkle { fill: #ffffff; animation: snow-sparkle 3s ease-in-out infinite; }
+@keyframes snow-sparkle { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
 
 /* Badge « Idée cadeau » */
 .gift-badge { z-index: 2; display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: 999px; background: linear-gradient(120deg, #c8102e, #e8442f); box-shadow: 0 4px 12px -4px rgba(200, 16, 46, 0.7); font-size: 11px; font-weight: 700; color: #fff; }
@@ -3416,5 +3424,15 @@ html[data-theme='light'] .xmas-lights__bulb { box-shadow: 0 0 4px 0 var(--bulb);
 .new-year__close:hover { background: rgba(255, 255, 255, 0.18); }
 
 @media (prefers-reduced-motion: reduce) {
-  .xmas-lights__bulb, .santa-ride__body, .santa-ride__wheel, .santa-ride__wave, .santa-ride__spray, .xmas-greeting__holly { animation: none; }
+  .xmas-bulb, .snowcap__sparkle, .xmas-greeting__holly { animation: none; }
 }
+
+/* Pas de zoom automatique en touchant un champ (iPhone/iPad zooment sous 16 px de texte).
+   Le zoom à deux doigts reste possible. */
+@media (hover: none) and (pointer: coarse) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']):not([type='file']),
+  select,
+  textarea,
+  [contenteditable='true'] { font-size: 16px !important; }
+}
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
