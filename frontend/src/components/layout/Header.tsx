@@ -7,6 +7,7 @@ import { useAuthStore } from '../../store/authStore';
 import { useCompareStore } from '../../store/compareStore';
 import { useT } from '../../lib/i18n';
 import { isFestiveSeason } from '../../lib/festive';
+import { ChristmasLights, SantaRider, useFestiveFavicon } from '../Festive';
 import { NotificationLink } from '../../Notifications';
 import { LanguageSwitcher, useUnreadCount } from '../../features';
 
@@ -51,6 +52,9 @@ export function Header({ theme, onToggleTheme }: { theme: 'dark' | 'light'; onTo
   const isAdminPage = pathname === '/admin';
   const isRentalPage = pathname === '/location' || pathname.startsWith('/location/') || pathname === '/agence';
   const t = useT();
+  const festive = isFestiveSeason();
+  const showFestive = festive && !isAdminPage;
+  useFestiveFavicon(festive);
   const compareCount = useCompareStore((state) => state.ids.length);
   const { data: unread } = useUnreadCount(Boolean(user), user?.email);
   const unreadCount = unread?.count ?? 0;
@@ -74,13 +78,14 @@ export function Header({ theme, onToggleTheme }: { theme: 'dark' | 'light'; onTo
         <Link to="/catalog" className="admin-header__brand group flex shrink-0 items-center gap-2 sm:gap-3">
           <span className="relative shrink-0">
             <img src={logoSpeedshift} alt="SpeedShift" className="h-9 w-9 rounded-full object-cover ring-1 ring-white/10 transition duration-500 group-hover:rotate-[-8deg] sm:h-10 sm:w-10" />
-            {isFestiveSeason() && <SantaHat />}
+            {festive && <SantaHat />}
           </span>
           <div className={user ? 'hidden min-[440px]:block lg:hidden xl:block' : undefined}>
             <div className="font-display text-2xl uppercase leading-none text-white sm:text-3xl">SpeedShift</div>
             <div className="text-[10px] uppercase tracking-[0.32em] text-stone">{isRentalPage ? t('Location') : 'Marketplace'}</div>
           </div>
         </Link>
+        {showFestive && <SantaRider />}
 
         <div className="admin-header__desktop hidden min-w-0 flex-1 items-center gap-3 lg:flex">
           <nav aria-label="Navigation principale" className="header-nav ml-2 flex min-w-0 items-center gap-0.5 rounded-full border border-white/10 bg-white/5 p-1 xl:ml-4">
@@ -156,6 +161,7 @@ export function Header({ theme, onToggleTheme }: { theme: 'dark' | 'light'; onTo
           </motion.div>
         )}
       </AnimatePresence>
+      {showFestive && <ChristmasLights />}
     </header>
   );
 }

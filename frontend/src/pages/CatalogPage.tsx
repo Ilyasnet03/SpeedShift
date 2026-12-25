@@ -18,7 +18,8 @@ import { CatalogSkeleton, ListingCardSkeleton } from '../components/Skeletons';
 import { ListingCard } from '../components/listing/ListingCard';
 import { CategoryWheel } from '../components/CategoryWheel';
 import { Snowfall } from '../components/Snowfall';
-import { isFestiveSeason } from '../lib/festive';
+import { isFestiveSeason, useSnowEnabled } from '../lib/festive';
+import { FestiveBannerDecor, NewYearFireworks } from '../components/Festive';
 
 const CATALOG_UI_KEY = 'speedshift-catalog-ui';
 type CatalogUi = { sort?: string; filtersOpen?: boolean; filters?: Record<string, string> };
@@ -87,6 +88,7 @@ export function CatalogBanner() {
             <Link to="/safety">{t('Voir plus')} <ChevronRight size={16} /></Link>
           </div>
         )}
+        {isFestiveSeason() && <FestiveBannerDecor shiftToggle={showBoost} />}
         {showBoost && (
           <div className="catalog-banner__controls" role="group" aria-label={t('Choisir une bannière')}>
             <button type="button" aria-label={t('Bannière Market')} aria-pressed={slide === 0} onClick={() => setSlide(0)} />
@@ -100,6 +102,8 @@ export function CatalogBanner() {
 }
 
 export function CatalogPage() {
+  const festive = isFestiveSeason();
+  const snowEnabled = useSnowEnabled();
   const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -180,8 +184,9 @@ export function CatalogPage() {
   };
 
   return (
-    <div className="catalog-page space-y-5">
-      {isFestiveSeason() && <Snowfall />}
+    <div className={`catalog-page space-y-5${festive ? ' is-festive' : ''}`}>
+      {festive && snowEnabled && <Snowfall />}
+      {festive && <NewYearFireworks />}
       <CatalogBanner />
       <section id="catalog-search" className="catalog-search-panel surface-card p-3 sm:p-4" aria-label="Recherche">
         <div className="catalog-search-bar flex w-full items-center gap-2 rounded-2xl border border-white/10 bg-black/20 p-1.5">

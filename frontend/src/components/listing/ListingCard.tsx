@@ -1,6 +1,6 @@
 import { memo, useState } from 'react';
 import { motion } from 'framer-motion';
-import { ArrowLeft, CalendarDays, Clock, Heart, MapPin, ShieldCheck, Siren, Star } from 'lucide-react';
+import { ArrowLeft, CalendarDays, Clock, Gift, Heart, MapPin, ShieldCheck, Siren, Star } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { thumbUrl } from '../../services/api';
 import { trackFavorite } from '../../lib/analytics';
@@ -10,6 +10,7 @@ import { useT } from '../../lib/i18n';
 import { LoadingImage } from '../../LoadingImage';
 import { rememberOpenedListing } from '../../hooks/useScrollRestoration';
 import { availabilityOptions, formatPrice, getListingImages, timeAgo } from '../../lib/listingUtils';
+import { GIFT_PRICE_LIMIT, isFestiveSeason } from '../../lib/festive';
 
 export function CertifiedBadge() {
   return <span className="certified-badge inline-flex w-fit items-center gap-1 rounded-full px-2 py-1 text-[10px] font-semibold"><ShieldCheck size={13} aria-hidden="true" /> Certifié SpeedShift</span>;
@@ -45,6 +46,8 @@ export const ListingCard = memo(function ListingCard({ listing, compact = false,
   const toggleFavorite = useFavoritesStore((state) => state.toggle);
   const status = String(listing.status ?? '').toLowerCase();
   const isPart = listing.category === 'Pièces & Accessoires';
+  const festive = isFestiveSeason();
+  const giftIdea = festive && isPart && Number(listing.price) > 0 && Number(listing.price) <= GIFT_PRICE_LIMIT;
   const images = getListingImages(listing.imageUrl);
   const imageIndex = images.length > 0 ? activeImage % images.length : 0;
   const dotStart = Math.max(0, Math.min(imageIndex - 3, images.length - 7));
@@ -69,6 +72,7 @@ export const ListingCard = memo(function ListingCard({ listing, compact = false,
     >
       <div className={`listing-card group flex h-full flex-col overflow-hidden border bg-[#121416] ${listing.sellerPremium ? 'border-amber-400/50' : 'border-white/10'}`}>
         <div className="listing-card__media relative overflow-hidden">
+          {festive && <span className="snowcap snowcap--card" aria-hidden="true" />}
           {images.length > 0 ? (
             <div
               className="listing-gallery"
@@ -101,6 +105,7 @@ export const ListingCard = memo(function ListingCard({ listing, compact = false,
             </div>
           )}
           {compact && listing.sellerCertified && <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-md bg-emerald-700 px-2 py-1 text-[10px] font-semibold text-white"><ShieldCheck size={13} /> Certifié</span>}
+          {giftIdea && <span className={`gift-badge absolute ${compact ? 'left-2' : 'left-3'} ${listing.urgent ? (compact ? 'bottom-9' : 'bottom-11') : (compact ? 'bottom-2' : 'bottom-3')}`}><Gift size={12} aria-hidden="true" /> Idée cadeau</span>}
           {listing.urgent && <span className={`urgent-badge absolute ${compact ? 'bottom-2 left-2' : 'bottom-3 left-3'}`}><Siren size={12} aria-hidden="true" /> Urgent</span>}
           {listing.sellerPremium && <span role="img" aria-label={t('Annonce mise en avant')} title={t('Annonce mise en avant')} className="absolute bottom-2 right-2 rounded-full bg-black/70 p-1 text-amber-400"><Star size={12} className="fill-current" aria-hidden="true" /></span>}
           {!compact && (!isPart || status === 'sold' || status === 'reserved') && (
