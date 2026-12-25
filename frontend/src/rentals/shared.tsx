@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { CalendarDays, ChevronLeft, ChevronRight, Fuel, ImageOff, Mail, MapPin, Phone, Settings2, Tag, X } from 'lucide-react';
+import { CalendarDays, CarFront, ChevronLeft, ChevronRight, Fuel, ImageOff, Mail, MapPin, Phone, Settings2, Tag, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { assetUrl, thumbUrl, trackRentalEvent, type RentalAgency, type RentalVehicle } from '../services/api';
 import { whatsappUrl } from '../lib/whatsapp';
 import { AgencyBadge } from '../lib/agencyPlans';
 import { LoadingImage } from '../LoadingImage';
+import { Contours } from './RouteMap';
 
 export const EASE = [0.22, 1, 0.36, 1] as const;
 export const RENTAL_CATEGORIES = ['Citadine', 'Berline', 'SUV', 'Utilitaire', 'Autre'];
@@ -50,34 +51,37 @@ export function VehicleCard({ vehicle, index = 0, onOpen, showAgency = true }: {
   return (
     <motion.article
       layout={!reduce}
-      initial={reduce ? false : { opacity: 0, y: 16 }}
-      animate={{ opacity: 1, y: 0, transition: { duration: 0.4, delay: Math.min(index, 8) * 0.05, ease: EASE } }}
+      initial={reduce ? false : { opacity: 0, y: 14 }}
+      animate={{ opacity: 1, y: 0, transition: { duration: 0.4, delay: Math.min(index, 8) * 0.04, ease: EASE } }}
       exit={reduce ? undefined : { opacity: 0, scale: 0.97, transition: { duration: 0.18 } }}
-      className={`rent-card${vehicle.agency.plan === 'PREMIUM' ? ' is-premium' : ''}`}
+      className={`rx-card${vehicle.agency.plan === 'PREMIUM' ? ' is-premium' : ''}`}
     >
-      <button type="button" className="rent-card__hit" onClick={() => onOpen(vehicle)} aria-label={`Voir ${vehicle.title}, ${dh(vehicle.dailyPrice)} DH par jour`} />
-      <div className="rent-card__media">
-        {photo ? <LoadingImage src={thumbUrl(assetUrl(photo))} alt="" loading="lazy" className="h-full w-full" /> : <span className="rent-card__noimg"><ImageOff size={22} aria-hidden="true" /></span>}
-        <span className="rent-card__category">{vehicle.category}</span>
-        {vehicle.agency.plan && <span className="rent-card__badge"><AgencyBadge plan={vehicle.agency.plan} /></span>}
-        {vehicle.photos.length > 1 && <span className="rent-card__count">{vehicle.photos.length} photos</span>}
+      <button type="button" className="rx-card__hit" onClick={() => onOpen(vehicle)} aria-label={`Voir ${vehicle.title}, ${dh(vehicle.dailyPrice)} DH par jour`} />
+      <div className="rx-card__media">
+        {photo
+          ? <LoadingImage src={thumbUrl(assetUrl(photo))} alt="" loading="lazy" className="h-full w-full" />
+          : <span className="rx-card__noimg"><Contours seed={vehicle.id} rings={6} className="rx-card__noimg-lines" /><CarFront size={26} strokeWidth={1.5} aria-hidden="true" /></span>}
+        <span className="rx-card__category">{vehicle.category}</span>
+        {vehicle.agency.plan && <span className="rx-card__badge"><AgencyBadge plan={vehicle.agency.plan} /></span>}
+        {vehicle.photos.length > 1 && <span className="rx-card__count">{vehicle.photos.length} photos</span>}
       </div>
-      <div className="rent-card__body">
-        <h3 className="rent-card__title">{vehicle.title}</h3>
-        <ul className="rent-specs" aria-label="Caractéristiques">
+      <div className="rx-card__body">
+        <div className="rx-card__row">
+          <h3 className="rx-card__title">{vehicle.title}</h3>
+          <p className="rx-price"><span className="tabular">{dh(vehicle.dailyPrice)}</span><small>DH / jour</small></p>
+        </div>
+        <ul className="rx-specs" aria-label="Caractéristiques">
           <li><CalendarDays size={13} aria-hidden="true" />{vehicle.year}</li>
           <li><Fuel size={13} aria-hidden="true" />{vehicle.fuel}</li>
-          <li><Settings2 size={13} aria-hidden="true" />{vehicle.transmission === 'Automatique' ? 'Auto' : 'Manuelle'}</li>
+          <li><Settings2 size={13} aria-hidden="true" />{vehicle.transmission === 'Automatique' ? 'Automatique' : 'Manuelle'}</li>
         </ul>
-        <div className="rent-card__foot">
-          <p className="rent-price"><span className="tabular">{dh(vehicle.dailyPrice)}</span> DH<small>/jour</small></p>
-          {showAgency && (
-            <span className="rent-card__agency">
-              <AgencyLogo agency={vehicle.agency} size={22} />
-              <span className="truncate">{vehicle.agency.city}</span>
-            </span>
-          )}
-        </div>
+        {showAgency && (
+          <p className="rx-card__agency">
+            <AgencyLogo agency={vehicle.agency} size={20} />
+            <span className="truncate">{vehicle.agency.name}</span>
+            <span className="rx-card__city">{vehicle.agency.city}</span>
+          </p>
+        )}
       </div>
     </motion.article>
   );
@@ -85,9 +89,9 @@ export function VehicleCard({ vehicle, index = 0, onOpen, showAgency = true }: {
 
 export function VehicleCardSkeleton() {
   return (
-    <div className="rent-card rent-card--skeleton" aria-hidden="true">
-      <div className="rent-card__media" />
-      <div className="rent-card__body"><i /><i /><i /></div>
+    <div className="rx-card rx-card--skeleton" aria-hidden="true">
+      <div className="rx-card__media" />
+      <div className="rx-card__body"><i /><i /><i /></div>
     </div>
   );
 }
@@ -131,7 +135,7 @@ function SheetContent({ vehicle, onClose }: { vehicle: RentalVehicle; onClose: (
   }, [vehicle.id]);
 
   return (
-    <div className="rent-sheet" role="dialog" aria-modal="true" aria-labelledby={`sheet-title-${vehicle.id}`}>
+    <div className="rent-sheet rentx" role="dialog" aria-modal="true" aria-labelledby={`sheet-title-${vehicle.id}`}>
       <motion.div className="rent-sheet__backdrop" onClick={onClose} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }} />
       <motion.div
         className="rent-sheet__panel"
@@ -169,11 +173,10 @@ function SheetContent({ vehicle, onClose }: { vehicle: RentalVehicle; onClose: (
         <div className="rent-sheet__body">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
-              <p className="rent-eyebrow">{vehicle.category}</p>
               <h2 id={`sheet-title-${vehicle.id}`} className="rent-sheet__title">{vehicle.title}</h2>
-              <p className="text-sm text-stone">{vehicle.brand} {vehicle.model}</p>
+              <p className="text-sm text-stone">{vehicle.brand} {vehicle.model}, {vehicle.category.toLocaleLowerCase('fr')}</p>
             </div>
-            <p className="rent-price rent-price--lg"><span className="tabular">{dh(vehicle.dailyPrice)}</span> DH<small>/jour</small></p>
+            <p className="rx-price rx-price--lg"><span className="tabular">{dh(vehicle.dailyPrice)}</span><small>DH / jour</small></p>
           </div>
 
           <dl className="rent-facts">
@@ -195,10 +198,17 @@ function SheetContent({ vehicle, onClose }: { vehicle: RentalVehicle; onClose: (
             </div>
             <AnimatePresence initial={false}>
               {days > 0 && (
-                <motion.p key="total" className="rent-estimate__total" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }}>
-                  <span>{days} jour{days > 1 ? 's' : ''} × {dh(vehicle.dailyPrice)} DH</span>
-                  <strong className="tabular">≈ {dh(total)} DH</strong>
-                </motion.p>
+                <motion.div key="total" className="rx-trip" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} transition={{ duration: 0.25, ease: EASE }}>
+                  <div className="rx-trip__line" aria-hidden="true">
+                    <span className="rx-trip__node" />
+                    <motion.span className="rx-trip__bar" initial={reduce ? false : { scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: 0.5, ease: EASE }} />
+                    <span className="rx-trip__node" />
+                  </div>
+                  <p className="rx-trip__summary">
+                    <span>{days} jour{days > 1 ? 's' : ''} × {dh(vehicle.dailyPrice)} DH</span>
+                    <strong className="tabular">≈ {dh(total)} DH</strong>
+                  </p>
+                </motion.div>
               )}
               {days < 0 && <motion.p key="err" role="alert" className="mt-2 text-xs text-red-400" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>La date de retour doit suivre la date de départ.</motion.p>}
             </AnimatePresence>

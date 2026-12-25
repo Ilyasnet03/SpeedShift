@@ -7,6 +7,7 @@ import { getRentalStore, type RentalVehicle } from '../services/api';
 import { whatsappUrl } from '../lib/whatsapp';
 import { AgencyBadge } from '../lib/agencyPlans';
 import { AgencyLogo, EASE, VehicleCard, VehicleCardSkeleton, VehicleSheet, WhatsAppIcon, dh } from './shared';
+import { Contours } from './RouteMap';
 
 export function RentalStorePage() {
   const { id = '' } = useParams();
@@ -21,15 +22,15 @@ export function RentalStorePage() {
 
   if (query.isLoading) {
     return (
-      <div className="space-y-6" role="status" aria-label="Chargement">
-        <div className="rent-store-hero rent-store-hero--skeleton" />
+      <div className="rentx space-y-6" role="status" aria-label="Chargement">
+        <div className="rx-store-hero rx-store-hero--skeleton" />
         <div className="rent-grid">{Array.from({ length: 3 }, (_, index) => <VehicleCardSkeleton key={index} />)}</div>
       </div>
     );
   }
   if (query.isError || !query.data) {
     return (
-      <div className="rent-empty" role="alert">
+      <div className="rentx rent-empty" role="alert">
         <span className="rent-empty__icon"><Building2 size={22} aria-hidden="true" /></span>
         <p className="font-semibold text-white">Cette agence est introuvable ou indisponible.</p>
         <Link to="/location" className="rent-btn mt-2">Voir toutes les locations</Link>
@@ -40,46 +41,46 @@ export function RentalStorePage() {
   const { agency } = query.data;
   const wa = whatsappUrl(agency.phone, `Bonjour ${agency.name}, j’ai vu votre agence sur SpeedShift. Je souhaite louer un véhicule : pouvez-vous me dire ce qui est disponible ?`);
   return (
-    <div className="space-y-8">
-      <Link to="/location" className="inline-flex items-center gap-1.5 text-sm text-stone hover:text-white"><ArrowLeft size={15} aria-hidden="true" /> Toutes les locations</Link>
+    <div className="rentx rx-store">
+      <Link to="/location" className="rx-back"><ArrowLeft size={15} aria-hidden="true" /> Toutes les locations</Link>
 
-      <motion.section className={`rent-store-hero${agency.plan === 'PREMIUM' ? ' is-premium' : agency.plan === 'PRO' ? ' is-pro' : ''}`}
-        initial={reduce ? false : { opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: EASE }}>
-        <div className="rent-store-hero__cover" aria-hidden="true" />
-        <div className="rent-store-hero__content">
-          <motion.div initial={reduce ? false : { scale: 0.85, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 300, damping: 22, delay: 0.1 }} className="rent-store-hero__logo">
-            <AgencyLogo agency={agency} size={88} />
+      <motion.section className={`rx-store-hero${agency.plan === 'PREMIUM' ? ' is-premium' : ''}`}
+        initial={reduce ? false : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: EASE }}>
+        <Contours className="rx-store-hero__lines" seed={agency.id + 11} rings={10} />
+        <div className="rx-store-hero__inner">
+          <motion.div className="rx-store-hero__logo" initial={reduce ? false : { scale: 0.85, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 300, damping: 22, delay: 0.1 }}>
+            <AgencyLogo agency={agency} size={84} />
           </motion.div>
-          <div className="min-w-0 flex-1 space-y-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="rent-store-hero__name">{agency.name}</h1>
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h1 className="rx-store-hero__name">{agency.name}</h1>
               <AgencyBadge plan={agency.plan} size="md" />
             </div>
-            <p className="flex items-center gap-1.5 text-sm text-stone"><MapPin size={14} aria-hidden="true" />{agency.address}, {agency.city}</p>
-            <div className="flex flex-wrap gap-2 pt-1 text-xs">
-              <span className="rent-pill"><CarFront size={13} aria-hidden="true" />{vehicles.length} véhicule{vehicles.length > 1 ? 's' : ''} disponible{vehicles.length > 1 ? 's' : ''}</span>
-              {cheapest !== null && <span className="rent-pill">dès <strong className="tabular">{dh(cheapest)} DH</strong>/jour</span>}
-            </div>
+            <p className="rx-store-hero__address"><MapPin size={14} aria-hidden="true" />{agency.address}, {agency.city}</p>
+            <dl className="rx-store-hero__facts">
+              <div><dt>Véhicules disponibles</dt><dd className="tabular">{vehicles.length}</dd></div>
+              {cheapest !== null && <div><dt>À partir de</dt><dd><span className="tabular">{dh(cheapest)}</span> <small>DH / jour</small></dd></div>}
+            </dl>
           </div>
-          <div className="rent-store-hero__actions">
+          <div className="rx-store-hero__actions">
             {wa && <a href={wa} target="_blank" rel="noopener noreferrer" className="rent-btn rent-btn--wa"><WhatsAppIcon /> WhatsApp</a>}
             <a href={`tel:${agency.phone}`} className="rent-btn"><Phone size={16} aria-hidden="true" /> Appeler</a>
             <a href={`mailto:${agency.email}`} className="rent-btn"><Mail size={16} aria-hidden="true" /> E-mail</a>
           </div>
         </div>
-        {agency.description && <p className="rent-store-hero__about">{agency.description}</p>}
+        {agency.description && <p className="rx-store-hero__about">{agency.description}</p>}
       </motion.section>
 
-      <section className="space-y-4" aria-labelledby="store-vehicles">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 id="store-vehicles" className="rent-section-title">Véhicules disponibles</h2>
+      <section className="rx-results" aria-labelledby="store-vehicles">
+        <div className="rx-section-head">
+          <h2 id="store-vehicles" className="rx-section-title">Véhicules disponibles</h2>
           {categories.length > 1 && (
             <LayoutGroup id="store-category">
-              <div className="rent-chips" role="group" aria-label="Catégorie">
+              <div className="rx-tabs" role="group" aria-label="Catégorie">
                 {['', ...categories].map((name) => (
                   <button key={name || 'all'} type="button" aria-pressed={category === name} onClick={() => setCategory(name)}>
-                    {category === name && <motion.span layoutId="store-cat-pill" className="rent-chips__pill" transition={{ type: 'spring', stiffness: 480, damping: 36 }} />}
-                    <span className="relative">{name || 'Tous'}</span>
+                    {name || 'Tous'}
+                    {category === name && <motion.span layoutId="store-cat-line" className="rx-tabs__line" transition={{ type: 'spring', stiffness: 480, damping: 38 }} />}
                   </button>
                 ))}
               </div>

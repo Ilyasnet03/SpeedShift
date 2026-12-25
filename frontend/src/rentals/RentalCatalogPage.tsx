@@ -1,16 +1,16 @@
 import { type FormEvent, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'framer-motion';
-import { ArrowRight, Building2, CarFront, MapPin, MessageCircle, Search, SlidersHorizontal, Sparkles, X } from 'lucide-react';
+import { ArrowRight, Building2, CarFront, MapPin, Search, SlidersHorizontal, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { getRentalAgencies, getRentalVehicles, type RentalAgency, type RentalVehicle } from '../services/api';
 import { MOROCCAN_CITIES } from '../lib/moroccoCities';
 import { AgencyBadge } from '../lib/agencyPlans';
 import { useAuthStore } from '../store/authStore';
 import { AgencyLogo, EASE, RENTAL_CATEGORIES, VehicleCard, VehicleCardSkeleton, VehicleSheet } from './shared';
+import { Contours, ROUTE_STOPS, RouteMap, RouteStops } from './RouteMap';
 
 type Sort = 'recommended' | 'price-asc' | 'price-desc';
-const QUICK_CITIES = ['Casablanca', 'Marrakech', 'Rabat', 'Tanger', 'Agadir', 'Fès'];
 const normalize = (value: string) => value.toLocaleLowerCase('fr').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
 export function RentalCatalogPage() {
@@ -54,6 +54,13 @@ export function RentalCatalogPage() {
   ), [agenciesQuery.data, city, term]);
   const featured = (agenciesQuery.data ?? []).filter((agency) => agency.plan === 'PREMIUM').slice(0, 8);
   const totalVehicles = (agenciesQuery.data ?? []).reduce((sum, agency) => sum + (agency.activeVehicles ?? 0), 0);
+  // Véhicules disponibles par grande ville, affichés sur l'itinéraire.
+  const cityCounts = useMemo(() => {
+    if (!agenciesQuery.data) return {} as Record<string, number>;
+    return Object.fromEntries(ROUTE_STOPS.map(({ city: name }) => [name, agenciesQuery.data
+      .filter((agency) => normalize(agency.city) === normalize(name))
+      .reduce((sum, agency) => sum + (agency.activeVehicles ?? 0), 0)]));
+  }, [agenciesQuery.data]);
   const activeFilters = [min, max, transmission].filter(Boolean).length;
   const hasCriteria = Boolean(search || city || category || activeFilters);
   const loading = view === 'vehicles' ? vehiclesQuery.isLoading : agenciesQuery.isLoading;
@@ -64,73 +71,70 @@ export function RentalCatalogPage() {
   const reset = () => { setText(''); setSearch(''); setCity(''); setCategory(''); setTransmission(''); setMin(''); setMax(''); setSort('recommended'); };
 
   return (
-    <div className="rent-page space-y-8">
-      {/* En-tête et recherche */}
-      <section className="rent-hero">
-        <div className="rent-hero__glow" aria-hidden="true" />
-        <motion.div initial={reduce ? false : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: EASE }} className="relative">
-          <p className="rent-eyebrow">Location de véhicules</p>
-          <h1 className="rent-hero__title">Louez le bon véhicule,<br className="hidden sm:block" /> partout au Maroc.</h1>
-          <p className="rent-hero__lead">Comparez les agences, choisissez vos dates et réservez directement avec l’agence sur WhatsApp.</p>
-        </motion.div>
-        <motion.form onSubmit={submit} className="rent-search" initial={reduce ? false : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, delay: 0.08, ease: EASE }}>
-          <label className="rent-search__field rent-search__field--grow">
-            <Search size={18} aria-hidden="true" />
-            <input aria-label="Marque, modèle ou agence" value={text} onChange={(event) => setText(event.target.value)} placeholder="Marque, modèle ou agence…" />
-            {text && <button type="button" onClick={() => { setText(''); setSearch(''); }} aria-label="Effacer"><X size={15} /></button>}
-          </label>
-          <label className="rent-search__field">
-            <MapPin size={18} aria-hidden="true" />
-            <input aria-label="Ville" list="rent-cities" value={city} onChange={(event) => setCity(event.target.value)} placeholder="Toutes les villes" />
-            <datalist id="rent-cities">{MOROCCAN_CITIES.map((name) => <option key={name} value={name} />)}</datalist>
-          </label>
-          <button type="submit" className="rent-search__submit press btn-accent">Rechercher</button>
-        </motion.form>
-        <div className="rent-cities" role="group" aria-label="Villes populaires">
-          {QUICK_CITIES.map((name) => (
-            <button key={name} type="button" aria-pressed={city === name} onClick={() => setCity(city === name ? '' : name)}>{name}</button>
-          ))}
+    <div className="rentx rent-page">
+      {/* En-tête : recherche et itinéraire des villes */}
+      <section className="rx-hero">
+        <div className="rx-hero__text">
+          <motion.h1 className="rx-hero__title" initial={reduce ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: EASE }}>
+            Louez une voiture, ville par ville.
+          </motion.h1>
+          <p className="rx-hero__lead">Comparez les agences locales et réservez directement avec elles sur WhatsApp, sans frais de service.</p>
+          <form onSubmit={submit} className="rx-search" role="search">
+            <label className="rx-search__field rx-search__field--grow">
+              <Search size={18} aria-hidden="true" />
+              <input aria-label="Marque, modèle ou agence" value={text} onChange={(event) => setText(event.target.value)} placeholder="Marque, modèle ou agence" />
+              {text && <button type="button" className="rx-search__clear" onClick={() => { setText(''); setSearch(''); }} aria-label="Effacer la recherche"><X size={15} /></button>}
+            </label>
+            <label className="rx-search__field">
+              <MapPin size={18} aria-hidden="true" />
+              <input aria-label="Ville" list="rent-cities" value={city} onChange={(event) => setCity(event.target.value)} placeholder="Toutes les villes" />
+              <datalist id="rent-cities">{MOROCCAN_CITIES.map((name) => <option key={name} value={name} />)}</datalist>
+            </label>
+            <button type="submit" className="rx-search__submit press">Rechercher</button>
+          </form>
+          <RouteStops selected={city} counts={cityCounts} onSelect={setCity} />
+          <dl className="rx-hero__figures">
+            <div><dt>Véhicules disponibles</dt><dd className="tabular">{agenciesQuery.isSuccess ? totalVehicles : '–'}</dd></div>
+            <div><dt>Agences</dt><dd className="tabular">{agenciesQuery.isSuccess ? agenciesQuery.data.length : '–'}</dd></div>
+            <div><dt>Frais de service</dt><dd className="tabular">0 DH</dd></div>
+          </dl>
         </div>
-        <div className="rent-hero__stats">
-          <span><CarFront size={15} aria-hidden="true" /><strong className="tabular">{agenciesQuery.isSuccess ? totalVehicles : '–'}</strong> véhicules disponibles</span>
-          <span><Building2 size={15} aria-hidden="true" /><strong className="tabular">{agenciesQuery.isSuccess ? agenciesQuery.data.length : '–'}</strong> agences</span>
-          <span><MessageCircle size={15} aria-hidden="true" />Contact direct, sans frais</span>
-        </div>
+        <RouteMap selected={city} counts={cityCounts} onSelect={setCity} />
       </section>
 
       {/* Agences à la une (offre Premium) */}
       {featured.length > 0 && (
-        <section aria-labelledby="featured-agencies" className="space-y-3">
-          <div className="flex items-end justify-between gap-3">
-            <h2 id="featured-agencies" className="rent-section-title"><Sparkles size={18} className="text-amber-400" aria-hidden="true" /> Agences à la une</h2>
-            <button type="button" className="text-sm text-stone hover:text-white" onClick={() => setView('agencies')}>Toutes les agences</button>
+        <section aria-labelledby="featured-agencies" className="rx-featured">
+          <div className="rx-section-head">
+            <h2 id="featured-agencies" className="rx-section-title">Agences à la une</h2>
+            <button type="button" className="rx-link" onClick={() => setView('agencies')}>Toutes les agences</button>
           </div>
-          <div className="rent-featured">
-            {featured.map((agency, index) => (
-              <motion.div key={agency.id} initial={reduce ? false : { opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.45, delay: index * 0.06, ease: EASE }}>
-                <Link to={`/location/agence/${agency.id}`} className="rent-featured__card">
-                  <AgencyLogo agency={agency} size={48} />
-                  <span className="min-w-0">
-                    <strong className="block truncate">{agency.name}</strong>
-                    <span className="block truncate text-xs text-stone">{agency.city} · {agency.activeVehicles ?? 0} véhicule{(agency.activeVehicles ?? 0) > 1 ? 's' : ''}</span>
+          <ul className="rx-featured__list">
+            {featured.map((agency) => (
+              <li key={agency.id}>
+                <Link to={`/location/agence/${agency.id}`} className="rx-featured__item">
+                  <AgencyLogo agency={agency} size={44} />
+                  <span className="min-w-0 flex-1">
+                    <strong className="rx-featured__name">{agency.name}</strong>
+                    <span className="rx-featured__meta"><MapPin size={12} aria-hidden="true" />{agency.city}<span className="rx-dot" aria-hidden="true" />{agency.activeVehicles ?? 0} véhicule{(agency.activeVehicles ?? 0) > 1 ? 's' : ''}</span>
                   </span>
-                  <ArrowRight size={16} className="rent-featured__arrow" aria-hidden="true" />
+                  <ArrowRight size={16} className="rx-featured__arrow" aria-hidden="true" />
                 </Link>
-              </motion.div>
+              </li>
             ))}
-          </div>
+          </ul>
         </section>
       )}
 
       {/* Filtres */}
-      <section className="space-y-4" aria-label="Résultats">
-        <div className="rent-toolbar">
+      <section className="rx-results" aria-label="Résultats">
+        <div className="rent-toolbar rx-toolbar">
           <LayoutGroup id="rent-category">
-            <div className="rent-chips" role="group" aria-label="Catégorie">
+            <div className="rx-tabs" role="group" aria-label="Catégorie">
               {['', ...RENTAL_CATEGORIES].map((name) => (
                 <button key={name || 'all'} type="button" aria-pressed={category === name} onClick={() => setCategory(name)} disabled={view === 'agencies'}>
-                  {category === name && <motion.span layoutId="rent-cat-pill" className="rent-chips__pill" transition={{ type: 'spring', stiffness: 480, damping: 36 }} />}
-                  <span className="relative">{name || 'Toutes'}</span>
+                  {name || 'Toutes'}
+                  {category === name && view === 'vehicles' && <motion.span layoutId="rent-cat-line" className="rx-tabs__line" transition={{ type: 'spring', stiffness: 480, damping: 38 }} />}
                 </button>
               ))}
             </div>
@@ -208,13 +212,14 @@ export function RentalCatalogPage() {
 
       {/* Appel aux agences */}
       {user?.role !== 'AGENCY' && (
-        <motion.section className="rent-partner-cta" initial={reduce ? false : { opacity: 0, y: 16 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: 0.4 }} transition={{ duration: 0.5, ease: EASE }}>
-          <div>
-            <p className="rent-eyebrow">Vous êtes une agence de location ?</p>
-            <h2 className="rent-partner-cta__title">Publiez votre parc gratuitement et recevez vos demandes sur WhatsApp.</h2>
+        <section className="rx-cta">
+          <Contours className="rx-cta__contours" seed={7} rings={6} />
+          <div className="relative">
+            <h2 className="rx-cta__title">Vous louez des véhicules&nbsp;?</h2>
+            <p className="rx-cta__text">Publiez votre parc gratuitement et recevez les demandes de vos clients sur WhatsApp, sans commission.</p>
           </div>
-          <Link to="/location/partenaire" className="press btn-accent inline-flex shrink-0 items-center gap-2 rounded-xl px-5 py-3 text-sm font-bold">Devenir agence partenaire <ArrowRight size={16} aria-hidden="true" /></Link>
-        </motion.section>
+          <Link to="/location/partenaire" className="press btn-accent relative inline-flex shrink-0 items-center gap-2 rounded-xl px-5 py-3 text-sm font-bold">Devenir agence partenaire</Link>
+        </section>
       )}
 
       <VehicleSheet vehicle={selected} onClose={() => setSelected(null)} />
@@ -226,21 +231,17 @@ function AgencyCard({ agency, index }: { agency: RentalAgency; index: number }) 
   const reduce = useReducedMotion();
   const count = agency.activeVehicles ?? 0;
   return (
-    <motion.div initial={reduce ? false : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: Math.min(index, 8) * 0.05, ease: EASE }}>
-      <Link to={`/location/agence/${agency.id}`} className={`rent-agency-card${agency.plan === 'PREMIUM' ? ' is-premium' : ''}`}>
-        <div className="flex items-center gap-3">
+    <motion.div initial={reduce ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, delay: Math.min(index, 8) * 0.04, ease: EASE }}>
+      <Link to={`/location/agence/${agency.id}`} className={`rx-agency${agency.plan === 'PREMIUM' ? ' is-premium' : ''}`}>
+        <Contours className="rx-agency__contours" seed={agency.id} rings={5} />
+        <div className="rx-agency__head">
           <AgencyLogo agency={agency} size={52} />
-          <div className="min-w-0 flex-1">
-            <h3 className="truncate text-base font-semibold text-white">{agency.name}</h3>
-            <p className="flex items-center gap-1 text-xs text-stone"><MapPin size={12} aria-hidden="true" />{agency.city}</p>
-          </div>
           <AgencyBadge plan={agency.plan} />
         </div>
-        <p className="rent-agency-card__desc">{agency.description}</p>
-        <div className="flex items-center justify-between text-sm">
-          <span className="text-stone"><strong className="tabular text-white">{count}</strong> véhicule{count > 1 ? 's' : ''} disponible{count > 1 ? 's' : ''}</span>
-          <span className="inline-flex items-center gap-1 font-semibold text-ember">Voir <ArrowRight size={14} aria-hidden="true" /></span>
-        </div>
+        <h3 className="rx-agency__name">{agency.name}</h3>
+        <p className="rx-agency__city"><MapPin size={13} aria-hidden="true" />{agency.city}</p>
+        {agency.description && <p className="rx-agency__desc">{agency.description}</p>}
+        <p className="rx-agency__foot"><span className="tabular">{count}</span> véhicule{count > 1 ? 's' : ''} disponible{count > 1 ? 's' : ''}</p>
       </Link>
     </motion.div>
   );

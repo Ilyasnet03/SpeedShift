@@ -261,13 +261,13 @@ export function Drawer({ open, title, onClose, children }: { open: boolean; titl
   return createPortal(
     <AnimatePresence>
       {open && (
-        <div className="rent-drawer" role="dialog" aria-modal="true" aria-label={title}>
+        <div className="rent-drawer rentx" role="dialog" aria-modal="true" aria-label={title}>
           <motion.div className="rent-sheet__backdrop" onClick={onClose} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} />
           <motion.aside className="rent-drawer__panel"
             initial={reduce ? { opacity: 0 } : { x: '100%' }} animate={reduce ? { opacity: 1 } : { x: 0 }} exit={reduce ? { opacity: 0 } : { x: '100%' }}
             transition={{ type: 'spring', stiffness: 360, damping: 38 }}>
             <header className="rent-drawer__head">
-              <h2 className="text-lg font-semibold text-white">{title}</h2>
+              <h2 className="rx-drawer__title">{title}</h2>
               <button type="button" className="rent-sheet__close !static" onClick={onClose} aria-label="Fermer"><X size={18} /></button>
             </header>
             <div className="rent-drawer__body">{children}</div>
