@@ -19,6 +19,8 @@ const ROUTE_TITLES: Record<string, string> = {
   '/contact': 'Contact',
   '/cgu': 'Conditions générales d’utilisation',
   '/confidentialite': 'Politique de confidentialité',
+  '/suppression-compte': 'Supprimer votre compte',
+  '/compte-supprime': 'Compte supprimé',
   '/mentions-legales': 'Mentions légales',
   '/favorites': 'Mes favoris',
   '/messages': 'Messages',

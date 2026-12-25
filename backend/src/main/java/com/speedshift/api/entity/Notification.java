@@ -57,6 +57,10 @@ public class Notification {
         SUBSCRIPTION_PROMOTION,
         SYSTEM_ANNOUNCEMENT,
         /** Brouillon d'annonce non modifié depuis 24 h. */
-        DRAFT_REMINDER
+        DRAFT_REMINDER,
+        /** Une annonce mise en favori a baissé de prix. */
+        PRICE_DROP,
+        /** Nouvelle annonce correspondant à une alerte de recherche. */
+        SAVED_SEARCH_MATCH
     }
 }

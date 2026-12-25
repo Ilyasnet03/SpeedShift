@@ -4,6 +4,7 @@ import { motion } from 'framer-motion';
 import { ArrowRight, Bell, Building2, CalendarClock, ChevronLeft, ChevronRight, FileText, Heart, LogOut, MessageCircle, MonitorSmartphone, PlusCircle, Shield, Sparkles, Store } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { getProStatus, getSubscriptionInfo, revokeAllSessions, type CurrentPlan } from '../services/api';
+import { DeleteAccountCard, SavedSearchesCard } from '../alerts';
 import { type AuthUser, useAuthStore } from '../store/authStore';
 import { useT } from '../lib/i18n';
 import { planById, planOf, planWhatsappUrl, SubscriptionBadge, tierRank } from '../lib/subscriptionOffers';
@@ -161,8 +162,10 @@ export function AccountPage() {
         ))}
       </nav>
 
+      <SavedSearchesCard />
       <AccountOffers user={user} current={current} />
       <div id="referral"><ReferralCard /></div>
+      <DeleteAccountCard />
     </div>
   );
 }

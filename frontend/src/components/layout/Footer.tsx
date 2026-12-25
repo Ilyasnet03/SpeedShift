@@ -19,6 +19,7 @@ export function Footer() {
           <Link to="/cgu" className="hover:text-white">CGU</Link>
           <Link to="/confidentialite" className="hover:text-white">Confidentialité</Link>
           <Link to="/mentions-legales" className="hover:text-white">Mentions légales</Link>
+          <Link to="/suppression-compte" className="hover:text-white">Supprimer mon compte</Link>
           <button type="button" onClick={reopenConsent} className="hover:text-white">Gérer les cookies</button>
           <InstallAppButton className="hover:text-white" />
         </div>

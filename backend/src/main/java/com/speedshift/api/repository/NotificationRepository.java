@@ -29,4 +29,11 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
     @Modifying
     @Query("DELETE FROM Notification n WHERE n.relatedListingId IN :listingIds AND n.type = :type")
     int deleteByListingIdsAndType(@Param("listingIds") List<Long> listingIds, @Param("type") Notification.NotificationType type);
+
+    @Modifying
+    @Query("DELETE FROM Notification n WHERE n.userId = :userId")
+    int deleteByUserId(@Param("userId") Long userId);
+
+    /** Une notification par annonce et par type suffit (ex. une seule alerte même si plusieurs recherches correspondent). */
+    boolean existsByUserIdAndRelatedListingIdAndType(Long userId, Long relatedListingId, Notification.NotificationType type);
 }

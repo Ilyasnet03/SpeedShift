@@ -47,6 +47,13 @@ public class Listing {
     @Column(nullable = false)
     private BigDecimal price;
 
+    /** Prix avant la dernière baisse (affiché barré quelques jours) ; null sans baisse récente. */
+    @Column(name = "previous_price", precision = 12, scale = 2)
+    private BigDecimal previousPrice;
+
+    @Column(name = "price_dropped_at")
+    private LocalDateTime priceDroppedAt;
+
     private Integer enginePower;
     private Integer engineDisplacement;
     private String status;

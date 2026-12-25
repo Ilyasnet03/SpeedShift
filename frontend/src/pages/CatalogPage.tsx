@@ -32,6 +32,7 @@ function readCatalogUi(): CatalogUi | null {
   }
 }
 import { revealSearch } from '../lib/searchFocus';
+import { SavedSearchButton } from '../alerts';
 
 export function CatalogBanner() {
   const t = useT();
@@ -286,7 +287,14 @@ export function CatalogPage() {
       <section className="space-y-4">
         <div className="space-y-4">
           {(appliedQuery || appliedCity || category || activeFilterCount > 0 || sort !== 'newest') && (
-            <div className="flex justify-end">
+            <div className="catalog-actions">
+              <SavedSearchButton criteria={{
+                category: category || undefined,
+                city: appliedCity || undefined,
+                query: appliedQuery || undefined,
+                priceMin: Number(debouncedFilters.priceMin) > 0 ? Number(debouncedFilters.priceMin) : undefined,
+                priceMax: Number(debouncedFilters.priceMax) > 0 ? Number(debouncedFilters.priceMax) : undefined
+              }} />
               <button type="button" onClick={resetSearch} className="press inline-flex items-center gap-1 rounded-full px-3 py-1 text-sm text-ember hover:bg-ember/10"><RotateCcw size={14} aria-hidden="true" /> Réinitialiser</button>
             </div>
           )}

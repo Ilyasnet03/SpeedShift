@@ -40,6 +40,15 @@ public class ListingService {
     @org.springframework.beans.factory.annotation.Autowired
     private com.speedshift.api.repository.DealerStoreRepository dealerStores;
 
+    /** Alertes de recherche et baisses de prix (absent dans les tests unitaires qui construisent le service à la main). */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private AlertService alerts;
+
+    private Listing announcePublished(Listing listing) {
+        if (alerts != null) alerts.listingPublished(listing);
+        return listing;
+    }
+
     private Long storeIdFor(User seller) {
         if (seller == null || dealerStores == null || seller.getProUntil() == null || !seller.getProUntil().isAfter(Instant.now())) return null;
         return dealerStores.findByOwnerId(seller.getId()).map(com.speedshift.api.entity.DealerStore::getId).orElse(null);
@@ -138,7 +147,7 @@ public class ListingService {
             .updatedAt(now)
             .build();
 
-        return toResponse(listingRepository.save(listing));
+        return toResponse(announcePublished(listingRepository.save(listing)));
     }
 
     @Transactional
@@ -151,7 +160,9 @@ public class ListingService {
         if (isDraft(listing)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Ce brouillon se publie depuis la page de publication.");
         }
+        java.math.BigDecimal oldPrice = listing.getPrice();
         applyRequest(listing, request);
+        if (alerts != null) alerts.priceChanged(listing, oldPrice);
         listing.setUpdatedAt(LocalDateTime.now());
         return toResponse(listingRepository.save(listing));
     }
@@ -245,7 +256,7 @@ public class ListingService {
         listing.setUpdatedAt(now);
         listing.setDraftRemindedAt(null);
         notificationService.clearDraftReminders(List.of(listing.getId()));
-        return toResponse(listingRepository.save(listing), seller, Instant.now());
+        return toResponse(announcePublished(listingRepository.save(listing)), seller, Instant.now());
     }
 
     private Listing ownedDraft(Long id, User seller) {
@@ -377,7 +388,7 @@ public class ListingService {
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Annonce en attente introuvable."));
         listing.setStatus("published");
         listing.setUpdatedAt(LocalDateTime.now());
-        return toResponse(listingRepository.save(listing));
+        return toResponse(announcePublished(listingRepository.save(listing)));
     }
 
     public ListingDetailResponse getListingById(Long id) {
@@ -421,7 +432,8 @@ public class ListingService {
             storeIdFor(seller),
             seller != null ? seller.activeSubscription(Instant.now()) : null,
             urgentNow(listing, Instant.now()),
-            Boolean.TRUE.equals(listing.getSubscriptionBoost())
+            Boolean.TRUE.equals(listing.getSubscriptionBoost()),
+            AlertService.visiblePreviousPrice(listing)
         );
     }
 
@@ -534,7 +546,8 @@ public class ListingService {
             seller != null ? seller.activeSubscription(now) : null,
             urgentNow(listing, now),
             Boolean.TRUE.equals(listing.getSubscriptionBoost()),
-            listing.getArchivedFrom()
+            listing.getArchivedFrom(),
+            AlertService.visiblePreviousPrice(listing)
         );
     }
 

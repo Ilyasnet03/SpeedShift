@@ -93,6 +93,31 @@ export const updateProfile = (profile: { firstName: string; lastName: string; ph
   request<Profile>('/profile', { method: 'PUT', body: JSON.stringify(profile) });
 /** Invalide toutes les sessions du compte, sur tous les appareils (y compris celui-ci). */
 export const revokeAllSessions = () => request<void>('/profile/sessions/revoke', { method: 'POST' });
+
+/** Suppression définitive du compte (annonces, messages, favoris, alertes…), après confirmation du mot de passe. */
+export const deleteMyAccount = (password: string) => request<void>('/profile', { method: 'DELETE', body: JSON.stringify({ password }) });
+
+// ---------- Favoris du compte et alertes ----------
+
+type FavoriteIds = { ids: number[] };
+export const syncFavorites = (ids: number[]) => request<FavoriteIds>('/favorites/sync', { method: 'POST', body: JSON.stringify({ ids: ids.slice(0, 500) }) });
+export const addFavoriteOnServer = (id: number) => request<FavoriteIds>(`/favorites/${id}`, { method: 'PUT' });
+export const removeFavoriteOnServer = (id: number) => request<FavoriteIds>(`/favorites/${id}`, { method: 'DELETE' });
+
+export type SavedSearch = {
+  id: number;
+  category: string | null;
+  city: string | null;
+  query: string | null;
+  priceMin: number | null;
+  priceMax: number | null;
+  label: string;
+  createdAt: string;
+};
+export type SavedSearchInput = { category?: string; city?: string; query?: string; priceMin?: number; priceMax?: number };
+export const getSavedSearches = () => request<SavedSearch[]>('/saved-searches');
+export const createSavedSearch = (input: SavedSearchInput) => request<SavedSearch>('/saved-searches', { method: 'POST', body: JSON.stringify(input) });
+export const deleteSavedSearch = (id: number) => request<void>(`/saved-searches/${id}`, { method: 'DELETE' });
 export const getSubscriptionInfo = () => request<SubscriptionInfo>('/subscriptions/info');
 export const getVisitorStats = (days = 90) => request<VisitorStats>(`/admin/visitors/stats?days=${days}`);
 

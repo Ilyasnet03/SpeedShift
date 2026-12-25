@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowLeft, CalendarDays, Car, ChevronLeft, ChevronRight, Clock, Fuel, Gauge, Hash, Layers, MapPin, MessageCircle, Phone, Settings2, ShieldCheck, Siren, Star, Store, Tag, type LucideIcon } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
 import { useGoBack } from '../hooks/useGoBack';
+import { PriceDrop } from '../alerts';
 import { addAdminListingViews, assetUrl, cancelAdminViewSchedule, getAdminListingStats, getAdminViewSchedule, getListing, getSubscriberListings, recordListingEvent, setAdminListingBoost, setAdminViewSchedule, thumbUrl } from '../services/api';
 import { useAuthStore } from '../store/authStore';
 import { setPageMeta } from '../lib/seo';
@@ -290,7 +291,10 @@ export function ListingDetailPage() {
                 {data.urgent && <span className="urgent-badge"><Siren size={12} aria-hidden="true" /> Urgent</span>}
               </div>
             </div>
-            <div className="tabular text-4xl font-bold tracking-tight text-white">{formatPrice(data.price)}</div>
+            <div>
+              <PriceDrop price={data.price} previous={data.previousPrice} size="lg" />
+              <div className="tabular text-4xl font-bold tracking-tight text-white">{formatPrice(data.price)}</div>
+            </div>
             {keyFacts.length > 0 && (
               <dl className="grid grid-cols-2 gap-2">
                 {keyFacts.map(({ label, value, Icon }) => (
@@ -394,7 +398,7 @@ export function ListingDetailPage() {
           </section>
 
           <section className="surface-card p-5 sm:p-6" aria-label="Partager l’annonce">
-            <ShareButtons listingId={data.id} title={data.title} />
+            <ShareButtons listingId={data.id} title={data.title} price={data.price} city={data.city} />
           </section>
           {data.sellerId != null && <SellerReviews sellerId={data.sellerId} />}
         </div>

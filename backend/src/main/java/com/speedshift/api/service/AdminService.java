@@ -30,6 +30,9 @@ public class AdminService {
 
     private final SubscriptionBoostService boosts;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private AccountDeletionService accountDeletion;
+
     public AdminService(UserRepository userRepository, ListingRepository listingRepository, NotificationService notificationService,
                         SubscriptionBoostService boosts) {
         this.boosts = boosts;
@@ -181,7 +184,9 @@ public class AdminService {
         if (isLastEnabledAdmin(user)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Le dernier administrateur actif ne peut pas être supprimé.");
         }
-        userRepository.delete(user);
+        // Supprime aussi ses annonces, favoris et alertes (sinon ses annonces resteraient en ligne sans vendeur).
+        if (accountDeletion != null) accountDeletion.erase(user);
+        else userRepository.delete(user);
     }
 
     public List<ListingSummary> getListings() {

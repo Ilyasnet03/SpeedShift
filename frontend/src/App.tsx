@@ -26,6 +26,8 @@ import { BoostOffer } from './components/BoostOffer';
 import { AccountPage } from './pages/AccountPage';
 import { AboutPage, ContactPage, SafetyPage } from './pages/InfoPages';
 import { LegalNoticePage, PrivacyPage, TermsPage } from './pages/LegalPages';
+import { AccountDeletedPage, AccountDeletionPage } from './pages/AccountDeletionPage';
+import { useFavoritesSync } from './store/favoritesStore';
 import { CookieConsent } from './components/CookieConsent';
 import { PwaPrompts } from './components/PwaPrompts';
 import { LoadingPanel } from './components/StatusPanels';
@@ -50,6 +52,7 @@ function App() {
   const navigationType = useNavigationType();
   useDocumentDirection();
   useScrollRestoration();
+  useFavoritesSync();
   // Nouvelle page (annonce, etc.) : on arrive en haut. Retour arrière : le navigateur garde la position.
   useEffect(() => {
     const focusSearch = (location.state as { focusSearch?: boolean } | null)?.focusSearch;
@@ -145,6 +148,8 @@ function App() {
           <Route path="/cgu" element={<TermsPage />} />
           <Route path="/confidentialite" element={<PrivacyPage />} />
           <Route path="/mentions-legales" element={<LegalNoticePage />} />
+          <Route path="/suppression-compte" element={<AccountDeletionPage />} />
+          <Route path="/compte-supprime" element={<AccountDeletedPage />} />
           <Route path="*" element={<Navigate to="/catalog" replace />} />
         </Routes>
         </motion.div>

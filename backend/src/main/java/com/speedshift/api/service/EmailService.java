@@ -78,6 +78,16 @@ public class EmailService {
         deliverInBackground(to, subject, text, "avertissement : compte déjà existant");
     }
 
+    public void sendAccountDeleted(String to, String firstName) {
+        String subject = "SpeedShift : votre compte a été supprimé";
+        String text = "Bonjour " + firstName + ",\n\n"
+            + "Votre compte SpeedShift a été supprimé, comme vous l'avez demandé.\n"
+            + "Vos annonces, conversations, favoris, alertes et informations personnelles ont été effacés.\n\n"
+            + "Si vous n'êtes pas à l'origine de cette suppression, répondez à cet e-mail.\n\n"
+            + "L'équipe SpeedShift";
+        deliverInBackground(to, subject, text, "confirmation de suppression de compte");
+    }
+
     public void sendListingExpiryReminder(String to, String firstName, String listingTitle, String renewUrl) {
         String subject = "SpeedShift : votre annonce expire bientôt";
         String text = "Bonjour " + firstName + ",\n\n"

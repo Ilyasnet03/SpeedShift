@@ -15,9 +15,19 @@ import org.springframework.web.bind.annotation.*;
 public class ProfileController {
 
     private final ProfileService profileService;
+    private final com.speedshift.api.service.AccountDeletionService accountDeletion;
 
-    public ProfileController(ProfileService profileService) {
+    public ProfileController(ProfileService profileService, com.speedshift.api.service.AccountDeletionService accountDeletion) {
         this.profileService = profileService;
+        this.accountDeletion = accountDeletion;
+    }
+
+    /** Suppression définitive du compte et de toutes ses données, après confirmation du mot de passe. */
+    @DeleteMapping
+    public org.springframework.http.ResponseEntity<Void> deleteAccount(@AuthenticationPrincipal User user,
+            @Valid @RequestBody com.speedshift.api.dto.AlertDtos.AccountDeletionRequest request) {
+        accountDeletion.deleteOwnAccount(user, request.password());
+        return org.springframework.http.ResponseEntity.noContent().build();
     }
 
     @GetMapping

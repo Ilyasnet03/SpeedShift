@@ -83,11 +83,15 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
   );
 }
 
-export function ShareButtons({ listingId, title }: { listingId: number; title: string }) {
+export function ShareButtons({ listingId, title, price, city }: { listingId: number; title: string; price?: unknown; city?: string | null }) {
   const t = useT();
   const [copied, setCopied] = useState(false);
   const url = listingShareUrl(listingId);
   const text = `${title} - SpeedShift`;
+  // Message WhatsApp lisible même sans aperçu : titre, prix et ville, puis le lien (qui affiche la photo).
+  const amount = Number(price);
+  const details = [Number.isFinite(amount) && amount > 0 ? `${amount.toLocaleString('fr-MA')} DH` : null, city || null].filter(Boolean).join(' · ');
+  const whatsappText = `*${title}*${details ? `\n${details}` : ''}\nÀ voir sur SpeedShift : ${url}`;
 
   const track = () => recordListingEvent(listingId, 'SHARE');
   const nativeShare = async () => {
@@ -113,7 +117,7 @@ export function ShareButtons({ listingId, title }: { listingId: number; title: s
       {typeof navigator.share === 'function' && (
         <button type="button" onClick={nativeShare} className={ghostBtn}>{t('Partager')}</button>
       )}
-      <a href={`https://wa.me/?text=${encodeURIComponent(`${text} ${url}`)}`} target="_blank" rel="noreferrer" onClick={track} className={ghostBtn}>WhatsApp</a>
+      <a href={`https://wa.me/?text=${encodeURIComponent(whatsappText)}`} target="_blank" rel="noreferrer" onClick={track} className={ghostBtn}>WhatsApp</a>
       <a href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`} target="_blank" rel="noreferrer" onClick={track} className={ghostBtn}>Facebook</a>
       <button type="button" onClick={copy} className={ghostBtn}>
         {copied ? <span className="flex items-center gap-1"><Check size={14} /> {t('Lien copié')}</span> : <span className="flex items-center gap-1"><Link2 size={14} /> {t('Copier le lien')}</span>}

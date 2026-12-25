@@ -89,7 +89,9 @@ public class ListingDtos {
         /** Annonce choisie par son vendeur abonné pour être boostée (Premium 2, Pro 4). */
         boolean subscriptionBoost,
         /** Statut d'origine d'une annonce archivée par son vendeur (restaurable) ; null sinon. */
-        String archivedFrom
+        String archivedFrom,
+        /** Prix avant une baisse récente (affiché barré) ; null sinon. */
+        BigDecimal previousPrice
     ) {}
 
     /** Page de résultats du catalogue. {@code recentCount} : annonces de moins de 24 h (tri « À la une »). */
@@ -152,7 +154,9 @@ public class ListingDtos {
         com.speedshift.api.entity.User.SubscriptionPlan sellerSubscription,
         boolean urgent,
         /** Annonce choisie par son vendeur abonné pour être boostée (Premium 2, Pro 4). */
-        boolean subscriptionBoost
+        boolean subscriptionBoost,
+        /** Prix avant une baisse récente (affiché barré) ; null sinon. */
+        BigDecimal previousPrice
     ) {}
 
 }

@@ -65,15 +65,20 @@ public class SeoController {
         if (listing == null) {
             return ResponseEntity.ok(page("SpeedShift", "Marketplace de véhicules au Maroc", null, target));
         }
-        String title = listing.getTitle() + " - " + String.format(Locale.FRANCE, "%,.0f", listing.getPrice()) + " DH";
-        StringBuilder description = new StringBuilder();
-        if (listing.getCity() != null) description.append(listing.getCity()).append(" · ");
-        if (listing.getYear() != null) description.append(listing.getYear()).append(" · ");
-        if (listing.getMileage() != null) description.append(listing.getMileage()).append(" km · ");
-        description.append("Annonce sur SpeedShift");
+        String price = money(listing.getPrice());
+        java.math.BigDecimal previous = com.speedshift.api.service.AlertService.visiblePreviousPrice(listing);
+        String title = listing.getTitle() + " – " + price;
+        List<String> facts = new java.util.ArrayList<>();
+        if (previous != null) facts.add("Prix en baisse : " + money(previous) + " → " + price);
+        if (listing.getCity() != null) facts.add(listing.getCity());
+        if (listing.getYear() != null) facts.add(String.valueOf(listing.getYear()));
+        if (listing.getMileage() != null) facts.add(String.format(Locale.FRANCE, "%,d", listing.getMileage()).replace('\u202f', ' ').replace('\u00a0', ' ') + " km");
+        if (listing.getCategory() != null) facts.add(listing.getCategory());
+        String description = String.join(" · ", facts) + " – Voir l'annonce sur SpeedShift";
+        String image = shareImage(imageOf(listing));
         return ResponseEntity.ok()
             .cacheControl(CacheControl.maxAge(5, TimeUnit.MINUTES).cachePublic())
-            .body(page(title, description.toString(), imageOf(listing), target));
+            .body(page(title, description, image, target, listing.getPrice()));
     }
 
     @GetMapping(value = "/sitemap.xml", produces = MediaType.APPLICATION_XML_VALUE)
@@ -111,6 +116,28 @@ public class SeoController {
     }
 
     private String page(String title, String description, String image, String target) {
+        return page(title, description, image, target, null);
+    }
+
+    /** Prix lisible : « 145 000 DH » (espaces ordinaires, que WhatsApp affiche partout). */
+    private static String money(java.math.BigDecimal amount) {
+        if (amount == null) return "";
+        return String.format(Locale.FRANCE, "%,.0f", amount).replace('\u202f', ' ').replace('\u00a0', ' ') + " DH";
+    }
+
+    /**
+     * WhatsApp n'affiche la grande image que si elle est légère (≈ 300 Ko) et au format paysage :
+     * pour une photo Cloudinary, on demande une version 1200×630 recadrée et compressée.
+     */
+    static String shareImage(String url) {
+        if (url == null) return null;
+        int marker = url.indexOf("/image/upload/");
+        if (!url.contains("res.cloudinary.com") || marker < 0) return url;
+        int insertAt = marker + "/image/upload/".length();
+        return url.substring(0, insertAt) + "c_fill,g_auto,w_1200,h_630,q_auto:good,f_jpg/" + url.substring(insertAt);
+    }
+
+    private String page(String title, String description, String image, String target, java.math.BigDecimal price) {
         String t = HtmlUtils.htmlEscape(title);
         String d = HtmlUtils.htmlEscape(description);
         String u = HtmlUtils.htmlEscape(target);
@@ -119,11 +146,21 @@ public class SeoController {
         html.append("<meta name=\"description\" content=\"").append(d).append("\">");
         html.append("<meta property=\"og:type\" content=\"website\">");
         html.append("<meta property=\"og:site_name\" content=\"SpeedShift\">");
+        html.append("<meta property=\"og:locale\" content=\"fr_MA\">");
+        if (price != null) {
+            html.append("<meta property=\"product:price:amount\" content=\"").append(price.stripTrailingZeros().toPlainString()).append("\">");
+            html.append("<meta property=\"product:price:currency\" content=\"MAD\">");
+        }
         html.append("<meta property=\"og:title\" content=\"").append(t).append("\">");
         html.append("<meta property=\"og:description\" content=\"").append(d).append("\">");
         html.append("<meta property=\"og:url\" content=\"").append(u).append("\">");
         if (image != null) {
             html.append("<meta property=\"og:image\" content=\"").append(HtmlUtils.htmlEscape(image)).append("\">");
+            html.append("<meta property=\"og:image:secure_url\" content=\"").append(HtmlUtils.htmlEscape(image)).append("\">");
+            html.append("<meta property=\"og:image:alt\" content=\"").append(t).append("\">");
+            if (image.contains("w_1200,h_630")) {
+                html.append("<meta property=\"og:image:width\" content=\"1200\"><meta property=\"og:image:height\" content=\"630\">");
+            }
             html.append("<meta name=\"twitter:card\" content=\"summary_large_image\">");
             html.append("<meta name=\"twitter:image\" content=\"").append(HtmlUtils.htmlEscape(image)).append("\">");
         }

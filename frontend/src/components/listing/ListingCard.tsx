@@ -6,6 +6,7 @@ import { thumbUrl } from '../../services/api';
 import { trackFavorite } from '../../lib/analytics';
 import { useAuthStore } from '../../store/authStore';
 import { useFavoritesStore } from '../../store/favoritesStore';
+import { PriceDrop } from '../../alerts';
 import { useT } from '../../lib/i18n';
 import { LoadingImage } from '../../LoadingImage';
 import { rememberOpenedListing } from '../../hooks/useScrollRestoration';
@@ -133,6 +134,7 @@ export const ListingCard = memo(function ListingCard({ listing, compact = false,
             {listing.city && <span className="inline-flex items-center gap-1"><MapPin size={compact ? 13 : 14} />{listing.city}</span>}
             {!compact && ago && <span className="inline-flex items-center gap-1"><Clock size={14} />{ago}</span>}
           </div>
+          <PriceDrop price={listing.price} previous={listing.previousPrice} />
           <div className={`tabular font-bold tracking-tight text-white ${compact ? 'text-base sm:text-lg' : 'text-xl sm:text-2xl'}`}>{formatPrice(listing.price)}</div>
           {!compact && chips.length > 0 && (
             <div className="mt-auto flex flex-wrap gap-1.5 border-t border-white/5 pt-3">

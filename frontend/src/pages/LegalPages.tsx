@@ -93,6 +93,7 @@ const storageItems: [string, string][] = [
   ['speedshift-visitor', 'Identifiant aléatoire pour les statistiques de fréquentation internes (pages vues, temps passé), conservées 90 jours.'],
   ['speedshift-boost-last-shown', 'Limiter l’affichage de l’offre Boost à une fois par heure.'],
   ['speedshift-consent', 'Mémoriser votre choix concernant Google Analytics.'],
+  ['speedshift-splash (session)', 'Ne montrer l’animation d’ouverture qu’une fois par visite.'],
   ['Cookies Google Analytics (_ga…)', 'Mesure d’audience par Google. Déposés uniquement si vous acceptez.']
 ];
 
@@ -109,6 +110,7 @@ export function PrivacyPage() {
           <li><strong className="text-white">Compte</strong> : prénom, nom, e-mail, téléphone, mot de passe (stocké chiffré, jamais en clair), type de compte (particulier ou agence), code de parrainage.</li>
           <li><strong className="text-white">Annonces et vitrines</strong> : contenu, photos, prix, ville, coordonnées de contact affichées si vous le choisissez.</li>
           <li><strong className="text-white">Messagerie, avis et signalements</strong> : contenu des échanges et date.</li>
+          <li><strong className="text-white">Favoris et alertes</strong> : annonces mises en favori et critères des alertes de recherche, pour vous prévenir des nouvelles annonces et des baisses de prix.</li>
           <li><strong className="text-white">Navigation</strong> : pages consultées, consultations des annonces, temps de visite et identifiant aléatoire du navigateur.</li>
           <li><strong className="text-white">Mesure d’audience</strong> : données Google Analytics, seulement avec votre accord.</li>
         </ul>
@@ -127,7 +129,7 @@ export function PrivacyPage() {
         </ul>
       </Section>
       <Section title="Vos droits">
-        <p>Vous pouvez accéder à vos données, les rectifier, vous opposer à leur traitement pour un motif légitime et demander la suppression de votre compte en écrivant à {contactLine}. Vous pouvez aussi saisir la Commission nationale de contrôle de la protection des données à caractère personnel (CNDP, www.cndp.ma).</p>
+        <p>Vous pouvez accéder à vos données, les rectifier, vous opposer à leur traitement pour un motif légitime et supprimer votre compte vous-même depuis Mon compte ou en écrivant à {contactLine} (voir <Link to="/suppression-compte" className="text-ember underline">Supprimer votre compte</Link>). Vous pouvez aussi saisir la Commission nationale de contrôle de la protection des données à caractère personnel (CNDP, www.cndp.ma).</p>
       </Section>
       <Section id="cookies" title="Cookies et stockage local">
         <p>Le site enregistre les éléments suivants dans votre navigateur :</p>
