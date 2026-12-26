@@ -7,7 +7,7 @@ import org.springframework.stereotype.Component;
 
 import java.time.LocalDateTime;
 
-/** Toutes les heures : rappels des brouillons inactifs (24 h) et suppression des brouillons abandonnés (5 jours). */
+/** Une fois par jour (voir DailyJobs) : rappels des brouillons inactifs (24 h) et suppression des brouillons abandonnés (5 jours). */
 @Component
 public class DraftCleanupJob {
     private static final Logger log = LoggerFactory.getLogger(DraftCleanupJob.class);
@@ -17,7 +17,7 @@ public class DraftCleanupJob {
         this.drafts = drafts;
     }
 
-    @Scheduled(initialDelay = 120_000, fixedDelay = 3_600_000)
+    @Scheduled(cron = DailyJobs.CRON, zone = DailyJobs.ZONE)
     public void run() {
         LocalDateTime now = LocalDateTime.now();
         int deleted = drafts.deleteStaleDrafts(now);

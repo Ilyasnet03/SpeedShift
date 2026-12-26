@@ -15,6 +15,7 @@ import { statusLabels } from './lib/listingUtils';
 import { MyListingsManager } from './pages/MyListingsPage';
 import { AnimatePresence, motion } from 'framer-motion';
 import { KpiCard } from './components/charts';
+import { LoginToContact } from './components/LoginToContact';
 import { AdminCard, AdminEmpty, AdminFilters, AdminList, AdminListItem, AdminSearch, AdminSectionHeader, Avatar, StatusChip } from './pages/admin/AdminShell';
 
 const fieldClass = 'w-full rounded-xl border border-white/10 bg-[#0d0f10] p-3 text-white';
@@ -347,6 +348,7 @@ export function DealerStorePage({ renderListing }: { renderListing: (listing: an
   const [copied, setCopied] = useState(false);
   const user = useAuthStore((state) => state.user);
   const query = useQuery({ queryKey: ['public-store', id], queryFn: () => getPublicStore(id), retry: false });
+  const canContact = Boolean(user);
   const store = query.data?.store;
   // Le propriétaire qui consulte sa boutique peut basculer sur la gestion de ses annonces.
   const ownStatus = useQuery({ queryKey: ['pro-status', user?.email], queryFn: getProStatus, enabled: Boolean(user) });
@@ -419,8 +421,10 @@ export function DealerStorePage({ renderListing }: { renderListing: (listing: an
         </div>
         {store.description && <p className="store-hero__bio">{store.description}</p>}
         <div className="store-hero__actions">
-          {contact && <a href={contact} target="_blank" rel="noopener noreferrer" className="store-hero__btn is-primary"><MessageCircle size={16} aria-hidden="true" /> WhatsApp</a>}
-          <a href={`tel:${store.phone}`} className="store-hero__btn"><Phone size={16} aria-hidden="true" /> Appeler</a>
+          {canContact ? (<>
+            {contact && <a href={contact} target="_blank" rel="noopener noreferrer" className="store-hero__btn is-primary"><MessageCircle size={16} aria-hidden="true" /> WhatsApp</a>}
+            {store.phone && <a href={`tel:${store.phone}`} className="store-hero__btn"><Phone size={16} aria-hidden="true" /> Appeler</a>}
+          </>) : <LoginToContact className="store-hero__btn is-primary" hint={null} />}
           <button type="button" onClick={() => void share()} className="store-hero__btn">
             {copied ? <><Check size={16} aria-hidden="true" /> Lien copié</> : <><Share2 size={16} aria-hidden="true" /> Partager</>}
           </button>

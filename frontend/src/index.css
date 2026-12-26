@@ -3490,3 +3490,8 @@ html[data-theme='light'] .delete-dialog__field span { color: #374151; }
 html[data-theme='light'] .delete-dialog__field input { border-color: #d1d5db; background: #fff; color: #111827; }
 html[data-theme='light'] .delete-dialog__cancel { border-color: #d1d5db; }
 html[data-theme='light'] .delete-dialog__close { color: #6b7280; }
+
+/* Contact réservé aux membres connectés */
+.login-to-contact { display: grid; gap: 0.5rem; width: 100%; }
+.store-hero__actions .login-to-contact, .rx-store-hero__actions .login-to-contact { width: auto; }
+.login-to-contact__hint { font-size: 0.75rem; line-height: 1.45; color: var(--stone); text-align: center; }

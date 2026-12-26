@@ -8,6 +8,7 @@ import { whatsappUrl } from '../lib/whatsapp';
 import { AgencyBadge } from '../lib/agencyPlans';
 import { LoadingImage } from '../LoadingImage';
 import { Contours } from './RouteMap';
+import { LoginToContact, useCanContact } from '../components/LoginToContact';
 
 export const EASE = [0.22, 1, 0.36, 1] as const;
 export const RENTAL_CATEGORIES = ['Citadine', 'Berline', 'SUV', 'Utilitaire', 'Autre'];
@@ -115,6 +116,7 @@ function SheetContent({ vehicle, onClose }: { vehicle: RentalVehicle; onClose: (
   const total = days > 0 ? days * vehicle.dailyPrice : 0;
   const message = useMemo(() => rentalMessage(vehicle, start, end), [vehicle, start, end]);
   const wa = whatsappUrl(vehicle.agency.phone, message);
+  const canContact = useCanContact();
   const photos = vehicle.photos.length ? vehicle.photos : [''];
   const go = (step: number) => { setDirection(step); setPhoto((current) => (current + step + photos.length) % photos.length); };
 
@@ -215,7 +217,12 @@ function SheetContent({ vehicle, onClose }: { vehicle: RentalVehicle; onClose: (
             <p className="mt-2 text-[11px] text-stone">Estimation indicative : le prix final (caution, kilométrage, assurance) est confirmé par l’agence.</p>
           </section>
 
-          <div className="rent-contact">
+          {!canContact ? (
+            <div className="rent-contact">
+              <LoginToContact className="rent-btn rent-btn--wa" label="Se connecter pour réserver" onNavigate={onClose}
+                hint="Créez un compte gratuit ou connectez-vous pour contacter l’agence sur WhatsApp, par téléphone ou par e-mail." />
+            </div>
+          ) : <div className="rent-contact">
             {wa ? (
               <a href={days < 0 ? undefined : wa} target="_blank" rel="noopener noreferrer" aria-disabled={days < 0} className="rent-btn rent-btn--wa"
                 onClick={(event) => { if (days < 0) { event.preventDefault(); return; } void trackRentalEvent(vehicle.id, 'WHATSAPP'); }}>
@@ -226,7 +233,7 @@ function SheetContent({ vehicle, onClose }: { vehicle: RentalVehicle; onClose: (
               <a className="rent-btn" href={`tel:${vehicle.agency.phone}`} onClick={() => void trackRentalEvent(vehicle.id, 'CALL')}><Phone size={16} aria-hidden="true" /> Appeler</a>
               <a className="rent-btn" href={`mailto:${vehicle.agency.email}?subject=${encodeURIComponent(`Location : ${vehicle.title}`)}&body=${encodeURIComponent(message)}`} onClick={() => void trackRentalEvent(vehicle.id, 'EMAIL')}><Mail size={16} aria-hidden="true" /> E-mail</a>
             </div>
-          </div>
+          </div>}
 
           <Link to={`/location/agence/${vehicle.agency.id}`} onClick={onClose} className="rent-agency-row">
             <AgencyLogo agency={vehicle.agency} size={44} />

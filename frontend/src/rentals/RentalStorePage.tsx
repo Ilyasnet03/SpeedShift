@@ -9,11 +9,13 @@ import { whatsappUrl } from '../lib/whatsapp';
 import { AgencyBadge } from '../lib/agencyPlans';
 import { AgencyLogo, EASE, VehicleCard, VehicleCardSkeleton, VehicleSheet, WhatsAppIcon, dh } from './shared';
 import { Contours } from './RouteMap';
+import { LoginToContact, useCanContact } from '../components/LoginToContact';
 
 export function RentalStorePage() {
   const { id = '' } = useParams();
   const reduce = useReducedMotion();
   const { goBack, hasPrevious } = useGoBack('/location');
+  const canContact = useCanContact();
   const query = useQuery({ queryKey: ['rental-store', id], queryFn: () => getRentalStore(id), retry: false });
   const [category, setCategory] = useState('');
   const [selected, setSelected] = useState<RentalVehicle | null>(null);
@@ -65,9 +67,11 @@ export function RentalStorePage() {
             </dl>
           </div>
           <div className="rx-store-hero__actions">
-            {wa && <a href={wa} target="_blank" rel="noopener noreferrer" className="rent-btn rent-btn--wa"><WhatsAppIcon /> WhatsApp</a>}
-            <a href={`tel:${agency.phone}`} className="rent-btn"><Phone size={16} aria-hidden="true" /> Appeler</a>
-            <a href={`mailto:${agency.email}`} className="rent-btn"><Mail size={16} aria-hidden="true" /> E-mail</a>
+            {canContact ? (<>
+              {wa && <a href={wa} target="_blank" rel="noopener noreferrer" className="rent-btn rent-btn--wa"><WhatsAppIcon /> WhatsApp</a>}
+              {agency.phone && <a href={`tel:${agency.phone}`} className="rent-btn"><Phone size={16} aria-hidden="true" /> Appeler</a>}
+              {agency.email && <a href={`mailto:${agency.email}`} className="rent-btn"><Mail size={16} aria-hidden="true" /> E-mail</a>}
+            </>) : <LoginToContact className="rent-btn rent-btn--wa" label="Se connecter pour contacter l’agence" hint={null} />}
           </div>
         </div>
         {agency.description && <p className="rx-store-hero__about">{agency.description}</p>}

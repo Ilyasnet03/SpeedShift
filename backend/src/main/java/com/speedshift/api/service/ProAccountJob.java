@@ -21,7 +21,7 @@ public class ProAccountJob {
         this.reports = reports;
     }
 
-    @Scheduled(initialDelay = 300000, fixedDelay = 3600000)
+    @Scheduled(cron = DailyJobs.CRON, zone = DailyJobs.ZONE)
     public void run() {
         try {
             int bumped = options.autoBumpProListings();

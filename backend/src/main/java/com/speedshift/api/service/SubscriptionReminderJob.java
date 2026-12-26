@@ -11,7 +11,7 @@ public class SubscriptionReminderJob {
         this.subscriptionService = subscriptionService;
     }
 
-    @Scheduled(fixedDelay = 3600000)
+    @Scheduled(cron = DailyJobs.CRON, zone = DailyJobs.ZONE)
     public void sendReminders() {
         subscriptionService.remindExpiringSubscriptions();
     }

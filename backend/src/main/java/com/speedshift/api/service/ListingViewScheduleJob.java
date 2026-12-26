@@ -19,7 +19,9 @@ public class ListingViewScheduleJob {
         this.service = service;
     }
 
-    @Scheduled(fixedDelay = 60000, initialDelay = 60000)
+    // Toutes les 30 min (et non chaque minute) : la base Neon peut se mettre en veille entre deux passages.
+    // Le calcul suit le temps écoulé, et les stats vendeur/admin le refont à la lecture : rien n'est perdu.
+    @Scheduled(fixedDelay = 1_800_000, initialDelay = 300_000)
     public void advanceSchedules() {
         Instant now = Instant.now();
         for (Long listingId : schedules.findActiveListingIds()) {

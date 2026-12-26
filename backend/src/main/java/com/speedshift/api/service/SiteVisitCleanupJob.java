@@ -21,7 +21,7 @@ public class SiteVisitCleanupJob {
 
     public static final int RETENTION_DAYS = 90;
 
-    @Scheduled(cron = "0 30 3 * * *")
+    @Scheduled(cron = DailyJobs.CRON, zone = DailyJobs.ZONE)
     public void purge() {
         int deleted = siteVisitRepository.deleteOlderThan(LocalDate.now().minusDays(RETENTION_DAYS - 1L).atStartOfDay());
         log.info("Purge des visites : {} lignes supprimées", deleted);

@@ -5,6 +5,7 @@ import { ArrowLeft, CalendarDays, Car, ChevronLeft, ChevronRight, Clock, Fuel, G
 import { Link, useParams } from 'react-router-dom';
 import { useGoBack } from '../hooks/useGoBack';
 import { PriceDrop } from '../alerts';
+import { LoginToContact, useCanContact } from '../components/LoginToContact';
 import { addAdminListingViews, assetUrl, cancelAdminViewSchedule, getAdminListingStats, getAdminViewSchedule, getListing, getSubscriberListings, recordListingEvent, setAdminListingBoost, setAdminViewSchedule, thumbUrl } from '../services/api';
 import { useAuthStore } from '../store/authStore';
 import { setPageMeta } from '../lib/seo';
@@ -175,6 +176,7 @@ function Description({ text }: { text: string }) {
 export function ListingDetailPage() {
   const { id } = useParams();
   const isAdmin = useAuthStore((state) => state.user?.role === 'ADMIN');
+  const canContact = useCanContact();
   const { goBack } = useGoBack('/catalog');
   const [activeImage, setActiveImage] = useState(0);
   const { data, isLoading, isError } = useQuery({ queryKey: ['listing', id], queryFn: () => getListing(Number(id)), staleTime: 0 });
@@ -312,6 +314,8 @@ export function ListingDetailPage() {
             <div className="space-y-2.5">
               {sold ? (
                 <p className="rounded-2xl border border-white/10 bg-white/5 p-4 text-center text-sm text-stone">Ce véhicule a été vendu.</p>
+              ) : !canContact ? (
+                <LoginToContact className="press btn-accent flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-bold" label="Se connecter pour contacter le vendeur" />
               ) : (<>
                 {whatsapp && (
                   <a href={whatsapp} target="_blank" rel="noopener noreferrer" onClick={() => recordListingEvent(data.id, 'WHATSAPP')} className="press flex w-full items-center justify-center gap-2 rounded-xl bg-[#25D366] px-4 py-3 text-sm font-bold text-white shadow-[0_10px_24px_-12px_rgba(37,211,102,0.9)] hover:brightness-105">
