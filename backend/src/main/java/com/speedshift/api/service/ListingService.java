@@ -497,6 +497,26 @@ public class ListingService {
             .toList();
     }
 
+    /** Annonces similaires, affichées en bas d'une annonce publique. */
+    public List<ListingResponse> similarListings(Long id, int limit) {
+        Listing listing = listingRepository.findById(id).filter(this::isVisible).orElse(null);
+        if (listing == null || listing.getCategory() == null || listing.getPrice() == null) return List.of();
+        Instant now = Instant.now();
+        // Les annonces d'un vendeur abonné ont déjà leur propre bandeau sur la page.
+        User seller = sellerFor(listing);
+        Long excludedSeller = seller != null && seller.activeSubscription(now) != null ? seller.getId() : -1L;
+        List<Listing> found = listingRepository.findSimilar(id, listing.getCategory(), searchKey(listing.getBrand()), searchKey(listing.getModel()),
+            listing.getPrice(), listing.getPrice().multiply(new BigDecimal("0.6")), listing.getPrice().multiply(new BigDecimal("1.5")),
+            excludedSeller, org.springframework.data.domain.PageRequest.of(0, Math.max(1, Math.min(limit, 12))));
+        Map<Long, User> sellers = sellersFor(found);
+        return found.stream().map(item -> toResponse(item, sellers.get(item.getSellerId()), now)).toList();
+    }
+
+    private static String searchKey(String value) {
+        // Une valeur impossible plutôt que vide : deux annonces sans marque ne sont pas « de la même marque ».
+        return value == null || value.isBlank() ? "\u0001" : value.trim().toLowerCase(java.util.Locale.ROOT);
+    }
+
     public List<ListingResponse> publicListingsBySeller(Long sellerId) {
         User seller = userRepository.findById(sellerId).orElse(null);
         Instant now = Instant.now();

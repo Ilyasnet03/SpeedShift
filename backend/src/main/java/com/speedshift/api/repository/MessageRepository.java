@@ -15,6 +15,8 @@ import java.util.List;
 public interface MessageRepository extends JpaRepository<Message, Long> {
     List<Message> findByConversationIdOrderByIdAsc(Long conversationId);
 
+    List<Message> findByConversationIdAndOfferStatus(Long conversationId, Message.OfferStatus offerStatus);
+
     Message findFirstByConversationIdOrderByIdDesc(Long conversationId);
 
     @Modifying

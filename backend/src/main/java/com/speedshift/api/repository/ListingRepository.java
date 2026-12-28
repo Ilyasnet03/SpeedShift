@@ -75,6 +75,23 @@ public interface ListingRepository extends JpaRepository<Listing, Long> {
     @Query("update Listing l set l.sellerRating = :rating where l.sellerId = :sellerId")
     void updateSellerRating(@Param("sellerId") Long sellerId, @Param("rating") BigDecimal rating);
 
+    /**
+     * Annonces en vente proches d'une autre : même catégorie, et même marque ou prix voisin.
+     * Même modèle d'abord, puis même marque, puis le prix le plus proche. {@code brand} et {@code model} en minuscules.
+     */
+    @Query("""
+        select l from Listing l
+        where lower(l.status) = 'published' and l.id <> :id and lower(l.category) = lower(:category)
+          and (l.sellerId is null or l.sellerId <> :excludedSeller)
+          and (lower(trim(l.brand)) = :brand or l.price between :min and :max)
+        order by case when lower(trim(l.brand)) = :brand and lower(trim(l.model)) = :model then 0
+                      when lower(trim(l.brand)) = :brand then 1 else 2 end,
+                 abs(l.price - :price), l.id desc
+        """)
+    List<Listing> findSimilar(@Param("id") Long id, @Param("category") String category, @Param("brand") String brand, @Param("model") String model,
+                              @Param("price") BigDecimal price, @Param("min") BigDecimal min, @Param("max") BigDecimal max,
+                              @Param("excludedSeller") Long excludedSeller, org.springframework.data.domain.Pageable page);
+
     @Modifying
     @Query("update Listing l set l.views = coalesce(l.views, 0) + 1 where l.id = :id")
     void incrementViews(@Param("id") Long id);

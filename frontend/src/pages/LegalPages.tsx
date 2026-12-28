@@ -122,6 +122,7 @@ export function PrivacyPage() {
       </Section>
       <Section title="Destinataires et sous-traitants">
         <p>Vos données ne sont pas vendues. Le nom et les coordonnées choisies sont visibles par les visiteurs sur vos annonces. Les prestataires techniques suivants traitent des données pour notre compte : Render (hébergement, serveurs en Allemagne), Neon (base de données), Cloudinary (photos), Brevo (envoi des e-mails) et, avec votre accord, Google (mesure d’audience). Si vous activez les notifications de messages, elles transitent, chiffrées, par le service de votre navigateur (Google, Apple, Mozilla ou Microsoft). Certains de ces prestataires sont situés hors du Maroc (Union européenne, États-Unis).</p>
+        <p>Si vous utilisez la rédaction par IA (abonnés Pro), les photos et les informations saisies dans le formulaire sont envoyées à Google (service Gemini), qui peut les conserver 55 jours et, selon l’offre utilisée, les examiner pour améliorer ses services. N’y mettez pas de données personnelles inutiles.</p>
       </Section>
       <Section title="Durées de conservation">
         <ul className="list-disc space-y-1 pl-5">

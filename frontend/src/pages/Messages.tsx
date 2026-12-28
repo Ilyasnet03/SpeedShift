@@ -1,10 +1,11 @@
 import { type KeyboardEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, LayoutGroup, motion } from 'framer-motion';
-import { ArrowLeft, ArrowUp, Check, CheckCheck, ImageOff, MessageCircle, Search } from 'lucide-react';
+import { ArrowLeft, ArrowUp, Check, CheckCheck, HandCoins, ImageOff, MessageCircle, Search } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
 import { useGoBack } from '../hooks/useGoBack';
-import { getConversation, getConversations, sendMessage, thumbUrl, type ConversationSummary, type MessageItem } from '../services/api';
+import { OFFER_LABELS, OfferForm, offerError } from '../components/Offer';
+import { answerOffer, getConversation, getConversations, makeOffer, sendMessage, thumbUrl, type ConversationDetail, type ConversationSummary, type MessageItem } from '../services/api';
 import { useLangStore, useT } from '../lib/i18n';
 import { LoadingError } from '../LoadingIndicator';
 import { LoadingImage } from '../LoadingImage';
@@ -171,6 +172,9 @@ function ConversationList({ activeId }: { activeId: number | null }) {
   );
 }
 
+/** Réponse à une offre, écrite par le serveur : elle se traduit, contrairement aux messages des utilisateurs. */
+const OFFER_ANSWER = /^Offre (acceptée|refusée) : [\d\u00a0]+ DH$/;
+
 type Pending = { key: number; body: string; failed: boolean };
 
 function Thread({ id }: { id: number }) {
@@ -196,6 +200,18 @@ function Thread({ id }: { id: number }) {
     },
     onError: (_error, { key }) => setPending((items) => items.map((item) => (item.key === key ? { ...item, failed: true } : item)))
   });
+
+  const [offering, setOffering] = useState(false);
+  const answer = useMutation({
+    mutationFn: ({ messageId, accept }: { messageId: number; accept: boolean }) => answerOffer(id, messageId, accept),
+    onSuccess: (detail) => showDetail(detail),
+    // Offre remplacée ou annonce vendue entre-temps : on affiche l'état à jour.
+    onError: () => void refetch()
+  });
+  const showDetail = (detail: ConversationDetail) => {
+    queryClient.setQueryData(['conversation', id], detail);
+    void queryClient.invalidateQueries({ queryKey: ['conversations'] });
+  };
 
   // Les messages déjà affichés au chargement n'ont pas d'animation d'entrée ; seuls les nouveaux en ont.
   const messages = data?.messages ?? [];
@@ -299,7 +315,20 @@ function Thread({ id }: { id: number }) {
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 transition={{ type: 'spring', stiffness: 520, damping: 34 }}
               >
-                <p translate="no">{message.body}</p>
+                {message.offerStatus && message.offerAmount != null ? (
+                  <div className={`msg-offer is-${message.offerStatus.toLowerCase()}`}>
+                    <span className="msg-offer__label"><HandCoins size={14} aria-hidden="true" /> <span>{message.mine ? 'Offre envoyée' : 'Offre reçue'}</span></span>
+                    <strong>{formatMoney(message.offerAmount)}</strong>
+                    <span className="msg-offer__status">{OFFER_LABELS[message.offerStatus]}</span>
+                    {message.offerStatus === 'PENDING' && !message.mine && !closed && (
+                      <div className="msg-offer__actions">
+                        <button type="button" className="offer-btn offer-btn--main" disabled={answer.isPending} onClick={() => answer.mutate({ messageId: message.id, accept: true })}>Accepter</button>
+                        <button type="button" className="offer-btn" disabled={answer.isPending} onClick={() => answer.mutate({ messageId: message.id, accept: false })}>Refuser</button>
+                        <button type="button" className="offer-btn" disabled={answer.isPending} onClick={() => setOffering(true)}>Contre-offre</button>
+                      </div>
+                    )}
+                  </div>
+                ) : <p translate={OFFER_ANSWER.test(message.body) ? undefined : 'no'}>{message.body}</p>}
                 {groupEnd && (
                   <span className="msg-meta">
                     <time dateTime={message.createdAt}>{clock(message.createdAt, lang)}</time>
@@ -327,6 +356,13 @@ function Thread({ id }: { id: number }) {
       </div>
 
       <footer className="msg-compose-wrap">
+        {answer.isError && <p role="alert" className="pb-2 text-sm text-red-400">{offerError(answer.error)}</p>}
+        {offering && !closed ? (
+          <OfferForm price={conversation.listingPrice} submit={(amount) => makeOffer(id, amount)} onCancel={() => setOffering(false)}
+            onDone={(detail) => { answer.reset(); setOffering(false); showDetail(detail); }} />
+        ) : !closed && (
+          <div className="msg-quick"><button type="button" onClick={() => setOffering(true)}><HandCoins size={14} aria-hidden="true" className="me-1.5 inline" /><span>{conversation.buyer === false ? 'Proposer un prix' : 'Faire une offre'}</span></button></div>
+        )}
         <AnimatePresence initial={false}>
           {!body && messages.length < 2 && (
             <motion.div className="msg-quick" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} transition={{ duration: 0.22, ease: EASE }}>

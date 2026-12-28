@@ -170,4 +170,25 @@ public class EngagementController {
         limits.check(buyer, com.speedshift.api.security.ActionLimiter.Action.CONVERSATION);
         return messagingService.start(id, request.body(), buyer);
     }
+
+    /** « Faire une offre » depuis l'annonce : ouvre la conversation avec le vendeur si besoin. */
+    @PostMapping("/listings/{id}/offers")
+    public ConversationDetail startOffer(@PathVariable Long id, @Valid @RequestBody com.speedshift.api.dto.FeatureDtos.OfferRequest request, @AuthenticationPrincipal User buyer) {
+        limits.check(buyer, com.speedshift.api.security.ActionLimiter.Action.CONVERSATION);
+        return messagingService.startOffer(id, request.amount(), buyer);
+    }
+
+    /** Nouvelle offre ou contre-offre dans une conversation existante. */
+    @PostMapping("/conversations/{id}/offers")
+    public ConversationDetail offer(@PathVariable Long id, @Valid @RequestBody com.speedshift.api.dto.FeatureDtos.OfferRequest request, @AuthenticationPrincipal User user) {
+        limits.check(user, com.speedshift.api.security.ActionLimiter.Action.MESSAGE);
+        return messagingService.offer(id, request.amount(), user);
+    }
+
+    @PostMapping("/conversations/{id}/offers/{messageId}/answer")
+    public ConversationDetail answerOffer(@PathVariable Long id, @PathVariable Long messageId, @Valid @RequestBody com.speedshift.api.dto.FeatureDtos.OfferAnswer request,
+                                          @AuthenticationPrincipal User user) {
+        limits.check(user, com.speedshift.api.security.ActionLimiter.Action.MESSAGE);
+        return messagingService.answerOffer(id, messageId, request.accept(), user);
+    }
 }

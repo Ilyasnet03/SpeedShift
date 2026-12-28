@@ -54,6 +54,12 @@ public final class FeatureDtos {
 
     public record MessageRequest(@NotBlank @Size(max = 2000) String body) {}
 
+    /** Montant entier en dirhams. */
+    public record OfferRequest(@jakarta.validation.constraints.NotNull @jakarta.validation.constraints.Min(1)
+                               @jakarta.validation.constraints.Max(999_999_999) Long amount) {}
+
+    public record OfferAnswer(@jakarta.validation.constraints.NotNull Boolean accept) {}
+
     public record ConversationSummary(
         Long id,
         Long listingId,
@@ -69,7 +75,8 @@ public final class FeatureDtos {
         boolean buyer
     ) {}
 
-    public record MessageItem(Long id, Long senderId, String body, LocalDateTime createdAt, boolean mine, LocalDateTime readAt) {}
+    public record MessageItem(Long id, Long senderId, String body, LocalDateTime createdAt, boolean mine, LocalDateTime readAt,
+                              BigDecimal offerAmount, String offerStatus) {}
 
     public record ConversationDetail(ConversationSummary conversation, List<MessageItem> messages) {}
 

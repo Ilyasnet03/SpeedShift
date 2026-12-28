@@ -41,6 +41,9 @@ function normalize(text: string) {
   return text.replace(/\s+/g, ' ').trim();
 }
 
+/** Espace insécable dans les nombres : avec une espace simple, l'arabe affiche « 000 95 » au lieu de « 95 000 ». */
+const unbroken = (number: string) => number.replace(/ /g, '\u00a0');
+
 function translateCore(core: string): string | null {
   if (!dictionary || !/[A-Za-zÀ-ÿ]/.test(core)) return null;
   const exact = dictionary.get(core);
@@ -50,14 +53,14 @@ function translateCore(core: string): string | null {
     const pattern = patterns.get(core.replace(NUMBER, '#'));
     if (pattern != null) {
       let index = 0;
-      return pattern.replace(/#/g, () => numbers[index++] ?? '#');
+      return pattern.replace(/#/g, () => unbroken(numbers[index++] ?? '#'));
     }
   }
   for (const { pattern, output } of wildcards) {
     const match = pattern.exec(core);
     if (!match) continue;
     let index = 1;
-    return output.replace(/[#*]/g, () => match[index++] ?? '');
+    return output.replace(/[#*]/g, (symbol) => symbol === '#' ? unbroken(match[index++] ?? '') : match[index++] ?? '');
   }
   return null;
 }

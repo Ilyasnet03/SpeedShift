@@ -21,7 +21,9 @@ public class ActionLimiter {
         CONVERSATION(10, Duration.ofHours(1), "Trop de nouvelles conversations. Réessayez dans une heure."),
         REPORT(10, Duration.ofHours(1), "Trop de signalements envoyés. Réessayez dans une heure."),
         REVIEW(10, Duration.ofHours(1), "Trop d'avis publiés. Réessayez dans une heure."),
-        ADMIN_REQUEST(10, Duration.ofHours(1), "Trop de demandes envoyées. Réessayez dans une heure.");
+        ADMIN_REQUEST(10, Duration.ofHours(1), "Trop de demandes envoyées. Réessayez dans une heure."),
+        /** Chaque rédaction est facturée par Google. */
+        AI_TEXT(10, Duration.ofDays(1), "Vous avez atteint la limite de 10 rédactions par jour. Réessayez demain.");
 
         final int limit;
         final Duration window;

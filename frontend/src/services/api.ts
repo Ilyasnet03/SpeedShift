@@ -358,6 +358,18 @@ export const setSubscriptionBoost = (listingId: number, boosted: boolean) =>
 export const getSubscriberListings = (sellerId: number, excludeId?: number, limit = 12) =>
   request<any[]>(`/public/sellers/${sellerId}/listings?${new URLSearchParams({ ...(excludeId ? { exclude: String(excludeId) } : {}), limit: String(limit) })}`);
 
+export const getSimilarListings = (id: number) => request<any[]>(`/public/listings/${id}/similar`);
+
+/** Rédaction par IA : enabled = configurée sur le serveur, allowed = compte Pro, Pro+ ou administrateur. */
+export const getListingTextStatus = () => request<{ enabled: boolean; allowed: boolean }>('/ai/listing-text');
+export type ListingTextInput = {
+  title?: string; category?: string; brand?: string; model?: string; year?: number | null; mileage?: number | null;
+  fuel?: string; transmission?: string; city?: string; notes?: string; photos: string[];
+};
+export type ListingText = { title: string; french: string; arabic: string };
+export const writeListingText = (input: ListingTextInput) =>
+  request<ListingText>('/ai/listing-text', { method: 'POST', body: JSON.stringify(input) });
+
 export async function deleteMyListing(id: number) {
   return request<void>(`/listings/${id}`, { method: 'DELETE' });
 }
@@ -844,7 +856,8 @@ export type ConversationSummary = {
   id: number; listingId: number; listingTitle: string; otherUserName: string; lastMessage: string; lastMessageAt: string; unreadCount: number;
   listingImageUrl?: string | null; listingPrice?: number | null; listingStatus?: string | null; listingDeleted?: boolean; buyer?: boolean;
 };
-export type MessageItem = { id: number; senderId: number; body: string; createdAt: string; mine: boolean; readAt?: string | null };
+export type MessageItem = { id: number; senderId: number; body: string; createdAt: string; mine: boolean; readAt?: string | null; offerAmount?: number | null; offerStatus?: OfferStatus | null };
+export type OfferStatus = 'PENDING' | 'ACCEPTED' | 'DECLINED' | 'REPLACED';
 export type ConversationDetail = { conversation: ConversationSummary; messages: MessageItem[] };
 
 export const getConversations = () => request<ConversationSummary[]>('/conversations');
@@ -864,6 +877,16 @@ export const unsubscribePush = (endpoint: string, token: string) =>
 export const getUnreadCount = () => request<{ count: number }>('/conversations/unread-count');
 export const sendMessage = (id: number, body: string) =>
   request<ConversationDetail>(`/conversations/${id}/messages`, { method: 'POST', body: JSON.stringify({ body }) });
+export const makeOffer = (conversationId: number, amount: number) =>
+  request<ConversationDetail>(`/conversations/${conversationId}/offers`, { method: 'POST', body: JSON.stringify({ amount }) });
+export const answerOffer = (conversationId: number, messageId: number, accept: boolean) =>
+  request<ConversationDetail>(`/conversations/${conversationId}/offers/${messageId}/answer`, { method: 'POST', body: JSON.stringify({ accept }) });
+/** Offre depuis l'annonce : ouvre la conversation avec le vendeur si besoin. */
+export async function startOffer(listingId: number, amount: number) {
+  const conversation = await request<ConversationDetail>(`/listings/${listingId}/offers`, { method: 'POST', body: JSON.stringify({ amount }) });
+  trackEvent('listing_contact', { listing_id: listingId, method: 'offer' });
+  return conversation;
+}
 export async function startConversation(listingId: number, body: string) {
   const conversation = await request<ConversationDetail>(`/listings/${listingId}/conversations`, {
     method: 'POST',

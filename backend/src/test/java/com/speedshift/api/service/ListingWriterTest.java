@@ -1,0 +1,83 @@
+package com.speedshift.api.service;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.sun.net.httpserver.HttpServer;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+/** Vérifie la requête envoyée et la lecture de la réponse, avec un faux serveur Gemini local. */
+class ListingWriterTest {
+    private final ObjectMapper json = new ObjectMapper();
+    private HttpServer server;
+    private ListingWriter writer;
+    private volatile JsonNode request;
+    private volatile String key;
+    private volatile String path;
+    private volatile int status = 200;
+    private volatile String stopReason = "STOP";
+
+    @BeforeEach
+    void start() throws Exception {
+        server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+        server.createContext("/", exchange -> {
+            request = json.readTree(exchange.getRequestBody());
+            key = exchange.getRequestHeaders().getFirst("x-goog-api-key");
+            path = exchange.getRequestURI().toString();
+            String text = json.writeValueAsString(Map.of("title", "Yamaha R1 2021", "french", "Moto bleue.", "arabic", "دراجة زرقاء."));
+            byte[] body = (status == 200
+                ? json.writeValueAsString(Map.of("candidates", List.of(Map.of("finishReason", stopReason,
+                    "content", Map.of("parts", List.of(Map.of("text", "réflexion", "thought", true), Map.of("text", text)))))))
+                : "{\"error\":{\"code\":400,\"message\":\"non\"}}").getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().set("Content-Type", "application/json");
+            exchange.sendResponseHeaders(status, body.length);
+            exchange.getResponseBody().write(body);
+            exchange.close();
+        });
+        server.start();
+        writer = new ListingWriter("test", "gemini-helium", "http://127.0.0.1:" + server.getAddress().getPort());
+    }
+
+    @AfterEach
+    void stop() {
+        server.stop(0);
+    }
+
+    @Test
+    void sendsPhotosAndSchemaThenReadsTheText() {
+        var text = writer.write("Marque : Yamaha", List.of(new byte[]{1, 2, 3}));
+        assertEquals("Yamaha R1 2021", text.title());
+        assertEquals("دراجة زرقاء.", text.arabic());
+        assertEquals("/v1beta/models/gemini-helium:generateContent", path);
+        assertEquals("test", key);
+        assertEquals("AQID", request.at("/contents/0/parts/0/inlineData/data").asText());
+        assertTrue(request.at("/contents/0/parts/1/text").asText().contains("Marque : Yamaha"));
+        assertTrue(request.at("/generationConfig/responseFormat/text/schema/properties").has("french"));
+    }
+
+    @Test
+    void unusableAnswersBecomeAClearError() {
+        stopReason = "SAFETY";
+        assertEquals(502, assertThrows(ResponseStatusException.class, () -> writer.write("x", List.of())).getStatusCode().value());
+        stopReason = "STOP";
+        status = 400;
+        assertEquals(502, assertThrows(ResponseStatusException.class, () -> writer.write("x", List.of())).getStatusCode().value());
+        status = 429;
+        assertEquals(503, assertThrows(ResponseStatusException.class, () -> writer.write("x", List.of())).getStatusCode().value());
+    }
+
+    @Test
+    void disabledWithoutKey() {
+        assertFalse(new ListingWriter(" ", "gemini-helium", "http://127.0.0.1:1").enabled());
+    }
+}

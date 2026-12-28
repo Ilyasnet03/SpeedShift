@@ -91,7 +91,7 @@ public class MessagePushService {
     }
 
     /** À appeler dans la transaction qui enregistre le message ; l'envoi part après sa validation. */
-    public void messageSent(Long conversationId, User from, Long recipientId, String text) {
+    public void messageSent(Long conversationId, User from, Long recipientId, java.util.function.Function<String, String> text) {
         if (!sender.enabled()) return;
         List<PushSubscription> devices = subscriptions.findByUserIdOrderByUpdatedAtDesc(recipientId);
         if (devices.isEmpty()) return;
@@ -102,7 +102,7 @@ public class MessagePushService {
         List<PushSubscription> active = devices.stream()
             .filter(device -> validAfter == null || !device.getUpdatedAt().isBefore(validAfter)).toList();
         String name = displayName(from);
-        afterCommit(() -> active.forEach(device -> background.execute(() -> deliver(device, conversationId, name, text))));
+        afterCommit(() -> active.forEach(device -> background.execute(() -> deliver(device, conversationId, name, text.apply(device.getLang())))));
     }
 
     private void deliver(PushSubscription device, Long conversationId, String name, String text) {

@@ -34,4 +34,15 @@ public class Message {
 
     @Column(name = "read_at")
     private LocalDateTime readAt;
+
+    /** Montant proposé en dirhams, seulement si le message est une offre. */
+    @Column(name = "offer_amount", precision = 12, scale = 2)
+    private java.math.BigDecimal offerAmount;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "offer_status", length = 10)
+    private OfferStatus offerStatus;
+
+    /** REPLACED : une offre plus récente (nouvelle offre ou contre-offre) a pris sa place. */
+    public enum OfferStatus { PENDING, ACCEPTED, DECLINED, REPLACED }
 }

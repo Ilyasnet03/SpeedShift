@@ -6,7 +6,8 @@ import { Link, useParams } from 'react-router-dom';
 import { useGoBack } from '../hooks/useGoBack';
 import { PriceDrop } from '../alerts';
 import { LoginToContact, useCanContact } from '../components/LoginToContact';
-import { addAdminListingViews, assetUrl, cancelAdminViewSchedule, getAdminListingStats, getAdminViewSchedule, getListing, getSubscriberListings, recordListingEvent, setAdminListingBoost, setAdminViewSchedule, thumbUrl } from '../services/api';
+import { MakeOfferButton } from '../components/Offer';
+import { addAdminListingViews, assetUrl, cancelAdminViewSchedule, getAdminListingStats, getAdminViewSchedule, getListing, getSimilarListings, getSubscriberListings, recordListingEvent, setAdminListingBoost, setAdminViewSchedule, thumbUrl } from '../services/api';
 import { useAuthStore } from '../store/authStore';
 import { setPageMeta } from '../lib/seo';
 import { trackPageView, trackViewListing } from '../lib/analytics';
@@ -328,6 +329,7 @@ export function ListingDetailPage() {
                   </a>
                 )}
                 <div className="ld-contact-secondary"><ContactSellerButton listingId={data.id} /></div>
+                {data.sellerId != null && <div className="ld-contact-secondary"><MakeOfferButton listingId={data.id} price={data.price} /></div>}
               </>)}
             </div>
             <div className="flex items-center justify-between gap-2 border-t border-white/5 pt-4">
@@ -410,7 +412,21 @@ export function ListingDetailPage() {
       {data.sellerId != null && data.sellerSubscription && (
         <SellerMoreListings sellerId={data.sellerId} listingId={data.id} sellerName={data.sellerName} storeId={data.storeId} />
       )}
+      <SimilarListings listingId={data.id} />
     </div>
+  );
+}
+
+function SimilarListings({ listingId }: { listingId: number }) {
+  const { data: items = [] } = useQuery({ queryKey: ['similar-listings', listingId], queryFn: () => getSimilarListings(listingId), staleTime: 5 * 60000 });
+  if (items.length === 0) return null;
+  return (
+    <section className="seller-more" aria-labelledby="similar-title">
+      <h2 id="similar-title" className="seller-more__title">Annonces similaires</h2>
+      <div className="seller-more__rail">
+        {items.map((listing, index) => <div key={listing.id} className="seller-more__item"><ListingCard listing={listing} compact index={index} /></div>)}
+      </div>
+    </section>
   );
 }
 

@@ -158,6 +158,11 @@ public class ListingController {
         return listingService.subscriberListings(sellerId, exclude, limit);
     }
 
+    @GetMapping("/public/listings/{id}/similar")
+    public List<ListingResponse> similarListings(@PathVariable Long id, @RequestParam(defaultValue = "8") int limit) {
+        return listingService.similarListings(id, limit);
+    }
+
     /** Quota d'annonces boostées de l'abonné connecté. */
     @GetMapping("/subscriptions/boosts")
     public com.speedshift.api.service.SubscriptionBoostService.BoostStatus boostStatus(@AuthenticationPrincipal User actor) {

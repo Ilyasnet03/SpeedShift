@@ -176,6 +176,15 @@ Quand un message arrive, l'API prévient les navigateurs du destinataire, même 
 
 Sans ces clés, les notifications sont désactivées et le site ne les propose pas. L'utilisateur les active depuis la carte « Ne ratez aucune réponse » ou en ouvrant ses messages. Sur iPhone et iPad, elles ne fonctionnent qu'une fois le site ajouté à l'écran d'accueil (iOS 16.4 ou plus récent). En local, il faut le site compilé (`npm run build` puis `npm run preview`) : le service worker n'est pas installé par `npm run dev`.
 
+## Rédaction des annonces par IA
+
+Dans le formulaire d'annonce, les abonnés Pro et Pro+ (et les administrateurs) peuvent faire rédiger un titre et une description en français et en arabe, à partir des champs remplis et de 4 photos au plus. Le vendeur relit et choisit la version à insérer.
+
+- Créez une clé sur https://aistudio.google.com/api-keys, puis renseignez `GEMINI_API_KEY` sur le service `speedshift-api` (Render → Environment). Sans clé, le bouton n'apparaît pas.
+- Avec une clé payante, chaque rédaction est facturée par Google. Limite : 10 par compte et par jour (compteur remis à zéro au redémarrage de l'API). Fixez aussi un plafond de dépense dans Google AI Studio.
+- Le modèle par défaut est `gemini-helium` ; `GEMINI_MODEL` permet d'en choisir un autre.
+- Avec l'offre gratuite, Google peut relire les photos et les textes et s'en servir pour améliorer ses produits. Avec l'offre payante, non. Préférez l'offre payante en production.
+
 ## Pages légales et cookies
 
 Les pages `/cgu`, `/confidentialite` et `/mentions-legales` sont liées depuis le pied de page, et l'inscription demande d'accepter les CGU. **Avant la mise en ligne, complétez `frontend/src/lib/legal.ts`** (raison sociale, adresse, RC, ICE, numéro CNDP) : les champs vides s'affichent « [à compléter] ». Ces textes sont un modèle de départ à faire relire par un juriste.

@@ -61,6 +61,10 @@ app:
     public-key: ${VAPID_PUBLIC_KEY:}
     private-key: ${VAPID_PRIVATE_KEY:}
     subject: ${VAPID_SUBJECT:https://speedshift.ma}
+  # Rédaction des annonces par IA (abonnés Pro). Vide = désactivée.
+  ai:
+    api-key: ${GEMINI_API_KEY:}
+    model: ${GEMINI_MODEL:gemini-helium}
   google-analytics:
     property-id: ${GOOGLE_ANALYTICS_PROPERTY_ID:}
     credentials-json: ${GOOGLE_ANALYTICS_CREDENTIALS_JSON:}

@@ -11,6 +11,7 @@ import {
   type DraftPayload,
   flushListingDraft,
   getMyListings,
+  type ListingTextInput,
   publishListingDraft,
   saveListingDraft,
   updateListing,
@@ -20,6 +21,7 @@ import { useAuthStore } from '../store/authStore';
 import { useT } from '../lib/i18n';
 import { CityCombobox } from '../CityCombobox';
 import { availabilityOptions, dataUrlToBlob, fuelOptions, getListingImages, imageFileToDataUrl, PARTS_CATEGORY, transmissionOptions } from '../lib/listingUtils';
+import { ListingTextAssistant } from '../components/ListingTextAssistant';
 import { ErrorPanel, LoadingPanel } from '../components/StatusPanels';
 
 const MAX_PHOTOS = 5;
@@ -100,6 +102,11 @@ function toDraftPayload(form: FormState, photos: Photo[]): DraftPayload {
     availability: parts ? form.availability : undefined,
     showPhone: form.showPhone
   };
+}
+
+function listingTextInput(form: FormState, photos: Photo[]): ListingTextInput {
+  const { price: _price, imageUrl: _image, description, availability: _availability, showPhone: _phone, ...facts } = toDraftPayload(form, photos);
+  return { ...facts, notes: description, photos: photos.flatMap((photo) => (photo.state === 'done' && photo.url ? [photo.url] : [])) };
 }
 
 const hasContent = (form: FormState, photos: Photo[]) => Boolean(
@@ -507,6 +514,14 @@ function ListingForm({ editingId, initialDraftId: draftFromUrl, onDraftCreated }
         </div>
         {photoError && <p role="alert" className="text-sm text-red-400 md:col-span-2">{photoError}</p>}
 
+        <ListingTextAssistant
+          input={listingTextInput(form, photos)}
+          disabled={uploading || submitting}
+          title={form.title}
+          description={form.description}
+          onTitle={(value) => updateField('title', value)}
+          onDescription={(value) => updateField('description', value)}
+        />
         <label className="space-y-2 text-sm text-stone md:col-span-2">Description
           <textarea maxLength={2000} rows={5} value={form.description} onChange={(event) => updateField('description', event.target.value)} className="w-full rounded-xl border border-white/10 bg-[#0d0f10] p-3 text-white" />
         </label>

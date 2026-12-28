@@ -45,6 +45,12 @@ public class MessagingService {
 
     @Transactional
     public ConversationDetail start(Long listingId, String body, User buyer) {
+        Conversation conversation = conversationWithSeller(listingId, buyer);
+        addMessage(conversation, buyer, body);
+        return detail(conversation, buyer);
+    }
+
+    private Conversation conversationWithSeller(Long listingId, User buyer) {
         // Seules les annonces visibles du public peuvent être contactées : un brouillon ou une annonce
         // en attente reste introuvable, même pour qui devine son identifiant.
         Listing listing = listingRepository.findById(listingId)
@@ -58,12 +64,88 @@ public class MessagingService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Vous ne pouvez pas vous écrire à vous-même.");
         }
         LocalDateTime now = LocalDateTime.now();
-        Conversation conversation = conversationRepository.findByListingIdAndBuyerId(listingId, buyer.getId())
+        return conversationRepository.findByListingIdAndBuyerId(listingId, buyer.getId())
             .orElseGet(() -> conversationRepository.save(Conversation.builder()
                 .listingId(listingId).buyerId(buyer.getId()).sellerId(listing.getSellerId())
                 .createdAt(now).lastMessageAt(now).build()));
-        addMessage(conversation, buyer, body);
-        return detail(conversation, buyer);
+    }
+
+    /** Offre faite depuis l'annonce : ouvre la conversation avec le vendeur si elle n'existe pas. */
+    @Transactional
+    public ConversationDetail startOffer(Long listingId, long amount, User buyer) {
+        return addOffer(conversationWithSeller(listingId, buyer), amount, buyer);
+    }
+
+    /** Offre ou contre-offre de l'un des deux participants. */
+    @Transactional
+    public ConversationDetail offer(Long conversationId, long amount, User sender) {
+        return addOffer(participantConversation(conversationId, sender), amount, sender);
+    }
+
+    /** Seul le destinataire d'une offre en attente peut l'accepter ou la refuser. */
+    @Transactional
+    public ConversationDetail answerOffer(Long conversationId, Long messageId, boolean accept, User responder) {
+        Conversation conversation = participantConversation(conversationId, responder);
+        conversationRepository.findLockedById(conversationId);
+        Message offer = messageRepository.findById(messageId)
+            .filter(message -> message.getConversationId().equals(conversationId) && message.getOfferStatus() != null)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Offre introuvable."));
+        if (offer.getSenderId().equals(responder.getId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Vous ne pouvez pas répondre à votre propre offre.");
+        }
+        if (offer.getOfferStatus() != Message.OfferStatus.PENDING) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Cette offre n'est plus en attente.");
+        }
+        if (accept) requireOnSale(conversation);
+        offer.setOfferStatus(accept ? Message.OfferStatus.ACCEPTED : Message.OfferStatus.DECLINED);
+        messageRepository.save(offer);
+        OfferText text = accept ? OfferText.ACCEPTED : OfferText.DECLINED;
+        long amount = offer.getOfferAmount().longValue();
+        post(conversation, responder, Message.builder().body(text.in("fr", amount)), lang -> text.in(lang, amount));
+        return detail(conversation, responder);
+    }
+
+    private ConversationDetail addOffer(Conversation conversation, long amount, User sender) {
+        conversationRepository.findLockedById(conversation.getId());
+        requireOnSale(conversation);
+        // Une seule offre en attente par conversation : la nouvelle remplace la précédente, quel qu'en soit l'auteur.
+        for (Message previous : messageRepository.findByConversationIdAndOfferStatus(conversation.getId(), Message.OfferStatus.PENDING)) {
+            previous.setOfferStatus(Message.OfferStatus.REPLACED);
+            messageRepository.save(previous);
+        }
+        post(conversation, sender, Message.builder().body(OfferText.OFFER.in("fr", amount))
+            .offerAmount(java.math.BigDecimal.valueOf(amount)).offerStatus(Message.OfferStatus.PENDING), lang -> OfferText.OFFER.in(lang, amount));
+        return detail(conversation, sender);
+    }
+
+    private void requireOnSale(Conversation conversation) {
+        boolean onSale = listingRepository.findById(conversation.getListingId())
+            .map(Listing::getStatus)
+            .filter(status -> status.equalsIgnoreCase("published") || status.equalsIgnoreCase("reserved"))
+            .isPresent();
+        if (!onSale) throw new ResponseStatusException(HttpStatus.CONFLICT, "Cette annonce n'est plus en vente.");
+    }
+
+    /** Textes des offres. Le français est enregistré (l'interface le traduit) ; les notifications suivent la langue de l'appareil. */
+    private enum OfferText {
+        OFFER("Offre : %s DH", "Offer: %s DH", "عرض: %s درهم"),
+        ACCEPTED("Offre acceptée : %s DH", "Offer accepted: %s DH", "تم قبول العرض: %s درهم"),
+        DECLINED("Offre refusée : %s DH", "Offer declined: %s DH", "تم رفض العرض: %s درهم");
+
+        private final String fr;
+        private final String en;
+        private final String ar;
+
+        OfferText(String fr, String en, String ar) {
+            this.fr = fr;
+            this.en = en;
+            this.ar = ar;
+        }
+
+        String in(String lang, long amount) {
+            String money = String.format(java.util.Locale.ROOT, "%,d", amount).replace(',', '\u00a0');
+            return ("en".equals(lang) ? en : "ar".equals(lang) ? ar : fr).formatted(money);
+        }
     }
 
     @Transactional
@@ -106,14 +188,17 @@ public class MessagingService {
         if (text.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Le message est vide.");
         }
+        post(conversation, sender, Message.builder().body(text), lang -> text);
+    }
+
+    private void post(Conversation conversation, User sender, Message.MessageBuilder message, Function<String, String> notification) {
         LocalDateTime now = LocalDateTime.now();
-        messageRepository.save(Message.builder()
-            .conversationId(conversation.getId()).senderId(sender.getId()).body(text).createdAt(now).build());
+        messageRepository.save(message.conversationId(conversation.getId()).senderId(sender.getId()).createdAt(now).build());
         conversation.setLastMessageAt(now);
         conversationRepository.save(conversation);
         if (push != null) {
             Long recipientId = sender.getId().equals(conversation.getBuyerId()) ? conversation.getSellerId() : conversation.getBuyerId();
-            push.messageSent(conversation.getId(), sender, recipientId, text);
+            push.messageSent(conversation.getId(), sender, recipientId, notification);
         }
         // Rien dans la cloche : les nouveaux messages sont signalés par le badge « Messages »
         // (compteur des conversations non lues) et par une notification du navigateur.
@@ -122,7 +207,8 @@ public class MessagingService {
     private ConversationDetail detail(Conversation conversation, User viewer) {
         List<MessageItem> messages = messageRepository.findByConversationIdOrderByIdAsc(conversation.getId()).stream()
             .map(message -> new MessageItem(message.getId(), message.getSenderId(), message.getBody(), message.getCreatedAt(),
-                message.getSenderId().equals(viewer.getId()), message.getReadAt()))
+                message.getSenderId().equals(viewer.getId()), message.getReadAt(),
+                message.getOfferAmount(), message.getOfferStatus() == null ? null : message.getOfferStatus().name()))
             .toList();
         return new ConversationDetail(summaries(List.of(conversation), viewer).get(0), messages);
     }
