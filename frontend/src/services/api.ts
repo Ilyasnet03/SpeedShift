@@ -366,7 +366,11 @@ export type ListingTextInput = {
   title?: string; category?: string; brand?: string; model?: string; year?: number | null; mileage?: number | null;
   fuel?: string; transmission?: string; city?: string; notes?: string; photos: string[];
 };
-export type ListingText = { title: string; french: string; arabic: string };
+/** Une version vide n'a pas pu être écrite ; `price.comparables` vaut 0 quand le prix vient de l'IA. */
+export type ListingText = {
+  title: string; french: string; arabicTitle?: string; arabic: string; darija?: string;
+  price?: { min: number; max: number; comparables: number } | null;
+};
 export const writeListingText = (input: ListingTextInput) =>
   request<ListingText>('/ai/listing-text', { method: 'POST', body: JSON.stringify(input) });
 

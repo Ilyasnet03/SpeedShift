@@ -6,6 +6,7 @@ import com.speedshift.api.service.ImageUrls;
 import com.speedshift.api.service.ListingPhotoReader;
 import com.speedshift.api.service.ListingWriter;
 import com.speedshift.api.service.ListingWriter.ListingText;
+import com.speedshift.api.service.PriceEstimator;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
@@ -24,20 +25,25 @@ public class ListingTextController {
 
     /** Avec trois photos, la demande dépasserait le quota par minute de l'offre gratuite de Groq. */
     private static final int MAX_PHOTOS = 2;
-    /** Les deux langues réunies tiennent dans les 2000 caractères d'une description. */
+    /** Deux langues réunies tiennent dans les 2000 caractères d'une description. */
     private static final int MAX_DESCRIPTION = 990;
 
     private final ListingWriter writer;
     private final ListingPhotoReader photos;
     private final ActionLimiter limits;
+    private final PriceEstimator prices;
 
-    public ListingTextController(ListingWriter writer, ListingPhotoReader photos, ActionLimiter limits) {
+    public ListingTextController(ListingWriter writer, ListingPhotoReader photos, ActionLimiter limits, PriceEstimator prices) {
         this.writer = writer;
         this.photos = photos;
         this.limits = limits;
+        this.prices = prices;
     }
 
     public record Availability(boolean enabled, boolean allowed) {}
+
+    /** Une version que l'IA n'a pas su écrire est vide ; {@code price} est null sans estimation fiable. */
+    public record TextResponse(String title, String french, String arabicTitle, String arabic, String darija, PriceEstimator.Estimate price) {}
 
     public record TextRequest(
         @Size(max = 160) String title, @Size(max = 80) String category, @Size(max = 80) String brand, @Size(max = 80) String model,
@@ -51,7 +57,7 @@ public class ListingTextController {
     }
 
     @PostMapping
-    public ListingText write(@Valid @RequestBody TextRequest request, @AuthenticationPrincipal User user) {
+    public TextResponse write(@Valid @RequestBody TextRequest request, @AuthenticationPrincipal User user) {
         if (!writer.enabled()) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "La rédaction par IA n'est pas disponible.");
         if (!allowed(user)) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "La rédaction par IA est réservée aux abonnés Pro et Pro+.");
         List<String> urls = request.photos() == null ? List.of() : request.photos();
@@ -62,7 +68,9 @@ public class ListingTextController {
         limits.check(user, ActionLimiter.Action.AI_TEXT);
         List<byte[]> images = urls.stream().limit(MAX_PHOTOS).map(photos::read).filter(Objects::nonNull).toList();
         ListingText text = writer.write(facts(request), images);
-        return new ListingText(cut(text.title(), 120), cut(text.french(), MAX_DESCRIPTION), cut(text.arabic(), MAX_DESCRIPTION));
+        return new TextResponse(cut(text.title(), 120), cut(text.french(), MAX_DESCRIPTION),
+            cut(text.arabicTitle(), 120), cut(text.arabic(), MAX_DESCRIPTION), cut(text.darija(), MAX_DESCRIPTION),
+            prices.estimate(request.category(), request.brand(), request.model(), request.year(), user.getId(), text.priceMin(), text.priceMax()));
     }
 
     private static boolean allowed(User user) {

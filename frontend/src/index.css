@@ -3564,7 +3564,10 @@ html[data-theme='light'] .rx-reviews textarea { background: #fff; color: var(--r
 .ai-text__title strong { display: block; font-size: 15px; color: #fafafa; }
 .ai-text__versions { display: grid; gap: 14px; }
 .ai-text__versions p { white-space: pre-line; font-size: 14px; line-height: 1.6; color: #e4e4e7; }
-@media (min-width: 768px) { .ai-text__versions { grid-template-columns: 1fr 1fr; } }
+.ai-text__versions > div { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.ai-text__versions p { width: 100%; flex: 1; }
+.ai-text__versions h3 { font-size: 13px; font-weight: 600; }
+@media (min-width: 1024px) { .ai-text__versions { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); } }
 html[data-theme='light'] .offer-btn:not(.offer-btn--main) { border-color: rgba(24, 24, 27, 0.16); color: #18181b; }
 html[data-theme='light'] .offer-btn:not(.offer-btn--main):hover:not(:disabled) { background: rgba(24, 24, 27, 0.05); }
 html[data-theme='light'] .offer-form__price strong, html[data-theme='light'] .ai-text__title strong { color: #18181b; }

@@ -521,6 +521,8 @@ function ListingForm({ editingId, initialDraftId: draftFromUrl, onDraftCreated }
           description={form.description}
           onTitle={(value) => updateField('title', value)}
           onDescription={(value) => updateField('description', value)}
+          price={form.price}
+          onPrice={(value) => updateField('price', value)}
         />
         <label className="space-y-2 text-sm text-stone md:col-span-2">Description
           <textarea maxLength={2000} rows={5} value={form.description} onChange={(event) => updateField('description', event.target.value)} className="w-full rounded-xl border border-white/10 bg-[#0d0f10] p-3 text-white" />

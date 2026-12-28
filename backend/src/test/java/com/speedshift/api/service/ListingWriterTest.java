@@ -28,6 +28,8 @@ class ListingWriterTest {
     private volatile int status = 200;
     /** Panne du premier modèle seulement : code HTTP, ou -1 pour ne jamais répondre. */
     private volatile int firstModel = 200;
+    private volatile boolean frenchInsteadOfArabic;
+    private volatile boolean darijaMissing;
     private volatile String stopReason = "stop";
 
     @BeforeEach
@@ -44,7 +46,9 @@ class ListingWriterTest {
                 }
                 return;
             }
-            String text = json.writeValueAsString(Map.of("title", "Yamaha R1 2021", "french", "Moto bleue.", "arabic", "دراجة زرقاء."));
+            boolean french = frenchInsteadOfArabic && "photos".equals(request.path("model").asText());
+            String text = json.writeValueAsString(Map.of("title", "Yamaha R1 2021", "french", "Moto bleue.", "arabicTitle", "ياماها R1",
+                "arabic", french ? "Moto bleue." : "دراجة زرقاء.", "darija", french || darijaMissing ? "" : "موطور زرق ديال Yamaha.", "priceMin", 90000, "priceMax", 110000));
             byte[] body = (status == 200
                 ? json.writeValueAsString(Map.of("choices", List.of(Map.of("finish_reason", stopReason, "message", Map.of("content", text)))))
                 : "{\"error\":{\"code\":400,\"message\":\"non\"}}").getBytes(StandardCharsets.UTF_8);
@@ -67,6 +71,11 @@ class ListingWriterTest {
         var text = writer.write("Marque : Yamaha", List.of(new byte[]{1, 2, 3}));
         assertEquals("Yamaha R1 2021", text.title());
         assertEquals("دراجة زرقاء.", text.arabic());
+        assertEquals("موطور زرق ديال Yamaha.", text.darija());
+        assertEquals(90000, text.priceMin());
+        List<String> order = new java.util.ArrayList<>();
+        request.at("/response_format/json_schema/schema/properties").fieldNames().forEachRemaining(order::add);
+        assertEquals(List.of("title", "french", "arabicTitle", "arabic", "darija", "priceMin", "priceMax"), order);
         assertEquals("/v1/chat/completions", path);
         assertEquals("Bearer test", key);
         assertEquals("photos", request.path("model").asText());
@@ -103,6 +112,21 @@ class ListingWriterTest {
         assertEquals(503, assertThrows(ResponseStatusException.class,
             () -> writer.write("Ville : Rabat", List.of(new byte[]{1}))).getStatusCode().value());
         assertEquals("photos", request.path("model").asText());
+    }
+
+    @Test
+    void frenchInsteadOfArabicIsTranslatedOrRemoved() {
+        frenchInsteadOfArabic = true;
+        var text = writer.write("Marque : Yamaha", List.of(new byte[]{1}));
+        assertEquals("دراجة زرقاء.", text.arabic());
+        assertEquals("موطور زرق ديال Yamaha.", text.darija());
+        assertTrue(request.at("/messages/1/content/0/text").asText().contains("Moto bleue."));
+
+        frenchInsteadOfArabic = false;
+        darijaMissing = true;
+        text = writer.write("Marque : Yamaha", List.of());
+        assertEquals("دراجة زرقاء.", text.arabic());
+        assertEquals("", text.darija());
     }
 
     @Test

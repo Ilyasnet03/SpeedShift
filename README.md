@@ -178,7 +178,7 @@ Sans ces clés, les notifications sont désactivées et le site ne les propose p
 
 ## Rédaction des annonces par IA
 
-Dans le formulaire d'annonce, les abonnés Pro et Pro+ (et les administrateurs) peuvent faire rédiger un titre et une description en français et en arabe, à partir des champs remplis et des 2 premières photos. Le vendeur relit et choisit la version à insérer.
+Dans le formulaire d'annonce, les abonnés Pro et Pro+ (et les administrateurs) peuvent faire rédiger un titre et une description en français, en arabe et en darija, à partir des champs remplis et des 2 premières photos. Un prix est aussi proposé si la marque, le modèle et l'année sont remplis (sauf pour les pièces) : d'après au moins 3 annonces du même modèle à 2 ans près, sinon d'après l'IA. Le vendeur relit et choisit la version à insérer.
 
 - Créez une clé sur https://console.groq.com/keys, puis renseignez `GROQ_API_KEY` sur le service `speedshift-api` (Render → Environment). Sans clé, le bouton n'apparaît pas.
 - Limite : 10 rédactions par compte et par jour (compteur remis à zéro au redémarrage de l'API).

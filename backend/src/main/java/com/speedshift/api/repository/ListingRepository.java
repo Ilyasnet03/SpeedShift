@@ -92,6 +92,21 @@ public interface ListingRepository extends JpaRepository<Listing, Long> {
                               @Param("price") BigDecimal price, @Param("min") BigDecimal min, @Param("max") BigDecimal max,
                               @Param("excludedSeller") Long excludedSeller, org.springframework.data.domain.Pageable page);
 
+    /**
+     * Prix demandés pour le même modèle, à quelques années près, sans les annonces de {@code excludedSeller}.
+     * {@code brand} et {@code model} en minuscules.
+     */
+    @Query("""
+        select l.price from Listing l
+        where lower(l.status) in ('published', 'reserved', 'sold') and lower(l.category) = lower(:category)
+          and lower(trim(l.brand)) = :brand and lower(trim(l.model)) = :model and l.year between :minYear and :maxYear
+          and l.price > 0 and (l.countryCode is null or l.countryCode = 'MA') and (l.sellerId is null or l.sellerId <> :excludedSeller)
+        order by l.id desc
+        """)
+    List<BigDecimal> findComparablePrices(@Param("category") String category, @Param("brand") String brand, @Param("model") String model,
+                                          @Param("minYear") int minYear, @Param("maxYear") int maxYear,
+                                          @Param("excludedSeller") Long excludedSeller, org.springframework.data.domain.Pageable page);
+
     @Modifying
     @Query("update Listing l set l.views = coalesce(l.views, 0) + 1 where l.id = :id")
     void incrementViews(@Param("id") Long id);
