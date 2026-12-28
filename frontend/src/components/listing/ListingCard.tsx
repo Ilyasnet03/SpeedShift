@@ -124,7 +124,7 @@ export const ListingCard = memo(function ListingCard({ listing, compact = false,
           </button>
         </div>
         <Link to={`/listing/${listing.id}`} className={`flex flex-1 flex-col gap-2 p-3 sm:p-4${compact ? ' listing-card__content' : ''}`}>
-          <h3 className={`line-clamp-1 font-semibold text-white ${compact ? 'text-sm sm:text-base' : 'text-base sm:text-lg'}`}>{heading}</h3>
+          <h3 translate="no" className={`line-clamp-1 font-semibold text-white ${compact ? 'text-sm sm:text-base' : 'text-base sm:text-lg'}`}>{heading}</h3>
           <span className="text-[11px] tracking-wide text-stone/60">Réf. #{listing.id}</span>
           {!compact && listing.sellerCertified && <CertifiedBadge />}
           {listing.storeId && <StoreBadge />}

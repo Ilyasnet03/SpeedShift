@@ -167,7 +167,7 @@ function Description({ text }: { text: string }) {
   const long = text.length > 520;
   return (
     <div>
-      <p className={`whitespace-pre-line leading-relaxed text-stone/90 ${long && !open ? 'line-clamp-6' : ''}`}>{text}</p>
+      <p translate="no" className={`whitespace-pre-line leading-relaxed text-stone/90 ${long && !open ? 'line-clamp-6' : ''}`}>{text}</p>
       {long && <button type="button" onClick={() => setOpen((value) => !value)} className="mt-2 text-sm font-semibold text-ember">{open ? 'Réduire' : 'Lire la suite'}</button>}
     </div>
   );
@@ -286,7 +286,7 @@ export function ListingDetailPage() {
           <section className="surface-card space-y-5 p-5 sm:p-6" aria-labelledby="listing-title">
             <div className="space-y-2">
               <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-ember">{[data.category, data.subcategory].filter(present).join(' · ')}</p>
-              <h1 id="listing-title" className="break-words text-2xl font-bold leading-tight text-white sm:text-3xl">{data.title}</h1>
+              <h1 id="listing-title" translate="no" className="break-words text-2xl font-bold leading-tight text-white sm:text-3xl">{data.title}</h1>
               <div className="flex flex-wrap items-center gap-2">
                 <StatusPill status={status} />
                 {data.availability && <AvailabilityBadge value={data.availability} />}

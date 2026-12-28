@@ -148,6 +148,8 @@ export type RentalAgency = {
   plan?: AgencyPlanTier | null;
   /** Véhicules disponibles (listes publiques uniquement). */
   activeVehicles?: number | null;
+  /** Vitrine d'exemple affichée par l'application (jamais renvoyée par l'API). */
+  demo?: boolean;
 };
 
 export type AgencyPlanTier = 'PRO' | 'PREMIUM';
@@ -167,7 +169,7 @@ export type RentalVehicle = {
   agency: RentalAgency;
 };
 
-export type RentalAgencyInput = Omit<RentalAgency, 'id' | 'plan' | 'activeVehicles'>;
+export type RentalAgencyInput = Omit<RentalAgency, 'id' | 'plan' | 'activeVehicles' | 'demo'>;
 export type RentalVehicleInput = Omit<RentalVehicle, 'id' | 'agency'>;
 
 export function getRentalVehicles(filters: URLSearchParams) {
@@ -294,6 +296,8 @@ export type ListingFilters = {
   city?: string;
   query?: string;
   sort?: string;
+  /** Graine du tri « random » : même mélange d'une page à l'autre. */
+  seed?: number;
   priceMin?: string;
   priceMax?: string;
   yearMin?: string;

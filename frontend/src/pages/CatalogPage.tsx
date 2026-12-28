@@ -22,7 +22,38 @@ import { isFestiveSeason, useSnowEnabled } from '../lib/festive';
 import { FestiveBannerDecor, NewYearFireworks } from '../components/Festive';
 
 const CATALOG_UI_KEY = 'speedshift-catalog-ui';
-type CatalogUi = { sort?: string; filtersOpen?: boolean; filters?: Record<string, string> };
+// Tri choisi par le visiteur : gardé d'une visite à l'autre. Sans choix, le catalogue est mélangé.
+const CATALOG_SORT_KEY = 'speedshift-catalog-sort';
+const CATALOG_SEED_KEY = 'speedshift-catalog-seed';
+const DEFAULT_SORT = 'random';
+const SORTS = ['random', 'featured', 'price_asc', 'price_desc', 'newest', 'popular'];
+function readSavedSort(): string {
+  try {
+    const saved = localStorage.getItem(CATALOG_SORT_KEY);
+    return saved && SORTS.includes(saved) ? saved : DEFAULT_SORT;
+  } catch {
+    return DEFAULT_SORT;
+  }
+}
+function saveSort(sort: string) {
+  try {
+    if (sort === DEFAULT_SORT) localStorage.removeItem(CATALOG_SORT_KEY);
+    else localStorage.setItem(CATALOG_SORT_KEY, sort);
+  } catch { /* stockage indisponible */ }
+}
+/** Graine du mélange, une par visite (onglet) : l'ordre reste le même au défilement et au retour d'une annonce. */
+function visitSeed(): number {
+  try {
+    const saved = Number(sessionStorage.getItem(CATALOG_SEED_KEY));
+    if (Number.isInteger(saved) && saved > 0) return saved;
+    const seed = 1 + Math.floor(Math.random() * 2_000_000_000);
+    sessionStorage.setItem(CATALOG_SEED_KEY, String(seed));
+    return seed;
+  } catch {
+    return 1 + Math.floor(Math.random() * 2_000_000_000);
+  }
+}
+type CatalogUi = { filtersOpen?: boolean; filters?: Record<string, string> };
 function readCatalogUi(): CatalogUi | null {
   try {
     const parsed = JSON.parse(sessionStorage.getItem(CATALOG_UI_KEY) ?? 'null') as CatalogUi | null;
@@ -117,12 +148,14 @@ export function CatalogPage() {
   const emptyFilters = { priceMin: '', priceMax: '', yearMin: '', yearMax: '', mileageMax: '', fuel: '', transmission: '', availability: '' };
   // Tri et filtres gardés pour l'onglet : en revenant d'une annonce, on retrouve la même liste (et la même position).
   const [savedUi] = useState(readCatalogUi);
-  const [sort, setSort] = useState(savedUi?.sort ?? 'newest');
+  const [sort, setSortState] = useState(readSavedSort);
+  const [seed] = useState(visitSeed);
+  const setSort = (next: string) => { setSortState(next); saveSort(next); };
   const [filtersOpen, setFiltersOpen] = useState(savedUi?.filtersOpen ?? false);
   const [filters, setFilters] = useState<typeof emptyFilters>({ ...emptyFilters, ...savedUi?.filters });
   useEffect(() => {
-    try { sessionStorage.setItem(CATALOG_UI_KEY, JSON.stringify({ sort, filtersOpen, filters })); } catch { /* stockage indisponible */ }
-  }, [sort, filtersOpen, filters]);
+    try { sessionStorage.setItem(CATALOG_UI_KEY, JSON.stringify({ filtersOpen, filters })); } catch { /* stockage indisponible */ }
+  }, [filtersOpen, filters]);
   const setFilter = (field: keyof typeof emptyFilters, value: string) => setFilters((previous) => ({ ...previous, [field]: value }));
   const selectCity = (next: string) => {
     setCity(next);
@@ -135,7 +168,7 @@ export function CatalogPage() {
   const t = useT();
 
   const debouncedFilters = useDebouncedValue(filters, 400);
-  const listingFilters: ListingFilters = { category, city: appliedCity, query: appliedQuery, sort, ...debouncedFilters };
+  const listingFilters: ListingFilters = { category, city: appliedCity, query: appliedQuery, sort, ...(sort === 'random' ? { seed } : {}), ...debouncedFilters };
   const listingsQuery = useInfiniteQuery({
     queryKey: ['listings', listingFilters],
     queryFn: ({ pageParam }) => getListings(listingFilters, pageParam),
@@ -180,7 +213,7 @@ export function CatalogPage() {
     setQuery('');
     setCity('');
     setFilters(emptyFilters);
-    setSort('newest');
+    setSort(DEFAULT_SORT);
     setSearchParams({}, { replace: true });
   };
 
@@ -200,6 +233,7 @@ export function CatalogPage() {
           <div className="catalog-toolbar__city"><CityCombobox value={city} onChange={selectCity} placeholder="Ville" aria-label="Rechercher une ville" className="catalog-select catalog-city-combobox" /></div>
           <label className="sr-only" htmlFor="catalog-sort">Trier par</label>
           <select id="catalog-sort" value={sort} onChange={(e) => setSort(e.target.value)} className="catalog-select catalog-toolbar__sort">
+            <option value="random">Découverte</option>
             <option value="featured">À la une</option>
             <option value="price_asc">Prix ↑</option>
             <option value="price_desc">Prix ↓</option>
@@ -286,7 +320,7 @@ export function CatalogPage() {
 
       <section className="space-y-4">
         <div className="space-y-4">
-          {(appliedQuery || appliedCity || category || activeFilterCount > 0 || sort !== 'newest') && (
+          {(appliedQuery || appliedCity || category || activeFilterCount > 0 || sort !== DEFAULT_SORT) && (
             <div className="catalog-actions">
               <SavedSearchButton criteria={{
                 category: category || undefined,

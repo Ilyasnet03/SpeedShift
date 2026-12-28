@@ -9,6 +9,7 @@ import { AgencyBadge } from '../lib/agencyPlans';
 import { LoadingImage } from '../LoadingImage';
 import { Contours } from './RouteMap';
 import { LoginToContact, useCanContact } from '../components/LoginToContact';
+import { DEMO_PHOTO_CREDITS, isDemoAgency } from './demoAgencies';
 
 export const EASE = [0.22, 1, 0.36, 1] as const;
 export const RENTAL_CATEGORIES = ['Citadine', 'Berline', 'SUV', 'Utilitaire', 'Autre'];
@@ -63,7 +64,9 @@ export function VehicleCard({ vehicle, index = 0, onOpen, showAgency = true }: {
           ? <LoadingImage src={thumbUrl(assetUrl(photo))} alt="" loading="lazy" className="h-full w-full" />
           : <span className="rx-card__noimg"><Contours seed={vehicle.id} rings={6} className="rx-card__noimg-lines" /><CarFront size={26} strokeWidth={1.5} aria-hidden="true" /></span>}
         <span className="rx-card__category">{vehicle.category}</span>
-        {vehicle.agency.plan && <span className="rx-card__badge"><AgencyBadge plan={vehicle.agency.plan} /></span>}
+        {isDemoAgency(vehicle.agency)
+          ? <span className="rx-card__badge"><DemoBadge /></span>
+          : vehicle.agency.plan && <span className="rx-card__badge"><AgencyBadge plan={vehicle.agency.plan} /></span>}
         {vehicle.photos.length > 1 && <span className="rx-card__count">{vehicle.photos.length} photos</span>}
       </div>
       <div className="rx-card__body">
@@ -117,11 +120,13 @@ function SheetContent({ vehicle, onClose }: { vehicle: RentalVehicle; onClose: (
   const message = useMemo(() => rentalMessage(vehicle, start, end), [vehicle, start, end]);
   const wa = whatsappUrl(vehicle.agency.phone, message);
   const canContact = useCanContact();
+  const demo = isDemoAgency(vehicle.agency);
+  const credit = demo ? DEMO_PHOTO_CREDITS[vehicle.photos[0]] : undefined;
   const photos = vehicle.photos.length ? vehicle.photos : [''];
   const go = (step: number) => { setDirection(step); setPhoto((current) => (current + step + photos.length) % photos.length); };
 
   useEffect(() => {
-    void trackRentalEvent(vehicle.id, 'VIEW');
+    if (!demo) void trackRentalEvent(vehicle.id, 'VIEW');
     const previous = document.activeElement as HTMLElement | null;
     closeRef.current?.focus();
     const root = document.documentElement;
@@ -217,7 +222,14 @@ function SheetContent({ vehicle, onClose }: { vehicle: RentalVehicle; onClose: (
             <p className="mt-2 text-[11px] text-stone">Estimation indicative : le prix final (caution, kilométrage, assurance) est confirmé par l’agence.</p>
           </section>
 
-          {!canContact ? (
+          {credit && (
+            <p className="text-[11px] text-stone">
+              Photo : <a className="underline" href={credit.source} target="_blank" rel="noreferrer">{credit.author}</a>,{' '}
+              <a className="underline" href={credit.licenseUrl} target="_blank" rel="noreferrer">{credit.license}</a>, via Wikimedia Commons
+            </p>
+          )}
+
+          {demo ? <DemoNotice onNavigate={onClose} /> : !canContact ? (
             <div className="rent-contact">
               <LoginToContact className="rent-btn rent-btn--wa" label="Se connecter pour réserver" onNavigate={onClose}
                 hint="Créez un compte gratuit ou connectez-vous pour contacter l’agence sur WhatsApp, par téléphone ou par e-mail." />
@@ -238,7 +250,7 @@ function SheetContent({ vehicle, onClose }: { vehicle: RentalVehicle; onClose: (
           <Link to={`/location/agence/${vehicle.agency.id}`} onClick={onClose} className="rent-agency-row">
             <AgencyLogo agency={vehicle.agency} size={44} />
             <span className="min-w-0 flex-1">
-              <span className="flex flex-wrap items-center gap-2"><strong className="truncate text-white">{vehicle.agency.name}</strong><AgencyBadge plan={vehicle.agency.plan} /></span>
+              <span className="flex flex-wrap items-center gap-2"><strong className="truncate text-white">{vehicle.agency.name}</strong>{demo ? <DemoBadge /> : <AgencyBadge plan={vehicle.agency.plan} />}</span>
               <span className="flex items-center gap-1 text-xs text-stone"><MapPin size={12} aria-hidden="true" />{vehicle.agency.city}</span>
             </span>
             <span className="text-xs font-semibold text-ember">Voir l’agence</span>
@@ -254,5 +266,21 @@ export function WhatsAppIcon({ size = 18 }: { size?: number }) {
     <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
       <path d="M17.47 14.38c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.65.07-.3-.15-1.25-.46-2.38-1.47-.88-.79-1.47-1.76-1.65-2.06-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.08-.15-.67-1.62-.92-2.22-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.8.37-.27.3-1.04 1.02-1.04 2.48 0 1.46 1.07 2.88 1.22 3.08.15.2 2.1 3.2 5.08 4.49.71.31 1.26.49 1.7.63.71.23 1.36.2 1.87.12.57-.08 1.76-.72 2.01-1.42.25-.7.25-1.29.17-1.42-.07-.12-.27-.2-.57-.35zM12.05 21.5h-.01a9.43 9.43 0 0 1-4.8-1.31l-.35-.2-3.57.93.95-3.48-.22-.36a9.4 9.4 0 0 1-1.44-5.02c0-5.2 4.24-9.44 9.45-9.44a9.38 9.38 0 0 1 6.68 2.77 9.38 9.38 0 0 1 2.76 6.68c0 5.21-4.24 9.44-9.45 9.44zm8.04-17.48A11.3 11.3 0 0 0 12.04.7C5.78.7.67 5.8.67 12.07c0 2 .52 3.96 1.52 5.68L.57 23.7l6.08-1.6a11.33 11.33 0 0 0 5.4 1.38h.01c6.27 0 11.37-5.1 11.38-11.37a11.3 11.3 0 0 0-3.35-8.09z" />
     </svg>
+  );
+}
+
+/** Pastille des vitrines d'exemple (agences fictives montrées tant que le catalogue est peu rempli). */
+export function DemoBadge() {
+  return <span className="rx-demo-badge" title="Agence fictive montrée en exemple">Exemple</span>;
+}
+
+/** Remplace les boutons de contact d'une vitrine d'exemple : rien n'y est réservable. */
+export function DemoNotice({ onNavigate }: { onNavigate?: () => void }) {
+  return (
+    <div className="rx-demo-notice" role="note">
+      <p className="rx-demo-notice__title">Vitrine d’exemple</p>
+      <p className="rx-demo-notice__text">Cette agence est fictive : elle montre à quoi ressemble une vitrine sur SpeedShift. Ses véhicules ne sont pas réservables.</p>
+      <Link to="/location/partenaire" onClick={onNavigate} className="rent-btn rx-demo-notice__cta">Vous êtes une agence ? Créez votre vitrine</Link>
+    </div>
   );
 }

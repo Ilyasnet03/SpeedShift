@@ -22,6 +22,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -100,6 +101,42 @@ class ListingSearchIntegrationTest {
         for (ListingPage page : List.of(first, second, third)) page.content().forEach(item -> all.add(item.id()));
         assertEquals(7, all.size());
         assertEquals(60, service.searchListings(Criteria.of(null, null, null, "newest"), 0, 1000).size());
+    }
+
+    @Test
+    void randomSortIsStablePerSeedAndPaginatesWithoutDuplicates() throws Exception {
+        for (int i = 0; i < 20; i++) save(listing("Annonce " + i, null, 2020, 100 + i, 0, false, "published"));
+        Listing boosted = listing("Boostée", null, 2020, 100, 0, false, "published");
+        boosted.setBoostedUntil(Instant.now().plusSeconds(3600));
+        save(boosted);
+
+        List<Long> seed42 = new java.util.ArrayList<>();
+        for (int page = 0; page < 3; page++) {
+            service.searchListings(Criteria.of(null, null, null, "random:42"), page, 8).content().forEach(item -> seed42.add(item.id()));
+        }
+        assertEquals(21, seed42.size());
+        assertEquals(21, new java.util.HashSet<>(seed42).size());
+        // Les annonces boostées restent en tête, même mélangées.
+        assertEquals(boosted.getId(), seed42.get(0));
+        // Même graine, même ordre ; autre graine, autre ordre.
+        assertEquals(ids(service.searchListings(Criteria.of(null, null, null, "random:42"), 0, 24)), seed42);
+        assertNotEquals(ids(service.searchListings(Criteria.of(null, null, null, "random:7"), 0, 24)), seed42);
+        // Le mélange ne suit ni l'ordre de création ni celui des prix.
+        List<Long> byId = seed42.subList(1, 21).stream().sorted().toList();
+        assertNotEquals(byId, seed42.subList(1, 21));
+        assertNotEquals(seed42.subList(1, 21).stream().sorted(java.util.Comparator.reverseOrder()).toList(), seed42.subList(1, 21));
+        // Par l'API : tri random + graine ; sans graine valide, l'appel reste valide.
+        mvc.perform(get("/api/listings").param("sort", "random").param("seed", "42").param("size", "24"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.content[0].id").value(boosted.getId()))
+            .andExpect(jsonPath("$.content[1].id").value(seed42.get(1)))
+            .andExpect(jsonPath("$.totalElements").value(21));
+        mvc.perform(get("/api/listings").param("sort", "random")).andExpect(status().isOk());
+        mvc.perform(get("/api/listings").param("sort", "random").param("seed", "abc")).andExpect(status().isBadRequest());
+    }
+
+    private static List<Long> ids(ListingPage page) {
+        return page.content().stream().map(ListingResponse::id).toList();
     }
 
     @Test

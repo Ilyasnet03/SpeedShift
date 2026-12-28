@@ -4,10 +4,11 @@ import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'framer-m
 import { ArrowRight, Building2, CarFront, MapPin, Search, SlidersHorizontal, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { getRentalAgencies, getRentalVehicles, type RentalAgency, type RentalVehicle } from '../services/api';
-import { MOROCCAN_CITIES } from '../lib/moroccoCities';
+import { CityCombobox } from '../CityCombobox';
 import { AgencyBadge } from '../lib/agencyPlans';
 import { useAuthStore } from '../store/authStore';
-import { AgencyLogo, EASE, RENTAL_CATEGORIES, VehicleCard, VehicleCardSkeleton, VehicleSheet } from './shared';
+import { AgencyLogo, DemoBadge, EASE, RENTAL_CATEGORIES, VehicleCard, VehicleCardSkeleton, VehicleSheet } from './shared';
+import { DEMO_AGENCIES, DEMO_UNTIL_AGENCIES, DEMO_VEHICLES, isDemoAgency } from './demoAgencies';
 import { Contours, ROUTE_STOPS, RouteMap, RouteStops } from './RouteMap';
 
 type Sort = 'recommended' | 'price-asc' | 'price-desc';
@@ -42,16 +43,26 @@ export function RentalCatalogPage() {
 
   const term = normalize(search.trim());
   const matches = (value: string) => !term || normalize(value).includes(term);
+  // Vitrines d'exemple : seulement tant que peu de vraies agences sont inscrites, toujours après les vraies.
+  const showDemo = agenciesQuery.isSuccess && agenciesQuery.data.length < DEMO_UNTIL_AGENCIES;
+  const demoVehicles = useMemo(() => (showDemo ? DEMO_VEHICLES : []).filter((vehicle) =>
+    (!city.trim() || normalize(vehicle.agency.city) === normalize(city.trim()))
+    && (!min || vehicle.dailyPrice >= Number(min))
+    && (!max || vehicle.dailyPrice <= Number(max))
+    && (!transmission || vehicle.transmission === transmission)
+  ), [showDemo, city, min, max, transmission]);
   const vehicles = useMemo(() => {
-    const list = (vehiclesQuery.data ?? []).filter((vehicle) => (!category || vehicle.category === category)
+    const list = [...(vehiclesQuery.data ?? []), ...demoVehicles].filter((vehicle) => (!category || vehicle.category === category)
       && matches(`${vehicle.title} ${vehicle.brand} ${vehicle.model} ${vehicle.category} ${vehicle.agency.name} ${vehicle.agency.city}`));
-    if (sort === 'price-asc') return [...list].sort((a, b) => a.dailyPrice - b.dailyPrice);
-    if (sort === 'price-desc') return [...list].sort((a, b) => b.dailyPrice - a.dailyPrice);
+    // Les vraies annonces passent toujours avant les exemples, quel que soit le tri.
+    const realFirst = (a: RentalVehicle, b: RentalVehicle) => Number(isDemoAgency(a.agency)) - Number(isDemoAgency(b.agency));
+    if (sort === 'price-asc') return [...list].sort((a, b) => realFirst(a, b) || a.dailyPrice - b.dailyPrice);
+    if (sort === 'price-desc') return [...list].sort((a, b) => realFirst(a, b) || b.dailyPrice - a.dailyPrice);
     return list;
-  }, [vehiclesQuery.data, category, term, sort]);
-  const agencies = useMemo(() => (agenciesQuery.data ?? []).filter((agency) =>
+  }, [vehiclesQuery.data, demoVehicles, category, term, sort]);
+  const agencies = useMemo(() => [...(agenciesQuery.data ?? []), ...(showDemo ? DEMO_AGENCIES : [])].filter((agency) =>
     (!city || normalize(agency.city) === normalize(city)) && matches(`${agency.name} ${agency.city} ${agency.description}`)
-  ), [agenciesQuery.data, city, term]);
+  ), [agenciesQuery.data, showDemo, city, term]);
   const featured = (agenciesQuery.data ?? []).filter((agency) => agency.plan === 'PREMIUM').slice(0, 8);
   const totalVehicles = (agenciesQuery.data ?? []).reduce((sum, agency) => sum + (agency.activeVehicles ?? 0), 0);
   // Véhicules disponibles par grande ville, affichés sur l'itinéraire.
@@ -85,11 +96,10 @@ export function RentalCatalogPage() {
               <input aria-label="Marque, modèle ou agence" value={text} onChange={(event) => setText(event.target.value)} placeholder="Marque, modèle ou agence" />
               {text && <button type="button" className="rx-search__clear" onClick={() => { setText(''); setSearch(''); }} aria-label="Effacer la recherche"><X size={15} /></button>}
             </label>
-            <label className="rx-search__field">
-              <MapPin size={18} aria-hidden="true" />
-              <input aria-label="Ville" list="rent-cities" value={city} onChange={(event) => setCity(event.target.value)} placeholder="Toutes les villes" />
-              <datalist id="rent-cities">{MOROCCAN_CITIES.map((name) => <option key={name} value={name} />)}</datalist>
-            </label>
+            {/* Même sélecteur de ville que le catalogue : recherche tolérante et liste déroulante */}
+            <div className="rx-search__field rx-search__city">
+              <CityCombobox value={city} onChange={setCity} placeholder="Toutes les villes" aria-label="Rechercher une ville" />
+            </div>
             <button type="submit" className="rx-search__submit press">Rechercher</button>
           </form>
           <RouteStops selected={city} counts={cityCounts} onSelect={setCity} />
@@ -190,6 +200,14 @@ export function RentalCatalogPage() {
           {hasCriteria && <button type="button" onClick={reset} className="text-ember hover:text-white">Effacer les critères</button>}
         </div>
 
+        {showDemo && !failed && !loading && (view === 'vehicles' ? demoVehicles.length > 0 : agencies.some(isDemoAgency)) && (
+          <p className="rx-demo-banner" role="note">
+            <DemoBadge />
+            <span>Les agences marquées « Exemple » sont fictives : elles montrent à quoi ressemble une vitrine et ne sont pas réservables.</span>
+            <Link to="/location/partenaire" className="rx-demo-banner__link">Créer la vôtre</Link>
+          </p>
+        )}
+
         {invalidPrices ? null : failed ? (
           <div role="alert" className="rent-empty">
             <p className="font-semibold text-white">Impossible de charger les locations.</p>
@@ -236,7 +254,7 @@ function AgencyCard({ agency, index }: { agency: RentalAgency; index: number }) 
         <Contours className="rx-agency__contours" seed={agency.id} rings={5} />
         <div className="rx-agency__head">
           <AgencyLogo agency={agency} size={52} />
-          <AgencyBadge plan={agency.plan} />
+          {isDemoAgency(agency) ? <DemoBadge /> : <AgencyBadge plan={agency.plan} />}
         </div>
         <h3 className="rx-agency__name">{agency.name}</h3>
         <p className="rx-agency__city"><MapPin size={13} aria-hidden="true" />{agency.city}</p>

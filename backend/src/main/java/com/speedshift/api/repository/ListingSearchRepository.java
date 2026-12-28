@@ -27,6 +27,10 @@ import java.util.Locale;
 @Repository
 public class ListingSearchRepository {
 
+    public static final String RANDOM = "random";
+    // Nombre premier juste au-dessus de 2^31 : calcul en BIGINT (H2 comme PostgreSQL) et x² < 2^63.
+    private static final long SHUFFLE_MODULUS = 2_147_483_659L;
+
     public static final List<String> PUBLIC_STATUSES = List.of("published", "reserved", "sold");
 
     public record Criteria(
@@ -155,6 +159,11 @@ public class ListingSearchRepository {
         orders.add(cb.asc(rank(cb, highlighted(cb, query, listing, now))));
         // Une annonce « remontée en tête » est classée à la date de sa remontée.
         Expression<LocalDateTime> recency = cb.coalesce(listing.<LocalDateTime>get("bumpedAt"), listing.<LocalDateTime>get("createdAt"));
+        if (sort != null && (sort.equals(RANDOM) || sort.startsWith(RANDOM + ":"))) {
+            orders.add(cb.asc(shuffled(cb, listing, randomSeed(sort))));
+            orders.add(cb.desc(listing.<Long>get("id")));
+            return orders;
+        }
         switch (sort == null ? "featured" : sort) {
             case "price_asc" -> orders.add(cb.asc(listing.<BigDecimal>get("price")));
             case "price_desc" -> orders.add(cb.desc(listing.<BigDecimal>get("price")));
@@ -171,6 +180,39 @@ public class ListingSearchRepository {
         // Départage stable : une pagination sans ordre total peut répéter ou sauter des annonces.
         orders.add(cb.desc(listing.<Long>get("id")));
         return orders;
+    }
+
+    /**
+     * Ordre mélangé mais reproductible, tiré de la graine du visiteur :
+     * x = (id × a + b) mod p, puis y = (x² + c) mod p, puis (y × a + b) mod p, avec p premier ≈ 2^31.
+     * L'étape au carré casse la régularité d'un simple décalage : l'ordre ne suit plus la date de création.
+     * Même graine = même ordre d'une page à l'autre (ni doublon ni annonce sautée au défilement) ;
+     * nouvelle graine = nouveau mélange. Calcul entier sous 2^63, identique sous PostgreSQL et H2.
+     */
+    private Expression<Long> shuffled(CriteriaBuilder cb, Root<Listing> listing, long seed) {
+        long a = SHUFFLE_MODULUS / 3 + Math.floorMod(seed * 7919L, SHUFFLE_MODULUS / 3);
+        long b = Math.floorMod(seed * 104_729L + 12_345L, SHUFFLE_MODULUS);
+        long c = Math.floorMod(seed * 1_299_709L + 54_321L, SHUFFLE_MODULUS);
+        Expression<Long> x = mod(cb, cb.sum(cb.prod(listing.<Long>get("id"), a), b));
+        Expression<Long> y = mod(cb, cb.sum(cb.prod(x, x), c));
+        return mod(cb, cb.sum(cb.prod(y, a), b));
+    }
+
+    private Expression<Long> mod(CriteriaBuilder cb, Expression<Long> value) {
+        return cb.function("mod", Long.class, value, cb.literal(SHUFFLE_MODULUS));
+    }
+
+    /** Graine lue dans « random:12345 » ; sans graine valide, une graine du jour (ordre stable sur la journée). */
+    static long randomSeed(String sort) {
+        int colon = sort.indexOf(':');
+        if (colon > 0) {
+            try {
+                return Math.floorMod(Long.parseLong(sort.substring(colon + 1).trim()), SHUFFLE_MODULUS);
+            } catch (NumberFormatException ignored) {
+                // graine invalide : on retombe sur la graine du jour
+            }
+        }
+        return java.time.LocalDate.now().toEpochDay();
     }
 
     private Expression<Integer> rank(CriteriaBuilder cb, Predicate first) {

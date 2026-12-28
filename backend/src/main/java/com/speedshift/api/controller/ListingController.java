@@ -80,13 +80,16 @@ public class ListingController {
         @RequestParam(required = false) String transmission,
         @RequestParam(required = false) String availability,
         @RequestParam(required = false) List<Long> ids,
+        @RequestParam(required = false) Long seed,
         @RequestParam(defaultValue = "0") int page,
         @RequestParam(defaultValue = "" + ListingService.DEFAULT_PAGE_SIZE) int size
     ) {
         if (ids != null && ids.size() > 100) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "100 identifiants au maximum.");
         }
-        var criteria = new ListingSearchRepository.Criteria(category, city, query, sort, priceMin, priceMax,
+        // Tri « random » : la graine du visiteur garde le même mélange d'une page à l'autre.
+        String order = ListingSearchRepository.RANDOM.equals(sort) && seed != null ? sort + ":" + seed : sort;
+        var criteria = new ListingSearchRepository.Criteria(category, city, query, order, priceMin, priceMax,
             yearMin, yearMax, mileageMax, fuel, transmission, availability, ids, false);
         return ResponseEntity.ok(listingService.searchListings(criteria, page, size));
     }

@@ -502,6 +502,11 @@ export const useLangStore = create<LangState>((set) => ({
   }
 }));
 
+/** Dictionnaire intégré (textes déjà passés par useT), repris par la traduction de toute l'interface. */
+export function builtInDictionary(lang: Exclude<Lang, 'fr'>): Record<string, string> {
+  return dictionaries[lang];
+}
+
 export function translate(lang: Lang, text: string): string {
   return dictionaries[lang][text] ?? text;
 }

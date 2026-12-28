@@ -8,6 +8,7 @@ import { setupPwa } from './lib/pwa';
 import './index.css';
 import { initAnalytics, isAnalyticsLoaded, trackPageView } from './lib/analytics';
 import { getConsent, onConsentChange } from './lib/consent';
+import { startDomTranslation } from './lib/domTranslate';
 
 // Google Analytics n'est chargé qu'avec le consentement de l'utilisateur (bandeau cookies).
 if (getConsent()?.analytics) initAnalytics();
@@ -31,6 +32,8 @@ const queryClient = new QueryClient({
 });
 
 setupPwa();
+// Anglais / arabe : traduit toute l'interface affichée à partir des dictionnaires de src/locales.
+startDomTranslation();
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

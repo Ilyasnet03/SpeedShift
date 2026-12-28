@@ -299,7 +299,7 @@ function Thread({ id }: { id: number }) {
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 transition={{ type: 'spring', stiffness: 520, damping: 34 }}
               >
-                <p>{message.body}</p>
+                <p translate="no">{message.body}</p>
                 {groupEnd && (
                   <span className="msg-meta">
                     <time dateTime={message.createdAt}>{clock(message.createdAt, lang)}</time>
@@ -315,7 +315,7 @@ function Thread({ id }: { id: number }) {
             <motion.div key={item.key} className={`msg-bubble is-mine is-start is-end is-pending${item.failed ? ' is-failed' : ''}`}
               initial={{ opacity: 0, y: 14, scale: 0.95 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, transition: { duration: 0 } }}
               transition={{ type: 'spring', stiffness: 520, damping: 34 }}>
-              <p>{item.body}</p>
+              <p translate="no">{item.body}</p>
               <span className="msg-meta">
                 {item.failed
                   ? <button type="button" onClick={() => retry(item)} className="underline">{t("Échec de l'envoi.")} {t('Réessayer')}</button>

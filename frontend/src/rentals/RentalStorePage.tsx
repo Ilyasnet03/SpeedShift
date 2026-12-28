@@ -7,7 +7,8 @@ import { useGoBack } from '../hooks/useGoBack';
 import { getRentalStore, type RentalVehicle } from '../services/api';
 import { whatsappUrl } from '../lib/whatsapp';
 import { AgencyBadge } from '../lib/agencyPlans';
-import { AgencyLogo, EASE, VehicleCard, VehicleCardSkeleton, VehicleSheet, WhatsAppIcon, dh } from './shared';
+import { AgencyLogo, DemoBadge, DemoNotice, EASE, VehicleCard, VehicleCardSkeleton, VehicleSheet, WhatsAppIcon, dh } from './shared';
+import { demoStore } from './demoAgencies';
 import { Contours } from './RouteMap';
 import { LoginToContact, useCanContact } from '../components/LoginToContact';
 
@@ -16,15 +17,18 @@ export function RentalStorePage() {
   const reduce = useReducedMotion();
   const { goBack, hasPrevious } = useGoBack('/location');
   const canContact = useCanContact();
-  const query = useQuery({ queryKey: ['rental-store', id], queryFn: () => getRentalStore(id), retry: false });
+  // Vitrine d'exemple : données locales, aucun appel à l'API.
+  const demo = useMemo(() => demoStore(id), [id]);
+  const query = useQuery({ queryKey: ['rental-store', id], queryFn: () => getRentalStore(id), retry: false, enabled: !demo });
+  const data = demo ?? query.data;
   const [category, setCategory] = useState('');
   const [selected, setSelected] = useState<RentalVehicle | null>(null);
-  const vehicles = query.data?.vehicles ?? [];
+  const vehicles = data?.vehicles ?? [];
   const categories = useMemo(() => [...new Set(vehicles.map((vehicle) => vehicle.category))], [vehicles]);
   const visible = category ? vehicles.filter((vehicle) => vehicle.category === category) : vehicles;
   const cheapest = vehicles.length ? Math.min(...vehicles.map((vehicle) => vehicle.dailyPrice)) : null;
 
-  if (query.isLoading) {
+  if (!demo && query.isLoading) {
     return (
       <div className="rentx space-y-6" role="status" aria-label="Chargement">
         <div className="rx-store-hero rx-store-hero--skeleton" />
@@ -32,7 +36,7 @@ export function RentalStorePage() {
       </div>
     );
   }
-  if (query.isError || !query.data) {
+  if (!data) {
     return (
       <div className="rentx rent-empty" role="alert">
         <span className="rent-empty__icon"><Building2 size={22} aria-hidden="true" /></span>
@@ -42,7 +46,7 @@ export function RentalStorePage() {
     );
   }
 
-  const { agency } = query.data;
+  const { agency } = data;
   const wa = whatsappUrl(agency.phone, `Bonjour ${agency.name}, j’ai vu votre agence sur SpeedShift. Je souhaite louer un véhicule : pouvez-vous me dire ce qui est disponible ?`);
   return (
     <div className="rentx rx-store">
@@ -58,7 +62,7 @@ export function RentalStorePage() {
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2.5">
               <h1 className="rx-store-hero__name">{agency.name}</h1>
-              <AgencyBadge plan={agency.plan} size="md" />
+              {demo ? <DemoBadge /> : <AgencyBadge plan={agency.plan} size="md" />}
             </div>
             <p className="rx-store-hero__address"><MapPin size={14} aria-hidden="true" />{agency.address}, {agency.city}</p>
             <dl className="rx-store-hero__facts">
@@ -67,7 +71,7 @@ export function RentalStorePage() {
             </dl>
           </div>
           <div className="rx-store-hero__actions">
-            {canContact ? (<>
+            {demo ? null : canContact ? (<>
               {wa && <a href={wa} target="_blank" rel="noopener noreferrer" className="rent-btn rent-btn--wa"><WhatsAppIcon /> WhatsApp</a>}
               {agency.phone && <a href={`tel:${agency.phone}`} className="rent-btn"><Phone size={16} aria-hidden="true" /> Appeler</a>}
               {agency.email && <a href={`mailto:${agency.email}`} className="rent-btn"><Mail size={16} aria-hidden="true" /> E-mail</a>}
@@ -75,6 +79,7 @@ export function RentalStorePage() {
           </div>
         </div>
         {agency.description && <p className="rx-store-hero__about">{agency.description}</p>}
+        {demo && <div className="rx-store-hero__demo"><DemoNotice /></div>}
       </motion.section>
 
       <section className="rx-results" aria-labelledby="store-vehicles">
