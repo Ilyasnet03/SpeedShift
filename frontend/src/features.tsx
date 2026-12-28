@@ -44,8 +44,8 @@ const firstImage = (value?: string | null) => {
   return value;
 };
 
-const formatMoney = (value: number | string) =>
-  `${new Intl.NumberFormat('fr-FR').format(Number(value))} MAD`;
+const formatMoney = (value: number | string | null | undefined) =>
+  value != null && Number(value) > 0 ? `${new Intl.NumberFormat('fr-FR').format(Number(value))} MAD` : 'Prix sur demande';
 
 
 

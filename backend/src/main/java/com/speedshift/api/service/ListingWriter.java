@@ -18,11 +18,12 @@ import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Stream;
+import java.util.regex.Pattern;
 
-/** Rédige le titre et la description d'une annonce avec Gemini. Désactivé sans GEMINI_API_KEY. */
+/** Rédige le titre et la description d'une annonce avec Groq. Désactivé sans GROQ_API_KEY. */
 @Component
 public class ListingWriter {
 
@@ -48,13 +49,18 @@ public class ListingWriter {
             "title", Map.of("type", "string", "description", "Titre en français, 70 caractères au plus"),
             "french", Map.of("type", "string", "description", "Description en français"),
             "arabic", Map.of("type", "string", "description", "Même description en arabe")),
-        "required", List.of("title", "french", "arabic"));
+        "required", List.of("title", "french", "arabic"),
+        "additionalProperties", false);
+
+    /** Sans l'un de ces champs, un modèle qui ne voit pas les photos inventerait l'annonce. */
+    private static final Pattern DESCRIBED = Pattern.compile("(?m)^(Titre actuel|Marque|Modèle) : ");
 
     /** Texte produit par l'IA. */
     public record ListingText(String title, String french, String arabic) {}
 
     private final String apiKey;
-    private final List<String> models;
+    private final String model;
+    private final String textModel;
     private final String baseUrl;
     private final Duration timeout;
     private final ObjectMapper json = new ObjectMapper();
@@ -62,12 +68,13 @@ public class ListingWriter {
         .connectTimeout(Duration.ofSeconds(5)).followRedirects(HttpClient.Redirect.NEVER).build();
 
     public ListingWriter(@Value("${app.ai.api-key:}") String apiKey,
-                         @Value("${app.ai.model:gemini-helium}") String model,
-                         @Value("${app.ai.fallback-model:gemini-3.5-flash-lite}") String fallbackModel,
-                         @Value("${app.ai.timeout:30s}") Duration timeout,
-                         @Value("${app.ai.base-url:https://generativelanguage.googleapis.com}") String baseUrl) {
+                         @Value("${app.ai.model:qwen/qwen3.8-27b}") String model,
+                         @Value("${app.ai.text-model:openai/gpt-oss-120b}") String textModel,
+                         @Value("${app.ai.timeout:20s}") Duration timeout,
+                         @Value("${app.ai.base-url:https://api.groq.com/openai}") String baseUrl) {
         this.apiKey = apiKey == null ? "" : apiKey.trim();
-        this.models = Stream.of(model, fallbackModel).map(String::trim).filter(name -> !name.isEmpty()).distinct().toList();
+        this.model = model.trim();
+        this.textModel = textModel.trim();
         this.baseUrl = baseUrl;
         this.timeout = timeout;
     }
@@ -78,18 +85,17 @@ public class ListingWriter {
 
     public ListingText write(String facts, List<byte[]> jpegs) {
         if (!enabled()) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "La rédaction par IA n'est pas disponible.");
-        // Modèle lent, saturé ou en panne : on passe tout de suite au modèle de secours plutôt que de faire attendre le vendeur.
-        for (int i = 0; i < models.size() - 1; i++) {
-            try {
-                return call(models.get(i), facts, jpegs);
-            } catch (Unavailable exception) {
-                log.warn("Rédaction par IA : {} indisponible ({}), essai avec {}", models.get(i), exception.getMessage(), models.get(i + 1));
-            }
-        }
         try {
-            return call(models.get(models.size() - 1), facts, jpegs);
+            try {
+                return call(model, facts, jpegs);
+            } catch (Unavailable exception) {
+                // Le modèle de secours ne lit que le texte : il a son propre quota, mais ne voit pas les photos.
+                if (textModel.isEmpty() || !DESCRIBED.matcher(facts).find()) throw exception;
+                log.warn("Rédaction par IA : {} indisponible ({}), essai sans photos avec {}", model, exception.getMessage(), textModel);
+                return call(textModel, facts, List.of());
+            }
         } catch (Unavailable exception) {
-            log.warn("Rédaction par IA impossible avec {} : {}", models.get(models.size() - 1), exception.getMessage());
+            log.warn("Rédaction par IA impossible : {}", exception.getMessage());
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Le service est très demandé. Réessayez dans une minute.");
         }
     }
@@ -104,9 +110,9 @@ public class ListingWriter {
     private ListingText call(String model, String facts, List<byte[]> jpegs) throws Unavailable {
         try {
             // La clé passe dans un en-tête, jamais dans l'adresse : elle n'apparaît donc pas dans les journaux.
-            HttpRequest request = HttpRequest.newBuilder(URI.create(baseUrl + "/v1beta/models/" + model + ":generateContent")).timeout(timeout)
-                .header("Content-Type", "application/json").header("x-goog-api-key", apiKey)
-                .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body(facts, jpegs)))).build();
+            HttpRequest request = HttpRequest.newBuilder(URI.create(baseUrl + "/v1/chat/completions")).timeout(timeout)
+                .header("Content-Type", "application/json").header("Authorization", "Bearer " + apiKey)
+                .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body(model, facts, jpegs)))).build();
             long start = System.nanoTime();
             HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
             log.info("Rédaction par IA : {} a répondu {} en {} ms", model, response.statusCode(), (System.nanoTime() - start) / 1_000_000);
@@ -122,42 +128,44 @@ public class ListingWriter {
         }
     }
 
-    private static Map<String, Object> body(String facts, List<byte[]> jpegs) {
-        List<Object> parts = new ArrayList<>();
+    private static Map<String, Object> body(String model, String facts, List<byte[]> jpegs) {
+        List<Object> content = new ArrayList<>();
+        content.add(Map.of("type", "text", "text", "<annonce>\n" + facts + "\n</annonce>"));
         for (byte[] jpeg : jpegs) {
-            parts.add(Map.of("inlineData", Map.of("mimeType", "image/jpeg", "data", Base64.getEncoder().encodeToString(jpeg))));
+            content.add(Map.of("type", "image_url",
+                "image_url", Map.of("url", "data:image/jpeg;base64," + Base64.getEncoder().encodeToString(jpeg))));
         }
-        parts.add(Map.of("text", "<annonce>\n" + facts + "\n</annonce>"));
-        return Map.of(
-            "systemInstruction", Map.of("parts", List.of(Map.of("text", INSTRUCTIONS))),
-            "contents", List.of(Map.of("role", "user", "parts", parts)),
-            "generationConfig", Map.of(
-                "maxOutputTokens", 8000,
-                "thinkingConfig", Map.of("thinkingLevel", "MINIMAL"),
-                "responseFormat", Map.of("text", Map.of("mimeType", "APPLICATION_JSON", "schema", SCHEMA))));
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("model", model);
+        body.put("messages", List.of(
+            Map.of("role", "system", "content", INSTRUCTIONS),
+            Map.of("role", "user", "content", content)));
+        // L'offre gratuite accepte 8000 jetons par minute, réponse réservée comprise, et une photo en compte 2048.
+        body.put("max_completion_tokens", jpegs.isEmpty() ? 3000 : 1500);
+        body.put("response_format", Map.of("type", "json_schema",
+            "json_schema", Map.of("name", "annonce", "strict", true, "schema", SCHEMA)));
+        // Une annonce demande peu de réflexion ; chaque famille de modèles a ses propres niveaux.
+        if (model.startsWith("qwen/")) body.put("reasoning_effort", "none");
+        if (model.startsWith("openai/gpt-oss")) body.put("reasoning_effort", "low");
+        return body;
     }
 
     private ListingText read(HttpResponse<String> response) throws JsonProcessingException, Unavailable {
         int status = response.statusCode();
-        // 404 : modèle retiré par Google.
-        if (status == 404 || status == 429 || status >= 500) throw new Unavailable("HTTP " + status);
+        // 404 : modèle retiré par Groq. 413 : demande plus grosse que le quota par minute. 498 : capacité dépassée.
+        if (status == 404 || status == 413 || status == 429 || status == 498 || status >= 500) throw new Unavailable("HTTP " + status);
         JsonNode root = json.readTree(response.body());
         if (status != 200) {
-            log.error("Rédaction par IA refusée par Gemini ({}) : {}", status, root.at("/error/message").asText());
+            log.error("Rédaction par IA refusée par Groq ({}) : {}", status, root.at("/error/message").asText());
             throw failed();
         }
-        JsonNode candidate = root.at("/candidates/0");
-        log.info("Annonce rédigée par IA : {} jetons lus, {} écrits, {} de réflexion", root.at("/usageMetadata/promptTokenCount").asInt(),
-            root.at("/usageMetadata/candidatesTokenCount").asInt(), root.at("/usageMetadata/thoughtsTokenCount").asInt());
-        if (!"STOP".equals(candidate.path("finishReason").asText())) {
-            log.warn("Rédaction par IA sans résultat : {} {}", candidate.path("finishReason").asText(), root.at("/promptFeedback/blockReason").asText());
+        JsonNode choice = root.at("/choices/0");
+        log.info("Annonce rédigée par IA : {} jetons lus, {} écrits", root.at("/usage/prompt_tokens").asInt(), root.at("/usage/completion_tokens").asInt());
+        if (!"stop".equals(choice.path("finish_reason").asText())) {
+            log.warn("Rédaction par IA sans résultat : {}", choice.path("finish_reason").asText());
             throw failed();
         }
-        StringBuilder text = new StringBuilder();
-        for (JsonNode part : candidate.at("/content/parts")) {
-            if (!part.path("thought").asBoolean()) text.append(part.path("text").asText());
-        }
-        ListingText result = json.readValue(text.toString(), ListingText.class);
+        ListingText result = json.readValue(choice.at("/message/content").asText(), ListingText.class);
         if (result == null || blank(result.title()) || blank(result.french()) || blank(result.arabic())) throw failed();
         return result;
     }

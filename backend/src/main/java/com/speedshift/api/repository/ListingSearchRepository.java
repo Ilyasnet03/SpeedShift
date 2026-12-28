@@ -165,8 +165,15 @@ public class ListingSearchRepository {
             return orders;
         }
         switch (sort == null ? "featured" : sort) {
-            case "price_asc" -> orders.add(cb.asc(listing.<BigDecimal>get("price")));
-            case "price_desc" -> orders.add(cb.desc(listing.<BigDecimal>get("price")));
+            // Les annonces sans prix (« Prix sur demande ») passent après celles qui en ont un, dans les deux sens.
+            case "price_asc" -> {
+                orders.add(cb.asc(rank(cb, cb.isNotNull(listing.get("price")))));
+                orders.add(cb.asc(listing.<BigDecimal>get("price")));
+            }
+            case "price_desc" -> {
+                orders.add(cb.asc(rank(cb, cb.isNotNull(listing.get("price")))));
+                orders.add(cb.desc(listing.<BigDecimal>get("price")));
+            }
             case "newest" -> orders.add(cb.desc(recency));
             case "popular" -> orders.add(cb.desc(cb.coalesce(listing.<Integer>get("views"), 0)));
             default -> {

@@ -1168,5 +1168,8 @@
  "Arabe seul": "Arabic only",
  "Rétablir mon texte": "Restore my text",
  "Relisez avant de publier : l’IA peut se tromper, et vous restez responsable de votre annonce.": "Check it before publishing: AI can make mistakes, and you remain responsible for your listing.",
- "Si vous utilisez la rédaction par IA (abonnés Pro), les photos et les informations saisies dans le formulaire sont envoyées à Google (service Gemini), qui peut les conserver 55 jours et, selon l’offre utilisée, les examiner pour améliorer ses services. N’y mettez pas de données personnelles inutiles.": "If you use AI writing (Pro subscribers), the photos and the information entered in the form are sent to Google (Gemini service), which may keep them for 55 days and, depending on the plan used, review them to improve its services. Don’t include unnecessary personal data."
+ "Si vous utilisez la rédaction par IA (abonnés Pro), les photos et les informations saisies dans le formulaire sont envoyées à Groq (États-Unis), qui peut les conserver jusqu’à 30 jours en cas de panne ou d’abus. N’y mettez pas de données personnelles inutiles.": "If you use AI writing (Pro subscribers), the photos and the information entered in the form are sent to Groq (United States), which may keep them for up to 30 days in the event of a failure or abuse. Don’t include unnecessary personal data.",
+ "Prix sur demande": "Price on request",
+ "Vide : prix sur demande": "Leave empty: price on request",
+ "Vérifiez les champs obligatoires (titre, photo) et réessayez.": "Check the required fields (title, photo) and try again."
 }

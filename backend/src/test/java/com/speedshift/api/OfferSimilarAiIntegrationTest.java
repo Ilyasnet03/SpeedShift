@@ -30,7 +30,7 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 
-/** « Faire une offre », annonces similaires et rédaction par IA (l'appel à Gemini est simulé). */
+/** « Faire une offre », annonces similaires et rédaction par IA (l'appel à Groq est simulé). */
 @SpringBootTest(properties = {
     "spring.datasource.url=jdbc:h2:mem:offers;MODE=PostgreSQL;DB_CLOSE_DELAY=-1;NON_KEYWORDS=YEAR,DAY",
     "spring.flyway.enabled=false",

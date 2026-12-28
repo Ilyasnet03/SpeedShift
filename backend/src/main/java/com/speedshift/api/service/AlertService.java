@@ -163,7 +163,7 @@ public class AlertService {
             if (notificationRepository.existsByUserIdAndRelatedListingIdAndType(search.getUserId(), listing.getId(), NotificationType.SAVED_SEARCH_MATCH)) continue;
             notifications.createNotification(search.getUserId(), NotificationType.SAVED_SEARCH_MATCH,
                 "Nouvelle annonce pour votre alerte",
-                listing.getTitle() + " – " + formatPrice(listing.getPrice()) + (listing.getCity() != null ? " à " + listing.getCity() : "")
+                listing.getTitle() + (listing.getPrice() != null ? " – " + formatPrice(listing.getPrice()) : "") + (listing.getCity() != null ? " à " + listing.getCity() : "")
                     + " (alerte « " + label(search) + " »)",
                 listing.getId(), null, "/listing/" + listing.getId());
         }
@@ -200,7 +200,13 @@ public class AlertService {
     @Transactional
     public void priceChanged(Listing listing, BigDecimal oldPrice) {
         BigDecimal price = listing.getPrice();
-        if (oldPrice == null || price == null || oldPrice.signum() <= 0) return;
+        if (price == null) {
+            // Prix retiré (« Prix sur demande ») : plus d'ancien prix à barrer.
+            listing.setPreviousPrice(null);
+            listing.setPriceDroppedAt(null);
+            return;
+        }
+        if (oldPrice == null || oldPrice.signum() <= 0) return;
         LocalDateTime now = LocalDateTime.now();
         if (price.compareTo(oldPrice) < 0) {
             boolean recentDrop = listing.getPreviousPrice() != null && listing.getPriceDroppedAt() != null

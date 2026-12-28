@@ -731,7 +731,8 @@ export type CreateListingPayload = {
   fuel?: string;
   transmission?: string;
   city?: string;
-  price: number;
+  /** Facultatif : sans prix, l'annonce affiche « Prix sur demande ». */
+  price?: number | null;
   imageUrl?: string;
   description?: string;
   availability?: string;
@@ -797,7 +798,7 @@ export type AdminListing = {
   brand: string;
   model: string | null;
   city: string | null;
-  price: number | string;
+  price: number | string | null;
   sellerName: string | null;
   sellerPhone: string | null;
   status: string | null;

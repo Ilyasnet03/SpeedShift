@@ -67,7 +67,7 @@ public class SeoController {
         }
         String price = money(listing.getPrice());
         java.math.BigDecimal previous = com.speedshift.api.service.AlertService.visiblePreviousPrice(listing);
-        String title = listing.getTitle() + " – " + price;
+        String title = price.isEmpty() ? listing.getTitle() : listing.getTitle() + " – " + price;
         List<String> facts = new java.util.ArrayList<>();
         if (previous != null) facts.add("Prix en baisse : " + money(previous) + " → " + price);
         if (listing.getCity() != null) facts.add(listing.getCity());

@@ -183,7 +183,7 @@ function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
 export function PriceDrop({ price, previous, size = 'sm' }: { price: unknown; previous: unknown; size?: 'sm' | 'lg' }) {
   const now = Number(price);
   const before = Number(previous);
-  if (!previous || !Number.isFinite(before) || !Number.isFinite(now) || before <= now) return null;
+  if (!previous || !Number.isFinite(before) || !Number.isFinite(now) || !(now > 0) || before <= now) return null;
   const percent = Math.max(1, Math.round((1 - now / before) * 100));
   return (
     <span className={`price-drop${size === 'lg' ? ' is-lg' : ''}`}>

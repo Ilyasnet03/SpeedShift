@@ -178,12 +178,14 @@ Sans ces clés, les notifications sont désactivées et le site ne les propose p
 
 ## Rédaction des annonces par IA
 
-Dans le formulaire d'annonce, les abonnés Pro et Pro+ (et les administrateurs) peuvent faire rédiger un titre et une description en français et en arabe, à partir des champs remplis et de 4 photos au plus. Le vendeur relit et choisit la version à insérer.
+Dans le formulaire d'annonce, les abonnés Pro et Pro+ (et les administrateurs) peuvent faire rédiger un titre et une description en français et en arabe, à partir des champs remplis et des 2 premières photos. Le vendeur relit et choisit la version à insérer.
 
-- Créez une clé sur https://aistudio.google.com/api-keys, puis renseignez `GEMINI_API_KEY` sur le service `speedshift-api` (Render → Environment). Sans clé, le bouton n'apparaît pas.
-- Avec une clé payante, chaque rédaction est facturée par Google. Limite : 10 par compte et par jour (compteur remis à zéro au redémarrage de l'API). Fixez aussi un plafond de dépense dans Google AI Studio.
-- Le modèle par défaut est `gemini-helium` ; `GEMINI_MODEL` permet d'en choisir un autre. S'il ne répond pas en 30 secondes, est saturé ou en panne, `gemini-3.5-flash-lite` prend le relais (`GEMINI_FALLBACK_MODEL`).
-- Avec l'offre gratuite, Google peut relire les photos et les textes et s'en servir pour améliorer ses produits. Avec l'offre payante, non. Préférez l'offre payante en production.
+- Créez une clé sur https://console.groq.com/keys, puis renseignez `GROQ_API_KEY` sur le service `speedshift-api` (Render → Environment). Sans clé, le bouton n'apparaît pas.
+- Limite : 10 rédactions par compte et par jour (compteur remis à zéro au redémarrage de l'API).
+- L'offre gratuite de Groq accepte 8 000 jetons par minute et 100 demandes par jour et par modèle, tous vendeurs confondus : environ une rédaction avec photos par minute. Au-delà, passez à l'offre Developer.
+- Le modèle par défaut est `qwen/qwen3.8-27b`, le seul en libre accès chez Groq qui lit les photos. Groq le classe « preview » : il peut être retiré sans long préavis (`GROQ_MODEL` pour en changer).
+- S'il ne répond pas en 20 secondes, est saturé ou retiré, `openai/gpt-oss-120b` (`GROQ_TEXT_MODEL`) rédige sans les photos, si un titre, une marque ou un modèle est rempli.
+- Groq ne conserve pas les demandes par défaut, sauf en cas de panne ou d'abus (30 jours au plus, aux États-Unis). L'option « Zero Data Retention » se règle sur https://console.groq.com/settings/data-controls.
 
 ## Pages légales et cookies
 

@@ -305,7 +305,6 @@ function DraftCard({ listing, deletePending, onDelete }: { listing: Listing; del
   const price = Number(listing.price ?? 0);
   const missing = [
     !title && 'titre',
-    !(price > 0) && 'prix',
     getListingImages(listing.imageUrl).length === 0 && 'photo'
   ].filter(Boolean) as string[];
   const started = timeAgo(listing.createdAt);
@@ -322,7 +321,7 @@ function DraftCard({ listing, deletePending, onDelete }: { listing: Listing; del
         </div>
         <h3 className="my-draft__title">{title || 'Annonce sans titre'}</h3>
         <p className="text-sm text-stone">
-          {price > 0 ? formatPrice(price) : 'Prix à définir'}
+          {formatPrice(price)}
           {listing.category ? ` · ${listing.category}` : ''}
           {listing.city ? ` · ${listing.city}` : ''}
         </p>

@@ -44,7 +44,7 @@ public class Listing {
     private String imageUrl;
     private String thumbnailUrl;
 
-    @Column(nullable = false)
+    /** Facultatif : null = « Prix sur demande ». */
     private BigDecimal price;
 
     /** Prix avant la dernière baisse (affiché barré quelques jours) ; null sans baisse récente. */

@@ -188,6 +188,18 @@ class SecurityDraftsStoreIntegrationTest {
             .andExpect(status().isOk());
     }
 
+    @Test
+    void priceIsOptionalButMustBePositiveWhenGiven() throws Exception {
+        User seller = user("noprice", User.Role.CLIENT);
+        JsonNode created = body(mvc.perform(post("/api/listings").header("Authorization", bearer(seller)).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"title\":\"Clio\",\"category\":\"Voitures\",\"imageUrl\":\"https://res.cloudinary.com/x.jpg\"}"))
+            .andExpect(status().isOk()));
+        assertTrue(created.get("price").isNull());
+        mvc.perform(post("/api/listings").header("Authorization", bearer(seller)).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"title\":\"Clio\",\"category\":\"Voitures\",\"price\":0,\"imageUrl\":\"https://res.cloudinary.com/x.jpg\"}"))
+            .andExpect(status().isBadRequest());
+    }
+
     // ---------- Liens de boutique ----------
 
     private User pro(String prefix) {

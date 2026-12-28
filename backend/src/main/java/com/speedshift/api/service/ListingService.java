@@ -283,8 +283,8 @@ public class ListingService {
         listing.setTransmission(clean(request.transmission()));
         listing.setCity(clean(request.city()));
         BigDecimal price = request.price();
-        listing.setPrice(price == null || price.signum() < 0 || price.compareTo(MAX_PRICE) > 0
-            ? BigDecimal.ZERO : price.setScale(2, RoundingMode.HALF_UP));
+        listing.setPrice(price == null || price.signum() <= 0 || price.compareTo(MAX_PRICE) > 0
+            ? null : price.setScale(2, RoundingMode.HALF_UP));
         ImageUrls.requireAllowedListingImages(request.imageUrl(), listing.getImageUrl());
         listing.setImageUrl(request.imageUrl() == null || request.imageUrl().isBlank() ? null : request.imageUrl());
         listing.setDescription(request.description() == null || request.description().isBlank() ? null : request.description());

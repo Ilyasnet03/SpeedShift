@@ -17,7 +17,7 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/** Vérifie la requête envoyée et la lecture de la réponse, avec un faux serveur Gemini local. */
+/** Vérifie la requête envoyée et la lecture de la réponse, avec un faux serveur Groq local. */
 class ListingWriterTest {
     private final ObjectMapper json = new ObjectMapper();
     private HttpServer server;
@@ -28,16 +28,16 @@ class ListingWriterTest {
     private volatile int status = 200;
     /** Panne du premier modèle seulement : code HTTP, ou -1 pour ne jamais répondre. */
     private volatile int firstModel = 200;
-    private volatile String stopReason = "STOP";
+    private volatile String stopReason = "stop";
 
     @BeforeEach
     void start() throws Exception {
         server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
         server.createContext("/", exchange -> {
             request = json.readTree(exchange.getRequestBody());
-            key = exchange.getRequestHeaders().getFirst("x-goog-api-key");
+            key = exchange.getRequestHeaders().getFirst("Authorization");
             path = exchange.getRequestURI().toString();
-            if (firstModel != 200 && path.contains("gemini-helium")) {
+            if (firstModel != 200 && "photos".equals(request.path("model").asText())) {
                 if (firstModel > 0) {
                     exchange.sendResponseHeaders(firstModel, -1);
                     exchange.close();
@@ -46,8 +46,7 @@ class ListingWriterTest {
             }
             String text = json.writeValueAsString(Map.of("title", "Yamaha R1 2021", "french", "Moto bleue.", "arabic", "دراجة زرقاء."));
             byte[] body = (status == 200
-                ? json.writeValueAsString(Map.of("candidates", List.of(Map.of("finishReason", stopReason,
-                    "content", Map.of("parts", List.of(Map.of("text", "réflexion", "thought", true), Map.of("text", text)))))))
+                ? json.writeValueAsString(Map.of("choices", List.of(Map.of("finish_reason", stopReason, "message", Map.of("content", text)))))
                 : "{\"error\":{\"code\":400,\"message\":\"non\"}}").getBytes(StandardCharsets.UTF_8);
             exchange.getResponseHeaders().set("Content-Type", "application/json");
             exchange.sendResponseHeaders(status, body.length);
@@ -55,7 +54,7 @@ class ListingWriterTest {
             exchange.close();
         });
         server.start();
-        writer = new ListingWriter("test", "gemini-helium", "secours", Duration.ofSeconds(2), "http://127.0.0.1:" + server.getAddress().getPort());
+        writer = new ListingWriter("test", "photos", "texte", Duration.ofSeconds(2), "http://127.0.0.1:" + server.getAddress().getPort());
     }
 
     @AfterEach
@@ -68,18 +67,20 @@ class ListingWriterTest {
         var text = writer.write("Marque : Yamaha", List.of(new byte[]{1, 2, 3}));
         assertEquals("Yamaha R1 2021", text.title());
         assertEquals("دراجة زرقاء.", text.arabic());
-        assertEquals("/v1beta/models/gemini-helium:generateContent", path);
-        assertEquals("test", key);
-        assertEquals("AQID", request.at("/contents/0/parts/0/inlineData/data").asText());
-        assertTrue(request.at("/contents/0/parts/1/text").asText().contains("Marque : Yamaha"));
-        assertTrue(request.at("/generationConfig/responseFormat/text/schema/properties").has("french"));
+        assertEquals("/v1/chat/completions", path);
+        assertEquals("Bearer test", key);
+        assertEquals("photos", request.path("model").asText());
+        assertTrue(request.at("/messages/1/content/0/text").asText().contains("Marque : Yamaha"));
+        assertEquals("data:image/jpeg;base64,AQID", request.at("/messages/1/content/1/image_url/url").asText());
+        assertTrue(request.at("/response_format/json_schema/strict").asBoolean());
+        assertTrue(request.at("/response_format/json_schema/schema/properties").has("french"));
     }
 
     @Test
     void unusableAnswersBecomeAClearError() {
-        stopReason = "SAFETY";
+        stopReason = "length";
         assertEquals(502, assertThrows(ResponseStatusException.class, () -> writer.write("x", List.of())).getStatusCode().value());
-        stopReason = "STOP";
+        stopReason = "stop";
         status = 400;
         assertEquals(502, assertThrows(ResponseStatusException.class, () -> writer.write("x", List.of())).getStatusCode().value());
         status = 429;
@@ -87,16 +88,25 @@ class ListingWriterTest {
     }
 
     @Test
-    void slowOrBusyModelIsReplacedByTheFallback() {
-        for (int failure : new int[]{-1, 429, 503, 404}) {
+    void slowOrBusyModelIsReplacedByTheTextModel() {
+        for (int failure : new int[]{-1, 413, 429, 498, 503, 404}) {
             firstModel = failure;
-            assertEquals("Yamaha R1 2021", writer.write("x", List.of()).title());
-            assertTrue(path.contains("/secours:"));
+            assertEquals("Yamaha R1 2021", writer.write("Marque : Yamaha", List.of(new byte[]{1})).title());
+            assertEquals("texte", request.path("model").asText());
+            assertEquals(1, request.at("/messages/1/content").size(), "Le modèle de secours ne lit pas les photos");
         }
     }
 
     @Test
+    void textModelIsNotUsedWhenOnlyPhotosDescribeTheListing() {
+        firstModel = 429;
+        assertEquals(503, assertThrows(ResponseStatusException.class,
+            () -> writer.write("Ville : Rabat", List.of(new byte[]{1}))).getStatusCode().value());
+        assertEquals("photos", request.path("model").asText());
+    }
+
+    @Test
     void disabledWithoutKey() {
-        assertFalse(new ListingWriter(" ", "gemini-helium", "secours", Duration.ofSeconds(2), "http://127.0.0.1:1").enabled());
+        assertFalse(new ListingWriter(" ", "photos", "texte", Duration.ofSeconds(2), "http://127.0.0.1:1").enabled());
     }
 }

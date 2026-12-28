@@ -2,6 +2,7 @@ package com.speedshift.api.dto;
 
 import java.math.BigDecimal;
 import java.util.List;
+import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -24,7 +25,8 @@ public class ListingDtos {
         @Size(max = 60) String fuel,
         @Size(max = 60) String transmission,
         @Size(max = 120) String city,
-        @NotNull @DecimalMin("0.01") BigDecimal price,
+        // Facultatif : sans prix, l'annonce affiche « Prix sur demande ».
+        @DecimalMin("0.01") @DecimalMax("9999999999") BigDecimal price,
         // 10 photos Cloudinary tiennent largement dans 4 000 caractères ; l'ancienne limite (8 Mo) permettait de remplir la base.
         @Size(max = 4000) String imageUrl,
         @Size(max = 2000) String description,

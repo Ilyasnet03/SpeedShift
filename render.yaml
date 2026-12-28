@@ -67,7 +67,7 @@ services:
       - key: VAPID_PRIVATE_KEY
         sync: false
       # Rédaction des annonces par IA (abonnés Pro). Vide = désactivée.
-      - key: GEMINI_API_KEY
+      - key: GROQ_API_KEY
         sync: false
       - key: JWT_SECRET
         generateValue: true

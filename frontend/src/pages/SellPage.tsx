@@ -320,7 +320,7 @@ function ListingForm({ editingId, initialDraftId: draftFromUrl, onDraftCreated }
       year: !parts && form.year ? Number(form.year) : undefined,
       mileage: !parts && form.mileage ? Number(form.mileage) : undefined,
       city: form.city.trim() || undefined,
-      price: Number(form.price),
+      price: numberOrNull(form.price),
       imageUrl: image,
       description: form.description.trim() || undefined,
       fuel: !parts ? form.fuel || undefined : undefined,
@@ -403,7 +403,7 @@ function ListingForm({ editingId, initialDraftId: draftFromUrl, onDraftCreated }
     : [];
   const uploading = photos.some((photo) => photo.state === 'uploading');
   const errorText = submitError instanceof ApiError
-    ? submitError.serverMessage ?? (submitError.status === 400 ? 'Vérifiez les champs obligatoires (titre, prix, photo) et réessayez.' : 'L’annonce n’a pas pu être enregistrée. Réessayez.')
+    ? submitError.serverMessage ?? (submitError.status === 400 ? 'Vérifiez les champs obligatoires (titre, photo) et réessayez.' : 'L’annonce n’a pas pu être enregistrée. Réessayez.')
     : submitError ? 'L’annonce n’a pas pu être enregistrée. Vérifiez votre connexion et réessayez.' : '';
 
   return (
@@ -478,8 +478,8 @@ function ListingForm({ editingId, initialDraftId: draftFromUrl, onDraftCreated }
             <input type="number" inputMode="numeric" min="0" value={form.mileage} onChange={(event) => updateField('mileage', event.target.value)} className="w-full rounded-xl border border-white/10 bg-[#0d0f10] p-3 text-white" />
           </label>
         </>)}
-        <label className="space-y-2 text-sm text-stone">Prix (DH) *
-          <input required type="number" inputMode="decimal" min="0.01" step="0.01" value={form.price} onChange={(event) => updateField('price', event.target.value)} className="w-full rounded-xl border border-white/10 bg-[#0d0f10] p-3 text-white" />
+        <label className="space-y-2 text-sm text-stone">Prix (DH)
+          <input type="number" inputMode="decimal" min="0.01" step="0.01" value={form.price} onChange={(event) => updateField('price', event.target.value)} placeholder="Vide : prix sur demande" className="w-full rounded-xl border border-white/10 bg-[#0d0f10] p-3 text-white" />
         </label>
         <label className="space-y-2 text-sm text-stone">Ville
           <CityCombobox value={form.city} onChange={(city) => updateField('city', city)} className="bg-[#0d0f10]" />

@@ -80,6 +80,22 @@ class ListingSearchIntegrationTest {
     }
 
     @Test
+    void listingsWithoutPriceComeLastInBothPriceSorts() {
+        save(listing("Chère", null, 2020, 900, 0, false, "published"));
+        Listing onRequest = listing("Sur demande", null, 2021, 1, 0, false, "published");
+        onRequest.setPrice(null);
+        save(onRequest);
+        save(listing("Bon marché", null, 2022, 100, 0, false, "published"));
+        assertEquals(List.of("Bon marché", "Chère", "Sur demande"),
+            titles(service.searchListings(Criteria.of(null, null, null, "price_asc"), 0, 24)));
+        assertEquals(List.of("Chère", "Bon marché", "Sur demande"),
+            titles(service.searchListings(Criteria.of(null, null, null, "price_desc"), 0, 24)));
+        // Un filtre de prix écarte les annonces sans prix.
+        assertEquals(List.of("Bon marché", "Chère"), titles(service.searchListings(
+            new Criteria(null, null, null, "price_asc", BigDecimal.ONE, null, null, null, null, null, null, null, null, false), 0, 24)));
+    }
+
+    @Test
     void individualBoostCountsAsPriority() {
         save(listing("Normale", null, 2025, 100, 0, false, "published"));
         Listing boosted = listing("Boostée", null, 2020, 100, 0, false, "published");

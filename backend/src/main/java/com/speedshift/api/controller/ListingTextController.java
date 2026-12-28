@@ -22,8 +22,8 @@ import java.util.Objects;
 @RequestMapping("/api/ai/listing-text")
 public class ListingTextController {
 
-    /** Au-delà, le coût monte sans améliorer le texte. */
-    private static final int MAX_PHOTOS = 4;
+    /** Avec trois photos, la demande dépasserait le quota par minute de l'offre gratuite de Groq. */
+    private static final int MAX_PHOTOS = 2;
     /** Les deux langues réunies tiennent dans les 2000 caractères d'une description. */
     private static final int MAX_DESCRIPTION = 990;
 

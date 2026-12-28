@@ -1168,5 +1168,8 @@
  "Arabe seul": "العربية فقط",
  "Rétablir mon texte": "استعادة نصي",
  "Relisez avant de publier : l’IA peut se tromper, et vous restez responsable de votre annonce.": "راجعه قبل النشر: قد يخطئ الذكاء الاصطناعي، وتبقى مسؤولًا عن إعلانك.",
- "Si vous utilisez la rédaction par IA (abonnés Pro), les photos et les informations saisies dans le formulaire sont envoyées à Google (service Gemini), qui peut les conserver 55 jours et, selon l’offre utilisée, les examiner pour améliorer ses services. N’y mettez pas de données personnelles inutiles.": "إذا استخدمت الكتابة بالذكاء الاصطناعي (مشتركو Pro)، تُرسل الصور والمعلومات المدخلة في الاستمارة إلى Google (خدمة Gemini) التي قد تحتفظ بها لمدة 55 يومًا، وقد تراجعها لتحسين خدماتها حسب الباقة المستخدمة. لا تضف بيانات شخصية غير ضرورية."
+ "Si vous utilisez la rédaction par IA (abonnés Pro), les photos et les informations saisies dans le formulaire sont envoyées à Groq (États-Unis), qui peut les conserver jusqu’à 30 jours en cas de panne ou d’abus. N’y mettez pas de données personnelles inutiles.": "إذا استخدمت الكتابة بالذكاء الاصطناعي (مشتركو Pro)، تُرسل الصور والمعلومات المدخلة في الاستمارة إلى Groq (الولايات المتحدة) التي قد تحتفظ بها لمدة تصل إلى 30 يومًا في حالة عطل أو إساءة استخدام. لا تضف بيانات شخصية غير ضرورية.",
+ "Prix sur demande": "السعر عند الطلب",
+ "Vide : prix sur demande": "اتركه فارغًا: السعر عند الطلب",
+ "Vérifiez les champs obligatoires (titre, photo) et réessayez.": "تحقق من الحقول الإلزامية (العنوان، الصورة) ثم أعد المحاولة."
 }

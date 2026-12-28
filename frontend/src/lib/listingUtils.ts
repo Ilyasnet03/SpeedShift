@@ -1,7 +1,10 @@
 import { whatsappUrl } from './whatsapp';
 
-export const formatPrice = (value: number | string) =>
-  `${new Intl.NumberFormat('fr-MA', { maximumFractionDigits: 0 }).format(Number(value))} DH`;
+/** Une annonce sans prix (facultatif) affiche « Prix sur demande ». */
+export const hasPrice = (value: number | string | null | undefined) => value != null && value !== '' && Number(value) > 0;
+
+export const formatPrice = (value: number | string | null | undefined) =>
+  hasPrice(value) ? `${new Intl.NumberFormat('fr-MA', { maximumFractionDigits: 0 }).format(Number(value))} DH` : 'Prix sur demande';
 
 export const getListingImages = (imageValue?: string | null): string[] => {
   if (!imageValue) return [];
@@ -83,7 +86,7 @@ export function timeAgo(value?: string | null) {
 
 export function buildWhatsAppUrl(phone: string | null | undefined, listing: any) {
   const details = [listing.brand, listing.model, listing.year].filter(Boolean).join(' ');
-  const message = `Bonjour, je suis intéressé(e) par votre annonce « ${listing.title} »${details ? ` (${details})` : ''} à ${formatPrice(listing.price)} sur SpeedShift. Est-elle toujours disponible ?`;
+  const message = `Bonjour, je suis intéressé(e) par votre annonce « ${listing.title} »${details ? ` (${details})` : ''}${hasPrice(listing.price) ? ` à ${formatPrice(listing.price)}` : ''} sur SpeedShift. Est-elle toujours disponible ?`;
   return whatsappUrl(phone, message);
 }
 
