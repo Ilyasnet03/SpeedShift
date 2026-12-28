@@ -182,7 +182,7 @@ Dans le formulaire d'annonce, les abonnés Pro et Pro+ (et les administrateurs) 
 
 - Créez une clé sur https://aistudio.google.com/api-keys, puis renseignez `GEMINI_API_KEY` sur le service `speedshift-api` (Render → Environment). Sans clé, le bouton n'apparaît pas.
 - Avec une clé payante, chaque rédaction est facturée par Google. Limite : 10 par compte et par jour (compteur remis à zéro au redémarrage de l'API). Fixez aussi un plafond de dépense dans Google AI Studio.
-- Le modèle par défaut est `gemini-helium` ; `GEMINI_MODEL` permet d'en choisir un autre.
+- Le modèle par défaut est `gemini-helium` ; `GEMINI_MODEL` permet d'en choisir un autre. S'il ne répond pas en 30 secondes, est saturé ou en panne, `gemini-3.5-flash-lite` prend le relais (`GEMINI_FALLBACK_MODEL`).
 - Avec l'offre gratuite, Google peut relire les photos et les textes et s'en servir pour améliorer ses produits. Avec l'offre payante, non. Préférez l'offre payante en production.
 
 ## Pages légales et cookies

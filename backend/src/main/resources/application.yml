@@ -65,6 +65,8 @@ app:
   ai:
     api-key: ${GEMINI_API_KEY:}
     model: ${GEMINI_MODEL:gemini-helium}
+    # Utilisé si le premier modèle est trop lent, saturé ou en panne.
+    fallback-model: ${GEMINI_FALLBACK_MODEL:gemini-3.5-flash-lite}
   google-analytics:
     property-id: ${GOOGLE_ANALYTICS_PROPERTY_ID:}
     credentials-json: ${GOOGLE_ANALYTICS_CREDENTIALS_JSON:}

@@ -11,6 +11,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 
@@ -25,6 +26,8 @@ class ListingWriterTest {
     private volatile String key;
     private volatile String path;
     private volatile int status = 200;
+    /** Panne du premier modèle seulement : code HTTP, ou -1 pour ne jamais répondre. */
+    private volatile int firstModel = 200;
     private volatile String stopReason = "STOP";
 
     @BeforeEach
@@ -34,6 +37,13 @@ class ListingWriterTest {
             request = json.readTree(exchange.getRequestBody());
             key = exchange.getRequestHeaders().getFirst("x-goog-api-key");
             path = exchange.getRequestURI().toString();
+            if (firstModel != 200 && path.contains("gemini-helium")) {
+                if (firstModel > 0) {
+                    exchange.sendResponseHeaders(firstModel, -1);
+                    exchange.close();
+                }
+                return;
+            }
             String text = json.writeValueAsString(Map.of("title", "Yamaha R1 2021", "french", "Moto bleue.", "arabic", "دراجة زرقاء."));
             byte[] body = (status == 200
                 ? json.writeValueAsString(Map.of("candidates", List.of(Map.of("finishReason", stopReason,
@@ -45,7 +55,7 @@ class ListingWriterTest {
             exchange.close();
         });
         server.start();
-        writer = new ListingWriter("test", "gemini-helium", "http://127.0.0.1:" + server.getAddress().getPort());
+        writer = new ListingWriter("test", "gemini-helium", "secours", Duration.ofSeconds(2), "http://127.0.0.1:" + server.getAddress().getPort());
     }
 
     @AfterEach
@@ -77,7 +87,16 @@ class ListingWriterTest {
     }
 
     @Test
+    void slowOrBusyModelIsReplacedByTheFallback() {
+        for (int failure : new int[]{-1, 429, 503, 404}) {
+            firstModel = failure;
+            assertEquals("Yamaha R1 2021", writer.write("x", List.of()).title());
+            assertTrue(path.contains("/secours:"));
+        }
+    }
+
+    @Test
     void disabledWithoutKey() {
-        assertFalse(new ListingWriter(" ", "gemini-helium", "http://127.0.0.1:1").enabled());
+        assertFalse(new ListingWriter(" ", "gemini-helium", "secours", Duration.ofSeconds(2), "http://127.0.0.1:1").enabled());
     }
 }

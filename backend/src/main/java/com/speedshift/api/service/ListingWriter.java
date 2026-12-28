@@ -20,6 +20,7 @@ import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 /** Rédige le titre et la description d'une annonce avec Gemini. Désactivé sans GEMINI_API_KEY. */
 @Component
@@ -53,16 +54,22 @@ public class ListingWriter {
     public record ListingText(String title, String french, String arabic) {}
 
     private final String apiKey;
-    private final URI endpoint;
+    private final List<String> models;
+    private final String baseUrl;
+    private final Duration timeout;
     private final ObjectMapper json = new ObjectMapper();
     private final HttpClient http = HttpClient.newBuilder()
         .connectTimeout(Duration.ofSeconds(5)).followRedirects(HttpClient.Redirect.NEVER).build();
 
     public ListingWriter(@Value("${app.ai.api-key:}") String apiKey,
                          @Value("${app.ai.model:gemini-helium}") String model,
+                         @Value("${app.ai.fallback-model:gemini-3.5-flash-lite}") String fallbackModel,
+                         @Value("${app.ai.timeout:30s}") Duration timeout,
                          @Value("${app.ai.base-url:https://generativelanguage.googleapis.com}") String baseUrl) {
         this.apiKey = apiKey == null ? "" : apiKey.trim();
-        this.endpoint = URI.create(baseUrl + "/v1beta/models/" + model.trim() + ":generateContent");
+        this.models = Stream.of(model, fallbackModel).map(String::trim).filter(name -> !name.isEmpty()).distinct().toList();
+        this.baseUrl = baseUrl;
+        this.timeout = timeout;
     }
 
     public boolean enabled() {
@@ -71,21 +78,47 @@ public class ListingWriter {
 
     public ListingText write(String facts, List<byte[]> jpegs) {
         if (!enabled()) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "La rédaction par IA n'est pas disponible.");
+        // Modèle lent, saturé ou en panne : on passe tout de suite au modèle de secours plutôt que de faire attendre le vendeur.
+        for (int i = 0; i < models.size() - 1; i++) {
+            try {
+                return call(models.get(i), facts, jpegs);
+            } catch (Unavailable exception) {
+                log.warn("Rédaction par IA : {} indisponible ({}), essai avec {}", models.get(i), exception.getMessage(), models.get(i + 1));
+            }
+        }
+        try {
+            return call(models.get(models.size() - 1), facts, jpegs);
+        } catch (Unavailable exception) {
+            log.warn("Rédaction par IA impossible avec {} : {}", models.get(models.size() - 1), exception.getMessage());
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Le service est très demandé. Réessayez dans une minute.");
+        }
+    }
+
+    /** Échec passager : un autre modèle peut réussir. */
+    private static class Unavailable extends Exception {
+        Unavailable(String message) {
+            super(message);
+        }
+    }
+
+    private ListingText call(String model, String facts, List<byte[]> jpegs) throws Unavailable {
         try {
             // La clé passe dans un en-tête, jamais dans l'adresse : elle n'apparaît donc pas dans les journaux.
-            HttpRequest request = HttpRequest.newBuilder(endpoint).timeout(Duration.ofSeconds(45))
+            HttpRequest request = HttpRequest.newBuilder(URI.create(baseUrl + "/v1beta/models/" + model + ":generateContent")).timeout(timeout)
                 .header("Content-Type", "application/json").header("x-goog-api-key", apiKey)
                 .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body(facts, jpegs)))).build();
+            long start = System.nanoTime();
             HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
-            // Surcharge passagère côté Google : un seul nouvel essai.
-            if (response.statusCode() == 503) response = http.send(request, HttpResponse.BodyHandlers.ofString());
+            log.info("Rédaction par IA : {} a répondu {} en {} ms", model, response.statusCode(), (System.nanoTime() - start) / 1_000_000);
             return read(response);
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
             throw failed();
-        } catch (IOException exception) {
-            log.warn("Rédaction par IA impossible : {}", exception.toString());
+        } catch (JsonProcessingException exception) {
+            log.warn("Rédaction par IA : réponse illisible de {}", model);
             throw failed();
+        } catch (IOException exception) {
+            throw new Unavailable(exception.toString());
         }
     }
 
@@ -100,16 +133,14 @@ public class ListingWriter {
             "contents", List.of(Map.of("role", "user", "parts", parts)),
             "generationConfig", Map.of(
                 "maxOutputTokens", 8000,
-                "thinkingConfig", Map.of("thinkingLevel", "LOW"),
+                "thinkingConfig", Map.of("thinkingLevel", "MINIMAL"),
                 "responseFormat", Map.of("text", Map.of("mimeType", "APPLICATION_JSON", "schema", SCHEMA))));
     }
 
-    private ListingText read(HttpResponse<String> response) throws JsonProcessingException {
+    private ListingText read(HttpResponse<String> response) throws JsonProcessingException, Unavailable {
         int status = response.statusCode();
-        if (status == 429 || status == 503) {
-            log.warn("Rédaction par IA : quota ou surcharge Gemini ({})", status);
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Le service est très demandé. Réessayez dans une minute.");
-        }
+        // 404 : modèle retiré par Google.
+        if (status == 404 || status == 429 || status >= 500) throw new Unavailable("HTTP " + status);
         JsonNode root = json.readTree(response.body());
         if (status != 200) {
             log.error("Rédaction par IA refusée par Gemini ({}) : {}", status, root.at("/error/message").asText());
