@@ -4,9 +4,11 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Check, Flag, Link2, MessageCircle, Share2, Star, Trash2 } from 'lucide-react';
 import {
   assetUrl,
+  deleteAgencyReview,
   deleteSellerReview,
   getAdminAudit,
   getAdminReports,
+  getAgencyReviews,
   getListing,
   getSellerReviews,
   getUnreadCount,
@@ -14,6 +16,7 @@ import {
   recordListingEvent,
   reportListing,
   resolveAdminReport,
+  saveAgencyReview,
   saveSellerReview,
   startConversation,
   thumbUrl
@@ -180,7 +183,7 @@ export function ReportButton({ listingId }: { listingId: number }) {
   );
 }
 
-function Stars({ value, onChange }: { value: number; onChange?: (value: number) => void }) {
+export function Stars({ value, onChange }: { value: number; onChange?: (value: number) => void }) {
   return (
     <span className="inline-flex gap-0.5">
       {[1, 2, 3, 4, 5].map((index) => (
@@ -192,21 +195,55 @@ function Stars({ value, onChange }: { value: number; onChange?: (value: number) 
   );
 }
 
+type ReviewTarget = { kind: 'seller' | 'agency'; id: number };
+
+const reviewApi = {
+  seller: { get: getSellerReviews, save: saveSellerReview, remove: deleteSellerReview },
+  agency: { get: getAgencyReviews, save: saveAgencyReview, remove: deleteAgencyReview }
+};
+
 export function SellerReviews({ sellerId }: { sellerId: number }) {
+  return <Reviews target={{ kind: 'seller', id: sellerId }} />;
+}
+
+export function AgencyReviews({ agencyId, className }: { agencyId: number; className?: string }) {
+  return <Reviews target={{ kind: 'agency', id: agencyId }} className={className} />;
+}
+
+/** Note moyenne et nombre d'avis, partagés avec la section des avis (même requête en cache). */
+export function useReviewSummary(target: ReviewTarget, enabled = true) {
+  const user = useAuthStore((state) => state.user);
+  return useQuery({ queryKey: [`${target.kind}-reviews`, target.id, user?.email], queryFn: () => reviewApi[target.kind].get(target.id), enabled });
+}
+
+/**
+ * Avis sur un vendeur ou une agence. Le formulaire n'apparaît qu'à ceux qui ont le droit de noter :
+ * ils ont contacté le vendeur par la messagerie, ou l'agence par WhatsApp, appel ou e-mail depuis SpeedShift.
+ */
+function Reviews({ target, className = card }: { target: ReviewTarget; className?: string }) {
   const t = useT();
   const user = useAuthStore((state) => state.user);
   const queryClient = useQueryClient();
+  const api = reviewApi[target.kind];
+  const key = [`${target.kind}-reviews`, target.id, user?.email];
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState('');
-  const { data, isLoading, isError, refetch } = useQuery({ queryKey: ['seller-reviews', sellerId, user?.email], queryFn: () => getSellerReviews(sellerId) });
-  const refresh = (response: unknown) => queryClient.setQueryData(['seller-reviews', sellerId, user?.email], response);
-  const save = useMutation({ mutationFn: () => saveSellerReview(sellerId, rating, comment), onSuccess: (response) => { refresh(response); setComment(''); } });
-  const remove = useMutation({ mutationFn: () => deleteSellerReview(sellerId), onSuccess: refresh });
+  const { data, isLoading, isError, refetch } = useReviewSummary(target);
+  const mine = data?.reviews.find((review) => review.mine);
+  const refresh = (response: unknown) => queryClient.setQueryData(key, response);
+  const save = useMutation({ mutationFn: () => api.save(target.id, rating, comment), onSuccess: (response) => { refresh(response); setComment(''); } });
+  const remove = useMutation({ mutationFn: () => api.remove(target.id), onSuccess: refresh });
 
+  // Avis déjà publié : le formulaire repart de la note et du commentaire existants.
+  useEffect(() => {
+    if (mine) { setRating(mine.rating); setComment(mine.comment ?? ''); }
+  }, [mine?.id, mine?.rating, mine?.comment]);
+
+  const agency = target.kind === 'agency';
   return (
-    <section className={card}>
+    <section className={className}>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h3 className="text-2xl uppercase text-white">{t('Avis sur le vendeur')}</h3>
+        <h3 className="text-2xl uppercase text-white">{agency ? t('Avis sur l’agence') : t('Avis sur le vendeur')}</h3>
         {data?.average != null && (
           <div className="flex items-center gap-2 text-sm text-white"><Stars value={data.average} /> {data.average.toFixed(1)} ({data.count})</div>
         )}
@@ -219,10 +256,10 @@ export function SellerReviews({ sellerId }: { sellerId: number }) {
         {data?.reviews.map((review) => (
           <div key={review.id} className="rounded-2xl border border-white/10 bg-black/20 p-3">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-sm font-medium text-white">{review.reviewerName}</span>
+              <span className="text-sm font-medium text-white" translate="no">{review.reviewerName}</span>
               <Stars value={review.rating} />
             </div>
-            {review.comment && <p className="mt-1 text-sm text-stone">{review.comment}</p>}
+            {review.comment && <p className="mt-1 text-sm text-stone" translate="no">{review.comment}</p>}
             {review.mine && (
               <button type="button" onClick={() => remove.mutate()} disabled={remove.isPending} className="mt-2 flex items-center gap-1 text-xs text-red-300">
                 <Trash2 size={12} /> {t('Supprimer mon avis')}
@@ -231,17 +268,23 @@ export function SellerReviews({ sellerId }: { sellerId: number }) {
           </div>
         ))}
       </div>
-      {user ? (
+      {!user ? (
+        <p className="mt-4 text-sm text-stone"><Link to="/login" className="text-ember">{t('Connectez-vous pour laisser un avis.')}</Link></p>
+      ) : data?.canReview ? (
         <form onSubmit={(event) => { event.preventDefault(); if (!save.isPending) save.mutate(); }} className="mt-4 space-y-3">
-          <div className="text-sm text-white">{t('Laisser un avis')}</div>
+          <div className="text-sm text-white">{mine ? t('Modifier mon avis') : t('Laisser un avis')}</div>
           <Stars value={rating} onChange={setRating} />
           <textarea value={comment} onChange={(event) => setComment(event.target.value)} maxLength={1000} rows={2} placeholder={t('Votre commentaire')} className={input} />
           {save.isError && <p role="alert" className="text-sm text-red-300">{save.error instanceof Error && save.error.message ? save.error.message : 'Erreur'}</p>}
-          <button type="submit" disabled={save.isPending} className={primaryBtn}>{t('Publier l\'avis')}</button>
+          <button type="submit" disabled={save.isPending} className={primaryBtn}>{mine ? t('Enregistrer') : t('Publier l\'avis')}</button>
         </form>
-      ) : (
-        <p className="mt-4 text-sm text-stone"><Link to="/login" className="text-ember">{t('Connectez-vous pour laisser un avis.')}</Link></p>
-      )}
+      ) : data ? (
+        <p className="mt-4 text-sm text-stone">
+          {agency
+            ? 'Vous pourrez noter cette agence après l’avoir contactée depuis la fiche d’un de ses véhicules (WhatsApp, appel ou e-mail).'
+            : 'Vous pourrez noter ce vendeur après l’avoir contacté par la messagerie SpeedShift.'}
+        </p>
+      ) : null}
     </section>
   );
 }
@@ -373,8 +416,10 @@ export function useUnreadCount(enabled: boolean, userEmail?: string) {
     queryKey: ['unread-count', userEmail],
     queryFn: () => getUnreadCount(),
     enabled,
-    refetchInterval: 10000,
-    refetchIntervalInBackground: true
+    // Rien en arrière-plan : un onglet oublié empêcherait la base Neon de s'endormir. Mise à jour au retour sur l'onglet.
+    refetchInterval: 30000,
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: 'always'
   });
 }
 

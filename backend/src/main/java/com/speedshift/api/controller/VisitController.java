@@ -33,13 +33,16 @@ public class VisitController {
         this.activityRepository = activityRepository;
     }
 
+    /** Une visite entière arrive en un seul envoi, au départ de la page : on accepte jusqu'à 4 heures. */
+    private static final int MAX_ACTIVE_SECONDS = 4 * 60 * 60;
+
     @PostMapping("/heartbeat")
     @Transactional
     public ResponseEntity<Void> heartbeat(@RequestBody HeartbeatRequest request, @AuthenticationPrincipal User user) {
         if (request.visitorId() == null || request.visitorId().isBlank() || request.visitorId().length() > 64 || request.seconds() == null) {
             return ResponseEntity.badRequest().build();
         }
-        long seconds = Math.min(Math.max(request.seconds(), 1), 60);
+        long seconds = Math.min(Math.max(request.seconds(), 1), MAX_ACTIVE_SECONDS);
         LocalDate today = LocalDate.now();
         VisitorActivity activity = activityRepository.findByVisitorIdAndDay(request.visitorId(), today)
             .orElseGet(() -> new VisitorActivity(request.visitorId(), null, today));

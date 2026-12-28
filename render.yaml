@@ -61,6 +61,11 @@ services:
         sync: false
       - key: GOOGLE_ANALYTICS_CREDENTIALS_JSON
         sync: false
+      # Notifications de messages : à générer une fois avec « node scripts/generate-vapid-keys.mjs ».
+      - key: VAPID_PUBLIC_KEY
+        sync: false
+      - key: VAPID_PRIVATE_KEY
+        sync: false
       - key: JWT_SECRET
         generateValue: true
       - key: FRONTEND_URL

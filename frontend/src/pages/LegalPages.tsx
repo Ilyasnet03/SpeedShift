@@ -92,6 +92,7 @@ const storageItems: [string, string][] = [
   ['speedshift-favorites, speedshift-compare', 'Mémoriser vos favoris et le comparateur sur cet appareil. Nécessaire.'],
   ['speedshift-visitor', 'Identifiant aléatoire pour les statistiques de fréquentation internes (pages vues, temps passé), conservées 90 jours.'],
   ['speedshift-boost-last-shown', 'Limiter l’affichage de l’offre Boost à une fois par heure.'],
+  ['speedshift-push', 'Savoir que cet appareil reçoit les notifications de messages. Créé uniquement si vous les activez.'],
   ['speedshift-consent', 'Mémoriser votre choix concernant Google Analytics.'],
   ['speedshift-splash (session)', 'Ne montrer l’animation d’ouverture qu’une fois par visite.'],
   ['Cookies Google Analytics (_ga…)', 'Mesure d’audience par Google. Déposés uniquement si vous acceptez.']
@@ -110,6 +111,7 @@ export function PrivacyPage() {
           <li><strong className="text-white">Compte</strong> : prénom, nom, e-mail, téléphone, mot de passe (stocké chiffré, jamais en clair), type de compte (particulier ou agence), code de parrainage.</li>
           <li><strong className="text-white">Annonces et vitrines</strong> : contenu, photos, prix, ville, coordonnées de contact affichées si vous le choisissez.</li>
           <li><strong className="text-white">Messagerie, avis et signalements</strong> : contenu des échanges et date.</li>
+          <li><strong className="text-white">Notifications</strong> : si vous les activez, adresse technique et clés de chiffrement fournies par votre navigateur, effacées à la déconnexion.</li>
           <li><strong className="text-white">Favoris et alertes</strong> : annonces mises en favori et critères des alertes de recherche, pour vous prévenir des nouvelles annonces et des baisses de prix.</li>
           <li><strong className="text-white">Navigation</strong> : pages consultées, consultations des annonces, temps de visite et identifiant aléatoire du navigateur.</li>
           <li><strong className="text-white">Mesure d’audience</strong> : données Google Analytics, seulement avec votre accord.</li>
@@ -119,7 +121,7 @@ export function PrivacyPage() {
         <p>Créer et sécuriser votre compte, publier et afficher les annonces, permettre le contact entre acheteurs et vendeurs, modérer la plateforme et lutter contre la fraude, gérer les offres payantes, envoyer les e-mails nécessaires (codes de vérification, réinitialisation du mot de passe), et produire des statistiques de fréquentation.</p>
       </Section>
       <Section title="Destinataires et sous-traitants">
-        <p>Vos données ne sont pas vendues. Le nom et les coordonnées choisies sont visibles par les visiteurs sur vos annonces. Les prestataires techniques suivants traitent des données pour notre compte : Render (hébergement, serveurs en Allemagne), Neon (base de données), Cloudinary (photos), Brevo (envoi des e-mails) et, avec votre accord, Google (mesure d’audience). Certains de ces prestataires sont situés hors du Maroc (Union européenne, États-Unis).</p>
+        <p>Vos données ne sont pas vendues. Le nom et les coordonnées choisies sont visibles par les visiteurs sur vos annonces. Les prestataires techniques suivants traitent des données pour notre compte : Render (hébergement, serveurs en Allemagne), Neon (base de données), Cloudinary (photos), Brevo (envoi des e-mails) et, avec votre accord, Google (mesure d’audience). Si vous activez les notifications de messages, elles transitent, chiffrées, par le service de votre navigateur (Google, Apple, Mozilla ou Microsoft). Certains de ces prestataires sont situés hors du Maroc (Union européenne, États-Unis).</p>
       </Section>
       <Section title="Durées de conservation">
         <ul className="list-disc space-y-1 pl-5">

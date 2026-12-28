@@ -69,6 +69,23 @@ public class EngagementController {
         return reviewService.deleteReview(sellerId, reviewer);
     }
 
+    /** Avis sur une agence de location : lecture publique, écriture réservée aux clients qui l'ont contactée. */
+    @GetMapping("/public/rental-agencies/{agencyId}/reviews")
+    public ReviewsResponse getAgencyReviews(@PathVariable Long agencyId, @AuthenticationPrincipal User viewer) {
+        return reviewService.getAgencyReviews(agencyId, viewer);
+    }
+
+    @PostMapping("/rental-agencies/{agencyId}/reviews")
+    public ReviewsResponse saveAgencyReview(@PathVariable Long agencyId, @Valid @RequestBody ReviewRequest request, @AuthenticationPrincipal User reviewer) {
+        limits.check(reviewer, com.speedshift.api.security.ActionLimiter.Action.REVIEW);
+        return reviewService.saveAgencyReview(agencyId, request, reviewer);
+    }
+
+    @DeleteMapping("/rental-agencies/{agencyId}/reviews")
+    public ReviewsResponse deleteAgencyReview(@PathVariable Long agencyId, @AuthenticationPrincipal User reviewer) {
+        return reviewService.deleteAgencyReview(agencyId, reviewer);
+    }
+
     @PostMapping("/listings/{id}/report")
     public ResponseEntity<Void> report(@PathVariable Long id, @Valid @RequestBody ReportRequest request, @AuthenticationPrincipal User reporter) {
         limits.check(reporter, com.speedshift.api.security.ActionLimiter.Action.REPORT);

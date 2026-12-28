@@ -166,6 +166,16 @@ Dans **Administration → Agences**, l’administrateur consulte les comptes, vi
 
 Paramètres : `category`, `city`, `query`, `sort` (`featured`, `newest`, `price_asc`, `price_desc`, `popular`), `priceMin`, `priceMax`, `yearMin`, `yearMax`, `mileageMax`, `fuel`, `transmission`, `availability`, `ids` (100 au plus, pour les favoris), `page` (à partir de 0) et `size` (24 par défaut, 60 au plus). La migration `V26` ajoute les index correspondants. Le Market charge 24 annonces puis propose « Voir plus ».
 
+## Notifications de nouveaux messages (Web Push)
+
+Quand un message arrive, l'API prévient les navigateurs du destinataire, même site fermé. Rien n'interroge la base régulièrement.
+
+1. Générez les clés une seule fois : `node scripts/generate-vapid-keys.mjs`.
+2. Renseignez `VAPID_PUBLIC_KEY` et `VAPID_PRIVATE_KEY` sur le service `speedshift-api` (Render → Environment). Ne les commitez jamais.
+3. Déployez l'API, puis le site.
+
+Sans ces clés, les notifications sont désactivées et le site ne les propose pas. L'utilisateur les active depuis la carte « Ne ratez aucune réponse » ou en ouvrant ses messages. Sur iPhone et iPad, elles ne fonctionnent qu'une fois le site ajouté à l'écran d'accueil (iOS 16.4 ou plus récent). En local, il faut le site compilé (`npm run build` puis `npm run preview`) : le service worker n'est pas installé par `npm run dev`.
+
 ## Pages légales et cookies
 
 Les pages `/cgu`, `/confidentialite` et `/mentions-legales` sont liées depuis le pied de page, et l'inscription demande d'accepter les CGU. **Avant la mise en ligne, complétez `frontend/src/lib/legal.ts`** (raison sociale, adresse, RC, ICE, numéro CNDP) : les champs vides s'affichent « [à compléter] ». Ces textes sont un modèle de départ à faire relire par un juriste.

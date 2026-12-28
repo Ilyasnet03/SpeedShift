@@ -46,10 +46,10 @@ class ListingEventServiceTest {
 
         assertEquals(45, service.statsFor(seller).get(0).views());
         seller.setPremiumUntil(Instant.now().plusSeconds(3600));
-        assertEquals(35, service.statsFor(seller).get(0).views());
+        assertEquals(45, service.statsFor(seller).get(0).views());
         seller.setPremiumUntil(Instant.now().minusSeconds(1));
         seller.setProUntil(Instant.now().plusSeconds(3600));
-        assertEquals(35, service.statsFor(seller).get(0).views());
+        assertEquals(45, service.statsFor(seller).get(0).views());
         seller.setProUntil(Instant.now().minusSeconds(1));
         assertEquals(45, service.statsFor(seller).get(0).views());
         verify(listings, times(4)).findBySellerIdOrderByCreatedAtDesc(1L);
@@ -98,9 +98,10 @@ class ListingEventServiceTest {
         assertEquals(3, stats.viewMultiplier());
         assertEquals(30, stats.adjustment());
         assertEquals(45, stats.views());
+        // Un abonnement ne change pas le multiplicateur : le compteur ne baisse pas quand le vendeur s'abonne.
         seller.setProUntil(Instant.now().plusSeconds(3600));
         var proStats = service.statsForListing(10L);
-        assertEquals(1, proStats.viewMultiplier());
-        assertEquals(35, proStats.views());
+        assertEquals(3, proStats.viewMultiplier());
+        assertEquals(45, proStats.views());
     }
 }

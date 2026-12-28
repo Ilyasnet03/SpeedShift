@@ -24,6 +24,14 @@ public class RentalEvent {
     private Type type;
     @Column(nullable = false)
     private LocalDateTime createdAt;
+    /** Utilisateur connecté à l'origine d'un contact (WhatsApp, appel, e-mail) ; null pour les visites et les anonymes. */
+    @Column(name = "user_id")
+    private Long userId;
 
-    public enum Type { VIEW, WHATSAPP, CALL, EMAIL }
+    public enum Type {
+        VIEW, WHATSAPP, CALL, EMAIL;
+
+        /** Types qui comptent comme une prise de contact avec l'agence. */
+        public static final java.util.Set<Type> CONTACTS = java.util.EnumSet.of(WHATSAPP, CALL, EMAIL);
+    }
 }

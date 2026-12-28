@@ -314,6 +314,67 @@ class RentalIntegrationTest {
         }
     }
 
+    @Test
+    void onlyClientsWhoContactedAnAgencyCanReviewIt() throws Exception {
+        User owner = createUser("review-agency-owner@example.test", User.Role.AGENCY);
+        User client = createUser("review-agency-client@example.test", User.Role.CLIENT);
+        User browser = createUser("review-agency-browser@example.test", User.Role.CLIENT);
+        String ownerToken = token(owner), clientToken = token(client), browserToken = token(browser);
+        long agencyId = body(mvc.perform(put("/api/agency").header("Authorization", ownerToken).contentType(MediaType.APPLICATION_JSON).content("""
+            {"name":"Avis Rent","logo":"/uploads/avis.jpg","phone":"+212612345678","email":"avis@example.test","city":"Rabat","address":"Rue 2","description":"Agence"}
+            """)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).get("id").asLong();
+        long vehicleId = body(mvc.perform(post("/api/agency/vehicles").header("Authorization", ownerToken).contentType(MediaType.APPLICATION_JSON).content("""
+            {"title":"Clio","brand":"Renault","model":"Clio","year":2023,"category":"Citadine","dailyPrice":300,
+             "fuel":"Diesel","transmission":"Manuelle","status":"ACTIVE","photos":["/uploads/clio.jpg"]}
+            """)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).get("id").asLong();
+        String review = "{\"rating\":4,\"comment\":\"Voiture propre, remise rapide\"}";
+        String reviews = "/api/public/rental-agencies/" + agencyId + "/reviews";
+
+        // Lecture publique, sans droit de noter tant qu'il n'y a pas eu de contact.
+        JsonNode anonymous = body(mvc.perform(get(reviews)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertEquals(0, anonymous.get("count").asInt());
+        assertFalse(anonymous.get("canReview").asBoolean());
+        assertFalse(reviewsFor(reviews, clientToken).get("canReview").asBoolean());
+        mvc.perform(post("/api/rental-agencies/" + agencyId + "/reviews").contentType(MediaType.APPLICATION_JSON).content(review))
+            .andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/rental-agencies/" + agencyId + "/reviews").header("Authorization", clientToken)
+            .contentType(MediaType.APPLICATION_JSON).content(review)).andExpect(status().isForbidden());
+
+        // Ouvrir la fiche ne suffit pas ; un contact anonyme non plus.
+        mvc.perform(post("/api/public/rentals/" + vehicleId + "/events").header("Authorization", browserToken)
+            .contentType(MediaType.APPLICATION_JSON).content("{\"type\":\"VIEW\"}")).andExpect(status().isNoContent());
+        mvc.perform(post("/api/public/rentals/" + vehicleId + "/events")
+            .contentType(MediaType.APPLICATION_JSON).content("{\"type\":\"WHATSAPP\"}")).andExpect(status().isNoContent());
+        mvc.perform(post("/api/rental-agencies/" + agencyId + "/reviews").header("Authorization", browserToken)
+            .contentType(MediaType.APPLICATION_JSON).content(review)).andExpect(status().isForbidden());
+
+        // Un contact WhatsApp depuis un compte connecté ouvre le droit de noter.
+        mvc.perform(post("/api/public/rentals/" + vehicleId + "/events").header("Authorization", clientToken)
+            .contentType(MediaType.APPLICATION_JSON).content("{\"type\":\"WHATSAPP\"}")).andExpect(status().isNoContent());
+        assertTrue(reviewsFor(reviews, clientToken).get("canReview").asBoolean());
+        JsonNode saved = body(mvc.perform(post("/api/rental-agencies/" + agencyId + "/reviews").header("Authorization", clientToken)
+            .contentType(MediaType.APPLICATION_JSON).content(review)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertEquals(1, saved.get("count").asInt());
+        assertEquals(4.0, saved.get("average").asDouble());
+        assertTrue(saved.get("reviews").get(0).get("mine").asBoolean());
+
+        // L'agence ne peut pas se noter elle-même ; une agence inconnue renvoie 404.
+        assertFalse(reviewsFor(reviews, ownerToken).get("canReview").asBoolean());
+        mvc.perform(post("/api/rental-agencies/" + agencyId + "/reviews").header("Authorization", ownerToken)
+            .contentType(MediaType.APPLICATION_JSON).content(review)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/public/rental-agencies/999999/reviews")).andExpect(status().isNotFound());
+
+        // Suppression par son auteur.
+        JsonNode afterDelete = body(mvc.perform(delete("/api/rental-agencies/" + agencyId + "/reviews").header("Authorization", clientToken))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertEquals(0, afterDelete.get("count").asInt());
+        assertTrue(afterDelete.get("canReview").asBoolean());
+    }
+
+    private JsonNode reviewsFor(String url, String bearer) throws Exception {
+        return body(mvc.perform(get(url).header("Authorization", bearer)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+    }
+
     private JsonNode findAgency(String adminToken, Long id) throws Exception {
         JsonNode agencies = body(mvc.perform(get("/api/admin/agencies").header("Authorization", adminToken))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());

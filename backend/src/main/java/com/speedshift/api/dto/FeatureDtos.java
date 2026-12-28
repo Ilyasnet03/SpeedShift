@@ -22,7 +22,8 @@ public final class FeatureDtos {
 
     public record ReviewItem(Long id, String reviewerName, Integer rating, String comment, LocalDateTime createdAt, boolean mine) {}
 
-    public record ReviewsResponse(Double average, int count, List<ReviewItem> reviews) {}
+    /** {@code canReview} : le lecteur connecté peut publier (ou modifier) un avis ; faux pour soi-même ou sans contact préalable. */
+    public record ReviewsResponse(Double average, int count, List<ReviewItem> reviews, boolean canReview) {}
 
     public record ReportRequest(
         @NotBlank @Pattern(regexp = "SCAM|FAKE|INAPPROPRIATE|DUPLICATE|SOLD|OTHER") String reason,

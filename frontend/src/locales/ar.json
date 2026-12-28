@@ -1061,7 +1061,7 @@
  "[à compléter]": "[يُستكمل لاحقًا]",
  ". Déclaration CNDP :": ". تصريح CNDP:",
  "Déclaration CNDP :": "تصريح CNDP:",
- "Vos données ne sont pas vendues. Le nom et les coordonnées choisies sont visibles par les visiteurs sur vos annonces. Les prestataires techniques suivants traitent des données pour notre compte : Render (hébergement, serveurs en Allemagne), Neon (base de données), Cloudinary (photos), Brevo (envoi des e-mails) et, avec votre accord, Google (mesure d’audience). Certains de ces prestataires sont situés hors du Maroc (Union européenne, États-Unis).": "لا تُباع بياناتك. الاسم ومعلومات الاتصال التي تختارها مرئية للزوار في إعلاناتك. يعالج مقدمو الخدمات التقنية التالون البيانات لحسابنا: Render (الاستضافة، خوادم في ألمانيا)، Neon (قاعدة البيانات)، Cloudinary (الصور)، Brevo (إرسال الرسائل الإلكترونية)، و Google (قياس الجمهور) بموافقتك. يوجد بعض هؤلاء خارج المغرب (الاتحاد الأوروبي، الولايات المتحدة).",
+ "Vos données ne sont pas vendues. Le nom et les coordonnées choisies sont visibles par les visiteurs sur vos annonces. Les prestataires techniques suivants traitent des données pour notre compte : Render (hébergement, serveurs en Allemagne), Neon (base de données), Cloudinary (photos), Brevo (envoi des e-mails) et, avec votre accord, Google (mesure d’audience). Si vous activez les notifications de messages, elles transitent, chiffrées, par le service de votre navigateur (Google, Apple, Mozilla ou Microsoft). Certains de ces prestataires sont situés hors du Maroc (Union européenne, États-Unis).": "لا تُباع بياناتك. الاسم ومعلومات الاتصال التي تختارها مرئية للزوار في إعلاناتك. يعالج مقدمو الخدمات التقنية التالون البيانات لحسابنا: Render (الاستضافة، خوادم في ألمانيا)، Neon (قاعدة البيانات)، Cloudinary (الصور)، Brevo (إرسال الرسائل الإلكترونية)، و Google (قياس الجمهور) بموافقتك. يوجد بعض هؤلاء خارج المغرب (الاتحاد الأوروبي، الولايات المتحدة). إذا فعّلت إشعارات الرسائل، فإنها تمر مشفّرة عبر خدمة متصفحك (Google أو Apple أو Mozilla أو Microsoft).",
  ". Nous vérifions que la demande vient bien du titulaire du compte, puis nous le supprimons sous 7 jours au plus et vous le confirmons par e-mail.": ". نتحقق من أن الطلب صادر فعلًا عن صاحب الحساب، ثم نحذفه خلال 7 أيام على الأكثر ونؤكد لك ذلك عبر البريد الإلكتروني.",
  "# à # caractères : lettres, chiffres et tirets, avec au moins une lettre.": "من # إلى # حرفًا: حروف وأرقام وشرطات، مع حرف واحد على الأقل.",
  "Badge Premium sur le profil et les annonces": "شارة Premium على الملف الشخصي والإعلانات",
@@ -1116,5 +1116,14 @@
  "Vitrine d’exemple. Des voitures économiques pour la ville et des SUV pour l’Atlas, kilométrage illimité.": "واجهة نموذجية. سيارات اقتصادية للمدينة وسيارات رباعية الدفع للأطلس، بدون حدود للكيلومترات.",
  "Vitrine d’exemple. Location courte et longue durée pour particuliers et professionnels.": "واجهة نموذجية. كراء قصير وطويل الأمد للأفراد والمهنيين.",
  "Vitrine d’exemple. Un parc Dacia et Renault entretenu, idéal pour visiter la médina et le Moyen Atlas.": "واجهة نموذجية. أسطول داسيا ورونو بصيانة جيدة، مثالي لزيارة المدينة القديمة والأطلس المتوسط.",
- "Vitrine d’exemple. Véhicules disponibles au port Tanger Ville et à l’aéroport Ibn Battouta.": "واجهة نموذجية. سيارات متاحة في ميناء طنجة المدينة ومطار ابن بطوطة."
+ "Vitrine d’exemple. Véhicules disponibles au port Tanger Ville et à l’aéroport Ibn Battouta.": "واجهة نموذجية. سيارات متاحة في ميناء طنجة المدينة ومطار ابن بطوطة.",
+ "Avis sur l’agence": "تقييمات الوكالة",
+ "Modifier mon avis": "تعديل تقييمي",
+ "Vous pourrez noter cette agence après l’avoir contactée depuis la fiche d’un de ses véhicules (WhatsApp, appel ou e-mail).": "يمكنك تقييم هذه الوكالة بعد التواصل معها من صفحة إحدى سياراتها (واتساب أو مكالمة أو بريد إلكتروني).",
+ "Vous pourrez noter ce vendeur après l’avoir contacté par la messagerie SpeedShift.": "يمكنك تقييم هذا البائع بعد التواصل معه عبر رسائل SpeedShift.",
+ "(# avis)": "(# تقييمات)",
+ "Contactez d'abord cette agence depuis SpeedShift (WhatsApp, appel ou e-mail) pour pouvoir lui laisser un avis.": "تواصل أولاً مع هذه الوكالة من SpeedShift (واتساب أو مكالمة أو بريد إلكتروني) لتتمكن من تقييمها.",
+ "Contactez d'abord ce vendeur par la messagerie SpeedShift pour pouvoir lui laisser un avis.": "تواصل أولاً مع هذا البائع عبر رسائل SpeedShift لتتمكن من تقييمه.",
+ "Savoir que cet appareil reçoit les notifications de messages. Créé uniquement si vous les activez.": "معرفة أن هذا الجهاز يتلقى إشعارات الرسائل. يُنشأ فقط إذا فعّلتها.",
+ ": si vous les activez, adresse technique et clés de chiffrement fournies par votre navigateur, effacées à la déconnexion.": ": إذا فعّلتها، العنوان التقني ومفاتيح التشفير التي يوفرها متصفحك، وتُحذف عند تسجيل الخروج."
 }

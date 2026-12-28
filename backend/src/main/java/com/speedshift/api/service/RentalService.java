@@ -170,7 +170,7 @@ public class RentalService {
 
     /** Enregistre une interaction publique (fiche ouverte, WhatsApp, appel, e-mail) pour les statistiques de l'agence. */
     @Transactional
-    public void recordEvent(Long vehicleId, RentalEvent.Type type) {
+    public void recordEvent(Long vehicleId, RentalEvent.Type type, User user) {
         RentalVehicle vehicle = vehicles.findById(vehicleId)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Véhicule introuvable."));
         RentalEvent event = new RentalEvent();
@@ -178,6 +178,8 @@ public class RentalService {
         event.setAgencyId(vehicle.getAgency().getId());
         event.setType(type);
         event.setCreatedAt(LocalDateTime.now());
+        // On ne retient l'utilisateur que pour les prises de contact : c'est ce qui ouvre le droit de noter l'agence.
+        if (user != null && RentalEvent.Type.CONTACTS.contains(type)) event.setUserId(user.getId());
         events.save(event);
     }
 

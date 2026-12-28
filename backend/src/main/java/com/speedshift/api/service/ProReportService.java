@@ -62,7 +62,7 @@ public class ProReportService {
             for (Object[] row : events.countByTypeBetween(ids, from, to)) byType.put((String) row[0], (Long) row[1]);
         }
         // Même mode de calcul des vues que les statistiques du tableau de bord vendeur.
-        long views = byType.getOrDefault("VIEW", 0L) * ListingEventService.viewMultiplier(seller, Instant.now());
+        long views = byType.getOrDefault("VIEW", 0L) * ListingEventService.viewMultiplier(seller);
         long whatsapp = byType.getOrDefault("WHATSAPP", 0L);
         long calls = byType.getOrDefault("CALL", 0L);
         long messages = conversations.countBySellerIdAndCreatedAtGreaterThanEqualAndCreatedAtLessThan(seller.getId(), from, to);

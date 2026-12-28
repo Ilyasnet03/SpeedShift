@@ -10,6 +10,7 @@ import { isFestiveSeason } from '../../lib/festive';
 import { ChristmasLights, SantaRider, useFestiveFavicon } from '../Festive';
 import { NotificationLink } from '../../Notifications';
 import { LanguageSwitcher, useUnreadCount } from '../../features';
+import { enableMessageNotifications } from '../../lib/push';
 
 export const appNavItems = [
   { label: 'Favoris', to: '/favorites' },
@@ -29,12 +30,6 @@ function SantaHat() {
       <circle className="santa-hat__pompom" cx="28.5" cy="13" r="3.2" />
     </svg>
   );
-}
-
-export function enableMessageNotifications() {
-  if ('Notification' in window && Notification.permission === 'default') {
-    void Notification.requestPermission();
-  }
 }
 
 export function Header({ theme, onToggleTheme }: { theme: 'dark' | 'light'; onToggleTheme: () => void }) {
@@ -106,7 +101,7 @@ export function Header({ theme, onToggleTheme }: { theme: 'dark' | 'light'; onTo
               <>
                 <div className="flex items-center gap-1.5" role="group" aria-label={t('Navigation rapide')}>
                   <HeaderIconLink to="/favorites" icon={Heart} label={t('Favoris')} />
-                  <HeaderIconLink to="/messages" icon={MessageCircle} label={t('Messages')} badge={unreadCount} onClick={enableMessageNotifications} />
+                  <HeaderIconLink to="/messages" icon={MessageCircle} label={t('Messages')} badge={unreadCount} onClick={() => void enableMessageNotifications()} />
                   <NotificationLink />
                   {compareCount > 0 && <HeaderIconLink to="/compare" icon={GitCompareArrows} label={t('Comparateur')} badge={compareCount} neutralBadge />}
                   {user.role === 'ADMIN' && <HeaderIconLink to="/admin" icon={ShieldCheck} label={t('Administration')} shortLabel={t('Admin')} />}
@@ -148,7 +143,7 @@ export function Header({ theme, onToggleTheme }: { theme: 'dark' | 'light'; onTo
             <nav aria-label="Navigation mobile" className="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-4">
               {isAdminPage && <div className="admin-header__menu-language"><LanguageSwitcher /></div>}
               {navItems.map((item) => (
-                <NavLink key={item.to} to={item.to} end={item.to === '/'} className="rounded-xl px-3 py-2 text-sm text-stone hover:bg-white/5" onClick={() => { if (item.to === '/messages') enableMessageNotifications(); setMenuOpen(false); }}>
+                <NavLink key={item.to} to={item.to} end={item.to === '/'} className="rounded-xl px-3 py-2 text-sm text-stone hover:bg-white/5" onClick={() => { if (item.to === '/messages') void enableMessageNotifications(); setMenuOpen(false); }}>
                   {navLabel(item)}
                 </NavLink>
               ))}

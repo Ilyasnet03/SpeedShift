@@ -9,6 +9,7 @@ import { whatsappUrl } from '../lib/whatsapp';
 import { AgencyBadge } from '../lib/agencyPlans';
 import { AgencyLogo, DemoBadge, DemoNotice, EASE, VehicleCard, VehicleCardSkeleton, VehicleSheet, WhatsAppIcon, dh } from './shared';
 import { demoStore } from './demoAgencies';
+import { AgencyReviews, Stars, useReviewSummary } from '../features';
 import { Contours } from './RouteMap';
 import { LoginToContact, useCanContact } from '../components/LoginToContact';
 
@@ -21,6 +22,7 @@ export function RentalStorePage() {
   const demo = useMemo(() => demoStore(id), [id]);
   const query = useQuery({ queryKey: ['rental-store', id], queryFn: () => getRentalStore(id), retry: false, enabled: !demo });
   const data = demo ?? query.data;
+  const reviews = useReviewSummary({ kind: 'agency', id: Number(id) }, !demo && /^\d+$/.test(id));
   const [category, setCategory] = useState('');
   const [selected, setSelected] = useState<RentalVehicle | null>(null);
   const vehicles = data?.vehicles ?? [];
@@ -64,6 +66,12 @@ export function RentalStorePage() {
               <h1 className="rx-store-hero__name">{agency.name}</h1>
               {demo ? <DemoBadge /> : <AgencyBadge plan={agency.plan} size="md" />}
             </div>
+            {reviews.data?.average != null && (
+              <a href="#agency-reviews" className="rx-store-hero__rating">
+                <Stars value={reviews.data.average} /> <strong>{reviews.data.average.toFixed(1)}</strong>
+                <span>{`(${reviews.data.count} avis)`}</span>
+              </a>
+            )}
             <p className="rx-store-hero__address"><MapPin size={14} aria-hidden="true" />{agency.address}, {agency.city}</p>
             <dl className="rx-store-hero__facts">
               <div><dt>Véhicules disponibles</dt><dd className="tabular">{vehicles.length}</dd></div>
@@ -112,6 +120,8 @@ export function RentalStorePage() {
           </div>
         )}
       </section>
+
+      {!demo && <div id="agency-reviews"><AgencyReviews agencyId={agency.id} className="rx-reviews" /></div>}
 
       <VehicleSheet vehicle={selected} onClose={() => setSelected(null)} />
     </div>

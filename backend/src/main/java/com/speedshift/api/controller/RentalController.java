@@ -30,10 +30,14 @@ public class RentalController {
 
     /** Statistiques des agences : une interaction de chaque type par visiteur et par véhicule toutes les 30 minutes. */
     @PostMapping("/public/rentals/{id}/events")
-    public ResponseEntity<Void> event(@PathVariable Long id, @Valid @RequestBody RentalEventRequest request, HttpServletRequest http) {
-        String key = "rental-event:" + RateLimitFilter.clientIp(http) + ":" + id + ":" + request.type();
+    public ResponseEntity<Void> event(@PathVariable Long id, @Valid @RequestBody RentalEventRequest request, HttpServletRequest http,
+                                      @AuthenticationPrincipal User user) {
+        // Un compte connecté a son propre compteur : son contact est bien enregistré même si un visiteur anonyme
+        // de la même adresse IP vient d'ouvrir le même véhicule.
+        String who = user != null ? "user-" + user.getId() : RateLimitFilter.clientIp(http);
+        String key = "rental-event:" + who + ":" + id + ":" + request.type();
         if (rateLimiter.tryAcquire(key, 1, Duration.ofMinutes(30)) == 0) {
-            rentals.recordEvent(id, request.type());
+            rentals.recordEvent(id, request.type(), user);
         }
         return ResponseEntity.noContent().build();
     }

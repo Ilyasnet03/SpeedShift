@@ -1,44 +1,46 @@
-import {
-  type KeyboardEvent,
-  type PointerEvent,
-  type WheelEvent,
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState
-} from 'react';
+import { type KeyboardEvent, type PointerEvent, type WheelEvent, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import {
-  animate,
-  motion,
-  type MotionValue,
-  useMotionValue,
-  useMotionValueEvent,
-  useReducedMotion,
-  useTransform
-} from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { useQueries } from '@tanstack/react-query';
-import { ChevronDown, ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { ChevronDown, X } from 'lucide-react';
 import logoSpeedshift from '../assets/logo-speedshift.jpeg';
 import { getListings } from '../services/api';
 import { categoryFor, MARKET_CATEGORIES, type MarketCategory } from '../lib/categories';
 
 const COUNT = MARKET_CATEGORIES.length;
 const STEP = 360 / COUNT;
-/** Ressort des rotations : rapide, sans rebond visible. */
-const SPRING = { type: 'spring', stiffness: 260, damping: 32, mass: 0.9 } as const;
+/** Rayons en % de la roue (viewBox 0–100) : anneau des secteurs et cercle des vignettes. */
+const RING_INNER = 30;
+const RING_OUTER = 49;
+const BUBBLE_RADIUS = 39;
 
 const imageOf = (item: MarketCategory) => item.image ?? logoSpeedshift;
-const wrapIndex = (index: number) => ((index % COUNT) + COUNT) % COUNT;
-/** Angle ramené dans [-180, 180]. */
-const wrapAngle = (angle: number) => ((((angle + 180) % 360) + 360) % 360) - 180;
+
+/** Angle (degrés, 0 = en haut, sens horaire) du centre du secteur `index`. */
+const angleOf = (index: number) => index * STEP;
+
+function polar(radius: number, angleDeg: number) {
+  const rad = ((angleDeg - 90) * Math.PI) / 180;
+  return { x: 50 + radius * Math.cos(rad), y: 50 + radius * Math.sin(rad) };
+}
+
+function sectorPath(index: number) {
+  const gap = 1.6;
+  const start = angleOf(index) - STEP / 2 + gap / 2;
+  const end = angleOf(index) + STEP / 2 - gap / 2;
+  const a = polar(RING_OUTER, start);
+  const b = polar(RING_OUTER, end);
+  const c = polar(RING_INNER, end);
+  const d = polar(RING_INNER, start);
+  const large = end - start > 180 ? 1 : 0;
+  return `M${a.x} ${a.y} A${RING_OUTER} ${RING_OUTER} 0 ${large} 1 ${b.x} ${b.y} L${c.x} ${c.y} A${RING_INNER} ${RING_INNER} 0 ${large} 0 ${d.x} ${d.y}Z`;
+}
 
 /**
- * Sélecteur de catégorie en roue 3D : un bouton ouvre un plateau tournant où
- * chaque catégorie est une carte. On fait tourner la roue en glissant (avec
- * élan), à la molette, aux flèches du clavier ou avec les boutons ‹ ›, puis on
- * valide en touchant la carte de face, avec Entrée ou le bouton « Voir ».
+ * Sélecteur de catégorie en roue : un bouton ouvre un anneau de véhicules.
+ * Le véhicule visé passe au premier plan au centre ; on le change en pointant
+ * (souris ou doigt) autour de l'anneau, à la molette ou aux flèches du clavier,
+ * puis on confirme d'un clic sur le véhicule visé, au centre, ou avec Entrée.
  */
 export function CategoryWheel({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   const [open, setOpen] = useState(false);
@@ -72,17 +74,14 @@ export function CategoryWheel({ value, onChange }: { value: string; onChange: (v
 
 function WheelOverlay({ value, onClose, onChoose }: { value: string; onClose: () => void; onChoose: (value: string) => void }) {
   const reducedMotion = useReducedMotion();
-  const startIndex = Math.max(0, MARKET_CATEGORIES.findIndex((item) => item.value === value));
-  /** Rotation de la roue en degrés, non bornée (la carte i est de face quand rotation = i × STEP). */
-  const rotation = useMotionValue(startIndex * STEP);
-  /** Demi-largeur de l'orbite en pixels, mesurée sur la scène. */
-  const radius = useMotionValue(260);
-  const [focused, setFocused] = useState(startIndex);
-  const stageRef = useRef<HTMLDivElement>(null);
+  const [focused, setFocused] = useState(() => Math.max(0, MARKET_CATEGORIES.findIndex((item) => item.value === value)));
+  const wheelRef = useRef<HTMLDivElement>(null);
+  const listboxRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const optionId = (index: number) => `${titleId}-option-${index}`;
   const item = MARKET_CATEGORIES[focused];
-  const drag = useRef<{ x: number; rotation: number; moved: boolean; samples: { t: number; x: number }[] } | null>(null);
+  /** Secteur visé au moment de l'appui : au doigt, le 1er appui montre le véhicule, le 2e le choisit. */
+  const press = useRef<{ type: string; focusedBefore: number; onCenter: boolean; startX: number } | null>(null);
   const lastPointerType = useRef('mouse');
   const wheelDelta = useRef({ sum: 0, last: 0 });
 
@@ -96,88 +95,56 @@ function WheelOverlay({ value, onClose, onChoose }: { value: string; onClose: ()
     }))
   });
 
-  // La carte de face suit la rotation ; React ne se remet à jour qu'au changement de carte.
-  useMotionValueEvent(rotation, 'change', (latest) => {
-    const index = wrapIndex(Math.round(latest / STEP));
-    setFocused((previous) => (previous === index ? previous : index));
-  });
-
-  // Petite vibration à chaque carte qui passe de face au doigt (Android ; ignoré ailleurs).
+  // Petite vibration à chaque changement de véhicule au doigt (Android ; ignoré ailleurs).
   useEffect(() => {
-    if (lastPointerType.current === 'touch' && 'vibrate' in navigator) navigator.vibrate(6);
+    if (lastPointerType.current === 'touch' && 'vibrate' in navigator) navigator.vibrate(8);
   }, [focused]);
 
   useEffect(() => {
-    stageRef.current?.focus();
+    listboxRef.current?.focus();
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => { document.body.style.overflow = previousOverflow; };
   }, []);
 
-  useLayoutEffect(() => {
-    const stage = stageRef.current;
-    if (!stage) return;
-    const measure = () => radius.set(Math.min(stage.clientWidth * 0.34, 330));
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(stage);
-    return () => observer.disconnect();
-  }, [radius]);
+  const move = (delta: number) => setFocused((index) => (index + delta + COUNT) % COUNT);
 
-  const spinTo = (target: number) => {
-    if (reducedMotion) rotation.set(target);
-    else animate(rotation, target, SPRING);
-  };
-  const move = (delta: number) => spinTo((Math.round(rotation.get() / STEP) + delta) * STEP);
-  const goTo = (index: number) => {
-    const currentRotation = rotation.get();
-    spinTo(currentRotation + wrapAngle(index * STEP - currentRotation));
-  };
-
-  /** Pixels de glissé pour passer d'une carte à la suivante. */
-  const pixelsPerStep = () => Math.max(90, 2 * radius.get() * Math.sin((STEP * Math.PI) / 360));
-
-  const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
-    if (event.button !== 0) return;
-    lastPointerType.current = event.pointerType;
-    rotation.stop();
-    drag.current = { x: event.clientX, rotation: rotation.get(), moved: false, samples: [{ t: event.timeStamp, x: event.clientX }] };
+  /** Secteur visé par le pointeur, ou null s'il est au centre ou hors de la roue. */
+  const indexAt = (clientX: number, clientY: number) => {
+    const rect = wheelRef.current?.getBoundingClientRect();
+    if (!rect) return null;
+    const dx = clientX - (rect.left + rect.width / 2);
+    const dy = clientY - (rect.top + rect.height / 2);
+    const distance = Math.hypot(dx, dy) / (rect.width / 2);
+    if (distance < (RING_INNER / 50) * 0.85 || distance > 1.08) return null;
+    const angle = ((Math.atan2(dy, dx) * 180) / Math.PI + 90 + 360) % 360;
+    return Math.round(angle / STEP) % COUNT;
   };
 
   const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
-    const state = drag.current;
-    if (!state) return;
-    const dx = event.clientX - state.x;
-    if (!state.moved && Math.abs(dx) > 6) {
-      state.moved = true;
-      event.currentTarget.setPointerCapture(event.pointerId);
+    if (event.pointerType === 'mouse' || event.buttons > 0) {
+      const index = indexAt(event.clientX, event.clientY);
+      if (index !== null) setFocused(index);
     }
-    if (!state.moved) return;
-    rotation.set(state.rotation - (dx / pixelsPerStep()) * STEP);
-    state.samples.push({ t: event.timeStamp, x: event.clientX });
-    if (state.samples.length > 6) state.samples.shift();
   };
 
-  const endDrag = (event: PointerEvent<HTMLDivElement>) => {
-    const state = drag.current;
-    drag.current = null;
-    if (!state) return;
-    if (!state.moved) {
-      // Simple appui : la carte touchée vient de face, ou est choisie si elle l'était déjà.
-      const card = (event.target as HTMLElement).closest<HTMLElement>('[data-index]');
-      if (!card) return;
-      const index = Number(card.dataset.index);
-      if (index === focused) onChoose(MARKET_CATEGORIES[index].value);
-      else goTo(index);
-      return;
+  const isOnCenter = (clientX: number, clientY: number) => {
+    const rect = wheelRef.current?.getBoundingClientRect();
+    if (!rect) return false;
+    const distance = Math.hypot(clientX - (rect.left + rect.width / 2), clientY - (rect.top + rect.height / 2));
+    return distance <= rect.width * 0.26;
+  };
+
+  const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    lastPointerType.current = event.pointerType;
+    const onCenter = isOnCenter(event.clientX, event.clientY);
+    press.current = { type: event.pointerType, focusedBefore: focused, onCenter, startX: event.clientX };
+    const index = indexAt(event.clientX, event.clientY);
+    if (index !== null || onCenter) {
+      // La roue garde le pointeur : on peut glisser autour de l'anneau, ou balayer le centre.
+      event.currentTarget.setPointerCapture(event.pointerId);
+      if (index !== null) setFocused(index);
     }
-    // Élan : on prolonge le geste selon sa vitesse, puis on s'arrête sur la carte la plus proche.
-    const first = state.samples[0];
-    const last = state.samples[state.samples.length - 1];
-    const elapsed = Math.max(16, last.t - first.t);
-    const velocity = (last.x - first.x) / elapsed; // px/ms
-    const projected = rotation.get() - ((velocity * 220) / pixelsPerStep()) * STEP;
-    spinTo(Math.round(projected / STEP) * STEP);
   };
 
   // Molette ou pavé tactile : un cran par geste, même si le pavé envoie beaucoup de petits événements.
@@ -185,23 +152,40 @@ function WheelOverlay({ value, onClose, onChoose }: { value: string; onClose: ()
     const state = wheelDelta.current;
     const now = performance.now();
     if (now - state.last > 250) state.sum = 0;
-    state.sum += Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
-    if (Math.abs(state.sum) >= 40 && now - state.last > 140) {
+    state.sum += event.deltaY;
+    if (Math.abs(state.sum) >= 40 && now - state.last > 120) {
       move(state.sum > 0 ? 1 : -1);
       state.sum = 0;
       state.last = now;
     }
   };
 
+  // Relâchement sur l'anneau : à la souris, on choisit ; au doigt, le 1er appui (ou un glissé)
+  // amène le véhicule au premier plan et un nouvel appui sur le même véhicule le choisit.
+  const onPointerUp = (event: PointerEvent<HTMLDivElement>) => {
+    const start = press.current;
+    press.current = null;
+    if (start?.onCenter) {
+      // Centre : balayage gauche/droite = véhicule précédent/suivant, simple appui = valider.
+      const dx = event.clientX - start.startX;
+      if (Math.abs(dx) > 40) move(dx < 0 ? 1 : -1);
+      else if (isOnCenter(event.clientX, event.clientY)) onChoose(item.value);
+      return;
+    }
+    const index = indexAt(event.clientX, event.clientY);
+    if (!start || index === null) return;
+    if (start.type === 'mouse' || start.focusedBefore === index) onChoose(MARKET_CATEGORIES[index].value);
+    else setFocused(index);
+  };
+
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    const rtl = document.documentElement.dir === 'rtl';
     const keys: Record<string, () => void> = {
-      ArrowRight: () => move(rtl ? -1 : 1),
+      ArrowRight: () => move(1),
       ArrowDown: () => move(1),
-      ArrowLeft: () => move(rtl ? 1 : -1),
+      ArrowLeft: () => move(-1),
       ArrowUp: () => move(-1),
-      Home: () => goTo(0),
-      End: () => goTo(COUNT - 1),
+      Home: () => setFocused(0),
+      End: () => setFocused(COUNT - 1),
       Enter: () => onChoose(item.value),
       ' ': () => onChoose(item.value),
       Escape: onClose
@@ -214,63 +198,106 @@ function WheelOverlay({ value, onClose, onChoose }: { value: string; onClose: ()
 
   const countOf = (index: number) => counts[index]?.data;
   const focusedCount = countOf(focused);
+  const focusedAngle = angleOf(focused);
 
   return (
     <div className="category-wheel" role="dialog" aria-modal="true" aria-labelledby={titleId} onClick={onClose}>
-      <div className="category-wheel__glow" aria-hidden="true" />
+      <div className="category-wheel__scanlines" aria-hidden="true" />
       <button type="button" onClick={onClose} className="category-wheel__close" aria-label="Fermer le choix de catégorie"><X size={20} /></button>
       <h2 id={titleId} className="category-wheel__title">Choisir une catégorie</h2>
 
       <div
-        ref={stageRef}
-        role="listbox"
-        tabIndex={0}
-        aria-label="Catégories"
-        aria-activedescendant={optionId(focused)}
-        className="category-wheel__stage"
+        ref={wheelRef}
+        className="category-wheel__wheel"
         onClick={(event) => event.stopPropagation()}
-        onKeyDown={onKeyDown}
-        onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
-        onPointerUp={endDrag}
-        onPointerCancel={() => { drag.current = null; spinTo(Math.round(rotation.get() / STEP) * STEP); }}
+        onPointerDown={onPointerDown}
+        onPointerUp={onPointerUp}
+        onPointerCancel={() => { press.current = null; }}
         onWheel={onWheel}
       >
-        <Turntable rotation={rotation} />
-        <div className="category-wheel__orbit3d">
+        <svg viewBox="0 0 100 100" className="category-wheel__svg" aria-hidden="true">
+          <defs>
+            <radialGradient id={`${titleId}-active`} cx="50%" cy="50%" r="50%">
+              <stop offset="55%" stopColor="#e63b2e" stopOpacity="0.15" />
+              <stop offset="100%" stopColor="#ff3b3b" stopOpacity="0.65" />
+            </radialGradient>
+          </defs>
+          <circle cx="50" cy="50" r="49.6" className="category-wheel__orbit" />
+          <circle cx="50" cy="50" r="27.5" className="category-wheel__orbit category-wheel__orbit--inner" />
           {MARKET_CATEGORIES.map((category, index) => (
-            <WheelCard
-              key={category.value}
-              id={optionId(index)}
-              index={index}
-              category={category}
-              count={countOf(index)}
-              rotation={rotation}
-              radius={radius}
-              focused={index === focused}
-              current={category.value === value}
-            />
+            <path key={category.value} d={sectorPath(index)} className={`category-wheel__sector${index === focused ? ' is-focused' : ''}`} fill={index === focused ? `url(#${titleId}-active)` : undefined} />
           ))}
+          {Array.from({ length: 72 }, (_, tick) => {
+            const outer = polar(49.6, tick * 5);
+            const inner = polar(tick % 6 === 0 ? 47.4 : 48.6, tick * 5);
+            return <line key={tick} x1={outer.x} y1={outer.y} x2={inner.x} y2={inner.y} className="category-wheel__tick" />;
+          })}
+          {/* Aiguille : pointe vers le secteur visé */}
+          <g style={{ transform: `rotate(${focusedAngle}deg)`, transformOrigin: '50px 50px', transition: reducedMotion ? 'none' : 'transform 220ms cubic-bezier(.2,.8,.2,1)' }}>
+            <path d="M50 21.2 L48.4 24.4 L51.6 24.4 Z" className="category-wheel__needle" />
+          </g>
+        </svg>
+
+        <div
+          ref={listboxRef}
+          role="listbox"
+          tabIndex={0}
+          aria-label="Catégories"
+          aria-activedescendant={optionId(focused)}
+          onKeyDown={onKeyDown}
+          className="category-wheel__listbox"
+        >
+          {MARKET_CATEGORIES.map((category, index) => {
+            const position = polar(BUBBLE_RADIUS, angleOf(index));
+            const count = countOf(index);
+            return (
+              <div
+                key={category.value}
+                id={optionId(index)}
+                role="option"
+                aria-selected={category.value === value}
+                aria-label={`${category.label}${count !== undefined ? `, ${count} annonce${count > 1 ? 's' : ''}` : ''}`}
+                className={`category-wheel__bubble${index === focused ? ' is-focused' : ''}${category.value === value ? ' is-current' : ''}`}
+                style={{ left: `${position.x}%`, top: `${position.y}%` }}
+              >
+                <img src={imageOf(category)} alt="" draggable={false} style={{ objectPosition: category.focus }} />
+                <span className="category-wheel__bubble-label">{category.label}</span>
+              </div>
+            );
+          })}
         </div>
+
+        {/* Premier plan : le véhicule visé */}
+        <button type="button" className="category-wheel__center" onClick={(event) => { if (event.detail === 0) onChoose(item.value); }} aria-label={`Choisir ${item.label}`} tabIndex={-1}>
+          <AnimatePresence mode="popLayout" initial={false}>
+            <motion.img
+              key={item.value}
+              src={imageOf(item)}
+              alt=""
+              draggable={false}
+              style={{ objectPosition: item.focus }}
+              initial={reducedMotion ? false : { opacity: 0, scale: 1.25, filter: 'blur(6px)' }}
+              animate={{ opacity: 1, scale: 1, filter: 'blur(0px)' }}
+              exit={reducedMotion ? undefined : { opacity: 0, scale: 0.85 }}
+              transition={{ duration: 0.28, ease: [0.2, 0.8, 0.2, 1] }}
+            />
+          </AnimatePresence>
+          <span className="category-wheel__center-shade" />
+          <span className="category-wheel__center-text">
+            <span className="category-wheel__center-label">{item.label}</span>
+            <span className="category-wheel__center-model">{item.model}</span>
+            <span className="category-wheel__center-count" aria-live="polite">
+              {focusedCount === undefined ? '…' : `${focusedCount} annonce${focusedCount > 1 ? 's' : ''}`}
+            </span>
+          </span>
+        </button>
       </div>
 
-      <div className="category-wheel__panel" onClick={(event) => event.stopPropagation()}>
-        <button type="button" className="category-wheel__arrow" onClick={() => move(-1)} aria-label="Catégorie précédente"><ChevronLeft size={22} /></button>
-        <div className="category-wheel__readout" aria-live="polite">
-          <motion.span key={item.value} className="category-wheel__readout-label" initial={reducedMotion ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.22 }}>
-            {item.label}
-          </motion.span>
-          <span className="category-wheel__readout-meta">
-            <span>{item.model}</span>
-            <span className="category-wheel__readout-count">{focusedCount === undefined ? '…' : `${focusedCount} annonce${focusedCount > 1 ? 's' : ''}`}</span>
-          </span>
-          <span className="category-wheel__dots" aria-hidden="true">
-            {MARKET_CATEGORIES.map((category, index) => <span key={category.value} className={index === focused ? 'is-on' : undefined} />)}
-          </span>
-        </div>
-        <button type="button" className="category-wheel__arrow" onClick={() => move(1)} aria-label="Catégorie suivante"><ChevronRight size={22} /></button>
-      </div>
-
+      <p className="category-wheel__hint" onClick={(event) => event.stopPropagation()}>
+        <span className="category-wheel__hint--desktop">Pointez autour de la roue · molette ou flèches pour défiler · cliquez pour valider</span>
+        <span className="category-wheel__hint--touch">Glissez le doigt autour de la roue ou balayez le véhicule</span>
+      </p>
       <div className="category-wheel__actions" onClick={(event) => event.stopPropagation()}>
         <button type="button" onClick={onClose} className="category-wheel__action">Annuler</button>
         <button type="button" onClick={() => onChoose(item.value)} className="category-wheel__action category-wheel__action--primary">
@@ -278,10 +305,6 @@ function WheelOverlay({ value, onClose, onChoose }: { value: string; onClose: ()
           {focusedCount !== undefined && <span className="category-wheel__action-count">{focusedCount}</span>}
         </button>
       </div>
-      <p className="category-wheel__hint" onClick={(event) => event.stopPropagation()}>
-        <span className="category-wheel__hint--desktop">Glissez, utilisez la molette ou les flèches pour tourner la roue. Cliquez sur la carte de face pour valider.</span>
-        <span className="category-wheel__hint--touch">Glissez pour tourner la roue, touchez la carte de face pour valider.</span>
-      </p>
       {item.credit && (
         <p className="category-wheel__credit" onClick={(event) => event.stopPropagation()}>
           Photo : <a href={item.credit.source} target="_blank" rel="noreferrer">{item.credit.author}</a>,{' '}
@@ -289,63 +312,5 @@ function WheelOverlay({ value, onClose, onChoose }: { value: string; onClose: ()
         </p>
       )}
     </div>
-  );
-}
-
-/** Plateau gradué vu en perspective sous les cartes ; il tourne avec la roue. */
-function Turntable({ rotation }: { rotation: MotionValue<number> }) {
-  const transform = useTransform(rotation, (r) => `translate(-50%, -50%) rotateX(74deg) rotateZ(${r}deg)`);
-  return (
-    <motion.div className="category-wheel__turntable" style={{ transform }} aria-hidden="true">
-      <span className="category-wheel__turntable-ring" />
-      <span className="category-wheel__turntable-ticks" />
-      <span className="category-wheel__turntable-core" />
-    </motion.div>
-  );
-}
-
-function WheelCard({ id, index, category, count, rotation, radius, focused, current }: {
-  id: string;
-  index: number;
-  category: MarketCategory;
-  count: number | undefined;
-  rotation: MotionValue<number>;
-  radius: MotionValue<number>;
-  focused: boolean;
-  current: boolean;
-}) {
-  /** Écart angulaire à la position de face, dans [-180, 180]. */
-  const offset = useTransform(rotation, (r) => wrapAngle(index * STEP - r));
-  const transform = useTransform([offset, radius], ([angle, orbit]: number[]) => {
-    const rad = (angle * Math.PI) / 180;
-    // Les cartes s’écartent de plus en plus en reculant : celles de l’arrière dépassent derrière leurs voisines.
-    const x = 2 * Math.sin(rad / 2) * orbit;
-    const z = -(Math.abs(angle) / 180) * orbit * 2.2;
-    const tilt = -Math.max(-58, Math.min(58, angle * 0.9));
-    return `translate(-50%, -50%) translate3d(${x.toFixed(1)}px, 0, ${z.toFixed(1)}px) rotateY(${tilt.toFixed(1)}deg)`;
-  });
-  const zIndex = useTransform(offset, (angle) => Math.round(200 - Math.abs(angle)));
-  const shade = useTransform(offset, (angle) => Math.min(0.82, (Math.abs(angle) / 180) * 1.1));
-  const opacity = useTransform(offset, (angle) => (Math.abs(angle) > 160 ? 0.45 : 1));
-
-  return (
-    <motion.div
-      id={id}
-      data-index={index}
-      role="option"
-      aria-selected={current}
-      aria-label={`${category.label}${count !== undefined ? `, ${count} annonce${count > 1 ? 's' : ''}` : ''}`}
-      className={`category-wheel__card${focused ? ' is-focused' : ''}${current ? ' is-current' : ''}`}
-      style={{ transform, zIndex, opacity }}
-    >
-      <img src={imageOf(category)} alt="" draggable={false} style={{ objectPosition: category.focus }} />
-      <span className="category-wheel__card-gloss" />
-      <span className="category-wheel__card-text">
-        <span className="category-wheel__card-label">{category.label}</span>
-        {count !== undefined && <span className="category-wheel__card-count">{count}</span>}
-      </span>
-      {current && <span className="category-wheel__card-badge">Actuelle</span>}
-      <motion.span className="category-wheel__card-shade" style={{ opacity: shade }} />
-    </motion.div>
   );
 }

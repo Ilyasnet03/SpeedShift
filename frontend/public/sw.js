@@ -114,6 +114,35 @@ self.addEventListener('fetch', (event) => {
   }
 });
 
+// Nouveau message envoyé par le serveur (contenu chiffré, déchiffré par le navigateur).
+self.addEventListener('push', (event) => {
+  let message;
+  try {
+    message = event.data.json();
+  } catch {
+    return;
+  }
+  event.waitUntil((async () => {
+    // Pages à l'écran seulement : recharger une conversation masquée marquerait le message comme lu.
+    const visible = (await self.clients.matchAll({ type: 'window' })).filter((client) => client.visibilityState === 'visible');
+    visible.forEach((client) => client.postMessage({ type: 'NEW_MESSAGE' }));
+    // Site à l'écran : la carte de l'application suffit. Safari exige une notification à chaque envoi.
+    const subscription = await self.registration.pushManager.getSubscription();
+    const isApple = subscription ? new URL(subscription.endpoint).hostname.endsWith('.push.apple.com') : false;
+    if (!isApple && visible.length > 0) return;
+    await self.registration.showNotification(message.title, {
+      body: message.body,
+      icon: '/icons/icon-192.png',
+      lang: message.lang,
+      dir: message.lang === 'ar' ? 'rtl' : 'auto',
+      // Une seule notification par conversation, qui sonne à chaque nouveau message.
+      tag: `speedshift-message-${message.conversationId}`,
+      renotify: true,
+      data: { url: message.url }
+    });
+  })());
+});
+
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const target = event.notification.data?.url || '/messages';

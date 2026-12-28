@@ -55,6 +55,12 @@ app:
   # Lire l'adresse du client dans CF-Connecting-IP / X-Forwarded-For (vrai derrière Render + Cloudflare).
   # Mettre false si l'API est exposée sans proxy qui réécrit ces en-têtes : ils seraient falsifiables.
   trust-proxy-headers: ${TRUST_PROXY_HEADERS:true}
+  # Notifications de nouveaux messages (Web Push). Sans ces clés, elles sont désactivées.
+  # À générer une seule fois : node scripts/generate-vapid-keys.mjs
+  push:
+    public-key: ${VAPID_PUBLIC_KEY:}
+    private-key: ${VAPID_PRIVATE_KEY:}
+    subject: ${VAPID_SUBJECT:https://speedshift.ma}
   google-analytics:
     property-id: ${GOOGLE_ANALYTICS_PROPERTY_ID:}
     credentials-json: ${GOOGLE_ANALYTICS_CREDENTIALS_JSON:}

@@ -57,7 +57,7 @@ public class ListingViewScheduleService {
         Instant now = Instant.now();
         ListingViewSchedule existing = schedules.findById(listingId).orElse(null);
         if (existing != null) applyProgress(listing, existing, now);
-        long current = events.countByListingIdAndEventType(listingId, "VIEW") * ListingEventService.viewMultiplier(seller, now)
+        long current = events.countByListingIdAndEventType(listingId, "VIEW") * ListingEventService.viewMultiplier(seller)
             + listing.getViewAdjustment();
         if (target <= current) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "L'objectif doit dépasser le total actuel.");

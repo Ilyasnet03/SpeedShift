@@ -76,7 +76,7 @@ public class ListingEventService {
         for (Conversation conversation : conversationRepository.findByBuyerIdOrSellerIdOrderByLastMessageAtDesc(-1L, seller.getId())) {
             conversations.merge(conversation.getListingId(), 1L, Long::sum);
         }
-        int multiplier = viewMultiplier(seller, now);
+        int multiplier = viewMultiplier(seller);
         return listings.stream().map(listing -> {
             Long id = listing.getId();
             Map<String, Long> byType = counts.getOrDefault(id, Map.of());
@@ -98,13 +98,14 @@ public class ListingEventService {
             .filter(item -> listingId.equals(item.getListingId())).count();
         long realViews = byType.getOrDefault("VIEW", 0L);
         User seller = listing.getSellerId() == null ? null : userRepository.findById(listing.getSellerId()).orElse(null);
-        int multiplier = viewMultiplier(seller, Instant.now());
+        int multiplier = viewMultiplier(seller);
         return new AdminListingStats(listingId, realViews * multiplier + listing.getViewAdjustment(), realViews, multiplier, listing.getViewAdjustment(), byType.getOrDefault("WHATSAPP", 0L),
             byType.getOrDefault("CALL", 0L), byType.getOrDefault("SHARE", 0L), conversations);
     }
 
-    static int viewMultiplier(User seller, Instant now) {
-        return seller != null && !seller.boosted(now) ? 3 : 1;
+    /** Vues affichées = vues réelles × 3 pour tous les vendeurs, abonnés compris (un abonnement ne fait jamais baisser le compteur). */
+    static int viewMultiplier(User seller) {
+        return seller != null ? 3 : 1;
     }
 
     @Transactional

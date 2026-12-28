@@ -544,17 +544,27 @@ function getVisitorId() {
   return visitorId;
 }
 
-const HEARTBEAT_SECONDS = 15;
+const ACTIVITY_TICK_SECONDS = 15;
 
+/**
+ * Temps pendant lequel l'onglet est visible. Il est compté dans le navigateur et envoyé en une seule fois
+ * quand l'onglet est masqué ou fermé : un envoi régulier empêcherait la base Neon de s'endormir.
+ */
 export function startHeartbeat() {
   let visibleSince: number | null = document.hidden ? null : Date.now();
-  const flush = () => {
+  let pendingMs = 0;
+  // Appelé toutes les 15 s sans réseau : le plafond de 60 s évite de compter la mise en veille de l'appareil.
+  const count = () => {
     if (visibleSince === null) return;
     const now = Date.now();
-    const seconds = Math.min(Math.floor((now - visibleSince) / 1000), 60);
-    if (seconds < 1) return;
+    pendingMs += Math.min(Math.max(now - visibleSince, 0), 60_000);
     visibleSince = now;
-    const token = useAuthStore.getState().user?.token;
+  };
+  const send = (token = useAuthStore.getState().user?.token) => {
+    count();
+    const seconds = Math.floor(pendingMs / 1000);
+    if (seconds < 1) return;
+    pendingMs -= seconds * 1000;
     void fetch(`${API_BASE}/public/heartbeat`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
@@ -566,20 +576,26 @@ export function startHeartbeat() {
   };
   const visibilityChanged = () => {
     if (document.hidden) {
-      flush();
+      send();
       visibleSince = null;
     } else {
       visibleSince = Date.now();
     }
   };
-  const timer = window.setInterval(flush, HEARTBEAT_SECONDS * 1000);
+  const pageHidden = () => send();
+  // Déconnexion : le temps déjà compté revient au compte qui vient de se déconnecter.
+  const unsubscribe = useAuthStore.subscribe((state, previous) => {
+    if (previous.user && previous.user.token !== state.user?.token) send(previous.user.token);
+  });
+  const timer = window.setInterval(count, ACTIVITY_TICK_SECONDS * 1000);
   document.addEventListener('visibilitychange', visibilityChanged);
-  window.addEventListener('pagehide', flush);
+  window.addEventListener('pagehide', pageHidden);
   return () => {
-    flush();
+    send();
+    unsubscribe();
     window.clearInterval(timer);
     document.removeEventListener('visibilitychange', visibilityChanged);
-    window.removeEventListener('pagehide', flush);
+    window.removeEventListener('pagehide', pageHidden);
   };
 }
 
@@ -796,12 +812,18 @@ export type AdminListing = {
 };
 
 export type ReviewItem = { id: number; reviewerName: string; rating: number; comment: string | null; createdAt: string; mine: boolean };
-export type ReviewsResponse = { average: number | null; count: number; reviews: ReviewItem[] };
+/** canReview : le lecteur connecté peut publier ou modifier un avis (il a contacté le vendeur ou l'agence depuis SpeedShift). */
+export type ReviewsResponse = { average: number | null; count: number; reviews: ReviewItem[]; canReview: boolean };
 
 export const getSellerReviews = (sellerId: number) => request<ReviewsResponse>(`/sellers/${sellerId}/reviews`);
 export const saveSellerReview = (sellerId: number, rating: number, comment: string) =>
   request<ReviewsResponse>(`/sellers/${sellerId}/reviews`, { method: 'POST', body: JSON.stringify({ rating, comment }) });
 export const deleteSellerReview = (sellerId: number) => request<ReviewsResponse>(`/sellers/${sellerId}/reviews`, { method: 'DELETE' });
+
+export const getAgencyReviews = (agencyId: number) => request<ReviewsResponse>(`/public/rental-agencies/${agencyId}/reviews`);
+export const saveAgencyReview = (agencyId: number, rating: number, comment: string) =>
+  request<ReviewsResponse>(`/rental-agencies/${agencyId}/reviews`, { method: 'POST', body: JSON.stringify({ rating, comment }) });
+export const deleteAgencyReview = (agencyId: number) => request<ReviewsResponse>(`/rental-agencies/${agencyId}/reviews`, { method: 'DELETE' });
 
 export const reportListing = (id: number, reason: string, details: string) =>
   request<void>(`/listings/${id}/report`, { method: 'POST', body: JSON.stringify({ reason, details }) });
@@ -827,6 +849,18 @@ export type ConversationDetail = { conversation: ConversationSummary; messages: 
 
 export const getConversations = () => request<ConversationSummary[]>('/conversations');
 export const getConversation = (id: number) => request<ConversationDetail>(`/conversations/${id}`);
+export const getPushKey = () => request<{ publicKey: string | null }>('/public/push/key');
+export const subscribePush = (subscription: { endpoint: string; p256dh: string; auth: string; lang: string }) =>
+  request<unknown>('/push/subscribe', { method: 'POST', body: JSON.stringify(subscription) });
+/** Appelé après la déconnexion, avec le jeton de la session qui se ferme. Sans effet s'il a expiré. */
+export const unsubscribePush = (endpoint: string, token: string) =>
+  fetch(`${API_BASE}/push/unsubscribe`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ endpoint }),
+    keepalive: true
+  }).then(() => undefined);
+
 export const getUnreadCount = () => request<{ count: number }>('/conversations/unread-count');
 export const sendMessage = (id: number, body: string) =>
   request<ConversationDetail>(`/conversations/${id}/messages`, { method: 'POST', body: JSON.stringify({ body }) });

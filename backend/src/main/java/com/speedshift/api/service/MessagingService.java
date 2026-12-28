@@ -31,6 +31,10 @@ public class MessagingService {
     private final ListingRepository listingRepository;
     private final UserRepository userRepository;
 
+    /** Notifications des navigateurs (absent dans les tests unitaires qui construisent le service à la main). */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private MessagePushService push;
+
     public MessagingService(ConversationRepository conversationRepository, MessageRepository messageRepository,
                             ListingRepository listingRepository, UserRepository userRepository) {
         this.conversationRepository = conversationRepository;
@@ -107,8 +111,12 @@ public class MessagingService {
             .conversationId(conversation.getId()).senderId(sender.getId()).body(text).createdAt(now).build());
         conversation.setLastMessageAt(now);
         conversationRepository.save(conversation);
-        // Pas de notification : les nouveaux messages sont signalés par le badge « Messages »
-        // (compteur des conversations non lues), pas dans la cloche des notifications.
+        if (push != null) {
+            Long recipientId = sender.getId().equals(conversation.getBuyerId()) ? conversation.getSellerId() : conversation.getBuyerId();
+            push.messageSent(conversation.getId(), sender, recipientId, text);
+        }
+        // Rien dans la cloche : les nouveaux messages sont signalés par le badge « Messages »
+        // (compteur des conversations non lues) et par une notification du navigateur.
     }
 
     private ConversationDetail detail(Conversation conversation, User viewer) {

@@ -10,6 +10,9 @@ import java.util.List;
 
 public interface RentalEventRepository extends JpaRepository<RentalEvent, Long> {
 
+    /** Vrai si l'utilisateur a contacté l'agence depuis SpeedShift (ouvre le droit de laisser un avis). */
+    boolean existsByUserIdAndAgencyIdAndTypeIn(Long userId, Long agencyId, java.util.Collection<RentalEvent.Type> types);
+
     /** Lignes [type, nombre] pour une agence depuis {@code since}. */
     @Query("select e.type, count(e) from RentalEvent e where e.agencyId = :agencyId and e.createdAt >= :since group by e.type")
     List<Object[]> countByType(@Param("agencyId") Long agencyId, @Param("since") LocalDateTime since);

@@ -48,7 +48,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
 
     static final List<QuietRule> QUIET_RULES = List.of(
         new QuietRule(Pattern.compile("/api/public/visits"), 600, Duration.ofHours(1)),
-        // Un onglet actif envoie un battement toutes les 15 s, soit 240 par heure.
+        // Un envoi à chaque fois qu'un onglet est masqué ou fermé (les anciennes versions du site : toutes les 15 s).
         new QuietRule(Pattern.compile("/api/public/heartbeat"), 2400, Duration.ofHours(1)),
         new QuietRule(Pattern.compile("/api/listings/\\d+/events"), 30, Duration.ofHours(1))
     );

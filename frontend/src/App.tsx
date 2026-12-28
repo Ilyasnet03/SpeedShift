@@ -1,4 +1,3 @@
-import logoSpeedshift from './assets/logo-speedshift.jpeg';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { Navigate, Route, Routes, useLocation, useNavigationType } from 'react-router-dom';
 import { motion } from 'framer-motion';
@@ -113,7 +112,7 @@ function App() {
     <div className={`app-shell min-h-screen bg-carbon text-stone${location.pathname === '/admin' ? ' is-admin' : ''}`}>
       <Header theme={effectiveTheme} onToggleTheme={() => setTheme(effectiveTheme === 'dark' ? 'light' : 'dark')} />
       <MutationIndicator />
-      <MessageNotifier icon={logoSpeedshift} />
+      <MessageNotifier />
       {boostStorageError && <p role="alert" className="mx-auto mt-4 max-w-3xl rounded-xl border border-red-500/40 bg-[#121416] p-4 text-sm text-white">{t("Impossible de vérifier l'affichage de l'offre Boost.")} <button type="button" className="underline" onClick={() => setBoostRetry((value) => value + 1)}>{t('Réessayer')}</button></p>}
       {user && boostCandidate?.email === user.email && <BoostOffer key={user.email} user={boostCandidate} onDismiss={() => setBoostCandidate(null)} />}
       <main className="mx-auto max-w-7xl px-4 pb-16 pt-8 sm:px-6 lg:px-8">

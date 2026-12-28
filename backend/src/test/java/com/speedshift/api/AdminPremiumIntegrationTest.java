@@ -245,12 +245,12 @@ class AdminPremiumIntegrationTest {
         owner.setPremiumUntil(Instant.now().plusSeconds(3600));
         users.saveAndFlush(owner);
         mvc.perform(get("/api/listings/mine/stats").header("Authorization", ownerToken))
-            .andExpect(status().isOk()).andExpect(jsonPath("$[0].views").value(2));
+            .andExpect(status().isOk()).andExpect(jsonPath("$[0].views").value(6));
         owner.setPremiumUntil(Instant.now().minusSeconds(1));
         owner.setProUntil(Instant.now().plusSeconds(3600));
         users.saveAndFlush(owner);
         mvc.perform(get("/api/listings/mine/stats").header("Authorization", ownerToken))
-            .andExpect(status().isOk()).andExpect(jsonPath("$[0].views").value(2));
+            .andExpect(status().isOk()).andExpect(jsonPath("$[0].views").value(6));
         owner.setProUntil(Instant.now().minusSeconds(1));
         users.saveAndFlush(owner);
         mvc.perform(get("/api/listings/mine/stats").header("Authorization", ownerToken))

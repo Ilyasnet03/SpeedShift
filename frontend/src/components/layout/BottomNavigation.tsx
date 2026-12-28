@@ -4,7 +4,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { useAuthStore } from '../../store/authStore';
 import { useT } from '../../lib/i18n';
 import { useUnreadCount } from '../../features';
-import { enableMessageNotifications } from './Header';
+import { enableMessageNotifications } from '../../lib/push';
 import { revealSearch } from '../../lib/searchFocus';
 
 export function BottomNavigation() {
@@ -35,7 +35,7 @@ export function BottomNavigation() {
           className={`press bottom-navigation__item${active ? ' is-active' : ''}${label === 'Publier' ? ' is-publish' : ''}`}
           aria-current={active ? 'page' : undefined}
           onClick={() => {
-            if (label === 'Messages' && user) enableMessageNotifications();
+            if (label === 'Messages' && user) void enableMessageNotifications();
             // Déjà sur le catalogue : focus immédiat (ouvre le clavier sur mobile).
             if (label === 'Recherche') revealSearch();
           }}

@@ -6,6 +6,8 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { getConversations } from '../services/api';
 import { useAuthStore } from '../store/authStore';
 import { useUnreadCount } from '../features';
+import { useLangStore } from '../lib/i18n';
+import { enableMessageNotifications, syncPush, usePushAvailable } from '../lib/push';
 import { Avatar } from '../pages/Messages';
 
 const TOAST_MS = 6000;
@@ -14,10 +16,10 @@ const PROMPT_DELAY_MS = 4000;
 type Toast = { id: number; name: string; listing: string; body: string; target: string };
 
 /**
- * Surveille les messages non lus : petite carte animée dans l'app,
- * notification système si l'utilisateur l'a autorisée.
+ * Surveille les messages non lus : petite carte animée dans l'app.
+ * Quand le site n'est pas à l'écran, c'est le serveur qui prévient (voir lib/push.ts).
  */
-export function MessageNotifier({ icon }: { icon?: string }) {
+export function MessageNotifier() {
   const { user } = useAuthStore();
   const navigate = useNavigate();
   const { pathname } = useLocation();
@@ -31,6 +33,9 @@ export function MessageNotifier({ icon }: { icon?: string }) {
   const [permission, setPermission] = useState<NotificationPermission | 'unsupported'>(
     typeof window !== 'undefined' && 'Notification' in window ? Notification.permission : 'unsupported'
   );
+  const pushAvailable = usePushAvailable();
+  const lang = useLangStore((state) => state.lang);
+  const email = user?.email;
   const pathRef = useRef(pathname);
   pathRef.current = pathname;
 
@@ -50,6 +55,21 @@ export function MessageNotifier({ icon }: { icon?: string }) {
     window.addEventListener('click', sync);
     return () => { window.removeEventListener('focus', sync); window.removeEventListener('click', sync); };
   }, []);
+
+  useEffect(() => { if (email) void syncPush(); }, [email, lang, permission]);
+
+  // Site à l'écran : le service worker transmet le nouveau message au lieu d'afficher une notification.
+  useEffect(() => {
+    if (!('serviceWorker' in navigator)) return;
+    const refresh = (event: MessageEvent) => {
+      if (event.data?.type !== 'NEW_MESSAGE') return;
+      void queryClient.invalidateQueries({ queryKey: ['unread-count'] });
+      void queryClient.invalidateQueries({ queryKey: ['conversations'] });
+      void queryClient.invalidateQueries({ queryKey: ['conversation'] });
+    };
+    navigator.serviceWorker.addEventListener('message', refresh);
+    return () => navigator.serviceWorker.removeEventListener('message', refresh);
+  }, [queryClient]);
 
   useEffect(() => {
     if (!toast || paused) return;
@@ -75,38 +95,21 @@ export function MessageNotifier({ icon }: { icon?: string }) {
         .filter((conversation) => conversation.unreadCount > 0)
         .sort((a, b) => new Date(b.lastMessageAt).getTime() - new Date(a.lastMessageAt).getTime())[0];
       const target = latest ? `/messages/${latest.id}` : '/messages';
-      const title = latest ? `Nouveau message de ${latest.otherUserName}` : 'Nouveau message - SpeedShift';
-      const body = latest ? `${latest.listingTitle} : ${latest.lastMessage}` : 'Vous avez reçu un nouveau message.';
 
       // Pas de carte si la conversation est déjà ouverte à l'écran.
       if (!document.hidden && pathRef.current !== target) {
-        setToast({ id: Date.now(), name: latest?.otherUserName ?? 'SpeedShift', listing: latest?.listingTitle ?? '', body: latest?.lastMessage ?? body, target });
-      }
-      if ('Notification' in window && Notification.permission === 'granted' && document.hidden) {
-        const options = { body, icon, tag: 'speedshift-message', data: { url: target } };
-        const registration = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration().catch(() => undefined) : undefined;
-        if (registration) {
-          // Seule voie supportée sur mobile (Android/iOS) : le constructeur Notification y est refusé.
-          await registration.showNotification(title, options);
-        } else {
-          const notification = new Notification(title, options);
-          notification.onclick = () => {
-            window.focus();
-            navigate(target);
-            notification.close();
-          };
-        }
+        setToast({ id: Date.now(), name: latest?.otherUserName ?? 'SpeedShift', listing: latest?.listingTitle ?? '', body: latest?.lastMessage ?? 'Vous avez reçu un nouveau message.', target });
       }
     })();
     return () => { cancelled = true; };
-  }, [user, unread?.count, navigate, queryClient, icon]);
+  }, [user, unread?.count, queryClient]);
 
   useEffect(() => {
     const base = document.title.replace(/^\(\d+\)\s*/, '');
     document.title = unread?.count ? `(${unread.count}) ${base}` : base;
   }, [unread?.count]);
 
-  const showPrompt = Boolean(user) && promptReady && !toast && permission === 'default' && !dismissedPrompt;
+  const showPrompt = Boolean(user) && pushAvailable && promptReady && !toast && permission === 'default' && !dismissedPrompt;
 
   return (
     <div className="notice-stack above-bottom-navigation" aria-live="polite">
@@ -164,7 +167,7 @@ export function MessageNotifier({ icon }: { icon?: string }) {
                 <p className="notice-card__title">Ne ratez aucune réponse</p>
                 <p className="notice-card__body !line-clamp-none">Recevez une alerte quand un acheteur ou un vendeur vous écrit.</p>
                 <div className="mt-3 flex gap-2">
-                  <button type="button" onClick={() => void Notification.requestPermission().then(setPermission)} className="notice-btn notice-btn--primary">Activer</button>
+                  <button type="button" onClick={() => void enableMessageNotifications().then(setPermission)} className="notice-btn notice-btn--primary">Activer</button>
                   <button type="button" onClick={() => setDismissedPrompt(true)} className="notice-btn">Plus tard</button>
                 </div>
               </div>

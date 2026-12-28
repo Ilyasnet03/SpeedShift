@@ -32,9 +32,12 @@ public class AccountDeletionService {
     private final AlertService alerts;
     private final PasswordEncoder passwordEncoder;
     private final EmailService emailService;
+    private final com.speedshift.api.repository.PushSubscriptionRepository pushSubscriptions;
 
     public AccountDeletionService(UserRepository users, ListingRepository listings, NotificationRepository notifications,
-                                  AlertService alerts, PasswordEncoder passwordEncoder, EmailService emailService) {
+                                  AlertService alerts, PasswordEncoder passwordEncoder, EmailService emailService,
+                                  com.speedshift.api.repository.PushSubscriptionRepository pushSubscriptions) {
+        this.pushSubscriptions = pushSubscriptions;
         this.users = users;
         this.listings = listings;
         this.notifications = notifications;
@@ -68,6 +71,7 @@ public class AccountDeletionService {
         List<Long> ownIds = own.stream().map(Listing::getId).toList();
         alerts.forgetUser(user.getId(), ownIds);
         notifications.deleteByUserId(user.getId());
+        pushSubscriptions.deleteByUserId(user.getId());
         // Les annonces ne doivent pas rester en ligne avec le nom et le téléphone du vendeur.
         // Leurs vues, signalements, statistiques et conversations sont supprimés avec elles (ON DELETE CASCADE).
         listings.deleteAll(own);
