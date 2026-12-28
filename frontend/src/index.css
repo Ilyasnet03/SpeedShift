@@ -3559,6 +3559,10 @@ html[data-theme='light'] .rx-reviews textarea { background: #fff; color: var(--r
 .ai-text--locked a { font-weight: 600; color: var(--accent); }
 .ai-text__head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
 .ai-text__head p { flex: 1; min-width: 200px; }
+.ai-text__languages { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+.ai-text__languages legend { margin-bottom: 8px; font-weight: 600; }
+.ai-text__languages label { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; font-size: 14px; cursor: pointer; }
+.ai-text__languages input { width: 17px; height: 17px; accent-color: var(--accent); }
 .ai-text__result { display: grid; gap: 14px; }
 .ai-text__title { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .ai-text__title strong { display: block; font-size: 15px; color: #fafafa; }

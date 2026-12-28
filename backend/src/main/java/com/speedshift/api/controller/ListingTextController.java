@@ -15,8 +15,10 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 /** « Rédiger avec l'IA » dans le formulaire d'annonce, réservé aux abonnés Pro et Pro+ (chaque appel est payant). */
 @RestController
@@ -48,7 +50,8 @@ public class ListingTextController {
     public record TextRequest(
         @Size(max = 160) String title, @Size(max = 80) String category, @Size(max = 80) String brand, @Size(max = 80) String model,
         Integer year, Integer mileage, @Size(max = 40) String fuel, @Size(max = 40) String transmission,
-        @Size(max = 80) String city, @Size(max = 2000) String notes, @Size(max = ImageUrls.MAX_PHOTOS) List<String> photos
+        @Size(max = 80) String city, @Size(max = 2000) String notes, @Size(max = ImageUrls.MAX_PHOTOS) List<String> photos,
+        @Size(max = 3) Set<ListingWriter.Language> languages
     ) {}
 
     @GetMapping
@@ -65,9 +68,12 @@ public class ListingTextController {
         if (urls.isEmpty() && blank(request.title()) && blank(request.brand()) && blank(request.model())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Ajoutez une photo, un titre ou une marque avant de lancer la rédaction.");
         }
+        // Sans choix (ancienne version du site encore ouverte) : toutes les langues.
+        Set<ListingWriter.Language> languages = request.languages() == null || request.languages().isEmpty()
+            ? EnumSet.allOf(ListingWriter.Language.class) : request.languages();
         limits.check(user, ActionLimiter.Action.AI_TEXT);
         List<byte[]> images = urls.stream().limit(MAX_PHOTOS).map(photos::read).filter(Objects::nonNull).toList();
-        ListingText text = writer.write(facts(request), images);
+        ListingText text = writer.write(facts(request), images, languages);
         return new TextResponse(cut(text.title(), 120), cut(text.french(), MAX_DESCRIPTION),
             cut(text.arabicTitle(), 120), cut(text.arabic(), MAX_DESCRIPTION), cut(text.darija(), MAX_DESCRIPTION),
             prices.estimate(request.category(), request.brand(), request.model(), request.year(), user.getId(), text.priceMin(), text.priceMax()));

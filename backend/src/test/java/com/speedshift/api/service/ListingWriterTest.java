@@ -2,6 +2,7 @@ package com.speedshift.api.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.speedshift.api.service.ListingWriter.Language;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -12,13 +13,16 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 /** Vérifie la requête envoyée et la lecture de la réponse, avec un faux serveur Groq local. */
 class ListingWriterTest {
+    private static final Set<Language> ALL = EnumSet.allOf(Language.class);
     private final ObjectMapper json = new ObjectMapper();
     private HttpServer server;
     private ListingWriter writer;
@@ -68,14 +72,12 @@ class ListingWriterTest {
 
     @Test
     void sendsPhotosAndSchemaThenReadsTheText() {
-        var text = writer.write("Marque : Yamaha", List.of(new byte[]{1, 2, 3}));
+        var text = writer.write("Marque : Yamaha", List.of(new byte[]{1, 2, 3}), ALL);
         assertEquals("Yamaha R1 2021", text.title());
         assertEquals("دراجة زرقاء.", text.arabic());
         assertEquals("موطور زرق ديال Yamaha.", text.darija());
         assertEquals(90000, text.priceMin());
-        List<String> order = new java.util.ArrayList<>();
-        request.at("/response_format/json_schema/schema/properties").fieldNames().forEachRemaining(order::add);
-        assertEquals(List.of("title", "french", "arabicTitle", "arabic", "darija", "priceMin", "priceMax"), order);
+        assertEquals(List.of("title", "french", "arabicTitle", "arabic", "darija", "priceMin", "priceMax"), fields());
         assertEquals("/v1/chat/completions", path);
         assertEquals("Bearer test", key);
         assertEquals("photos", request.path("model").asText());
@@ -88,19 +90,19 @@ class ListingWriterTest {
     @Test
     void unusableAnswersBecomeAClearError() {
         stopReason = "length";
-        assertEquals(502, assertThrows(ResponseStatusException.class, () -> writer.write("x", List.of())).getStatusCode().value());
+        assertEquals(502, assertThrows(ResponseStatusException.class, () -> writer.write("x", List.of(), ALL)).getStatusCode().value());
         stopReason = "stop";
         status = 400;
-        assertEquals(502, assertThrows(ResponseStatusException.class, () -> writer.write("x", List.of())).getStatusCode().value());
+        assertEquals(502, assertThrows(ResponseStatusException.class, () -> writer.write("x", List.of(), ALL)).getStatusCode().value());
         status = 429;
-        assertEquals(503, assertThrows(ResponseStatusException.class, () -> writer.write("x", List.of())).getStatusCode().value());
+        assertEquals(503, assertThrows(ResponseStatusException.class, () -> writer.write("x", List.of(), ALL)).getStatusCode().value());
     }
 
     @Test
     void slowOrBusyModelIsReplacedByTheTextModel() {
         for (int failure : new int[]{-1, 413, 429, 498, 503, 404}) {
             firstModel = failure;
-            assertEquals("Yamaha R1 2021", writer.write("Marque : Yamaha", List.of(new byte[]{1})).title());
+            assertEquals("Yamaha R1 2021", writer.write("Marque : Yamaha", List.of(new byte[]{1}), ALL).title());
             assertEquals("texte", request.path("model").asText());
             assertEquals(1, request.at("/messages/1/content").size(), "Le modèle de secours ne lit pas les photos");
         }
@@ -110,23 +112,37 @@ class ListingWriterTest {
     void textModelIsNotUsedWhenOnlyPhotosDescribeTheListing() {
         firstModel = 429;
         assertEquals(503, assertThrows(ResponseStatusException.class,
-            () -> writer.write("Ville : Rabat", List.of(new byte[]{1}))).getStatusCode().value());
+            () -> writer.write("Ville : Rabat", List.of(new byte[]{1}), ALL)).getStatusCode().value());
         assertEquals("photos", request.path("model").asText());
     }
 
     @Test
     void frenchInsteadOfArabicIsTranslatedOrRemoved() {
         frenchInsteadOfArabic = true;
-        var text = writer.write("Marque : Yamaha", List.of(new byte[]{1}));
+        var text = writer.write("Marque : Yamaha", List.of(new byte[]{1}), ALL);
         assertEquals("دراجة زرقاء.", text.arabic());
         assertEquals("موطور زرق ديال Yamaha.", text.darija());
         assertTrue(request.at("/messages/1/content/0/text").asText().contains("Moto bleue."));
 
         frenchInsteadOfArabic = false;
         darijaMissing = true;
-        text = writer.write("Marque : Yamaha", List.of());
+        text = writer.write("Marque : Yamaha", List.of(), ALL);
         assertEquals("دراجة زرقاء.", text.arabic());
         assertEquals("", text.darija());
+    }
+
+    @Test
+    void asksOnlyForTheChosenLanguages() {
+        writer.write("Marque : Yamaha", List.of(), Set.of(Language.FR));
+        assertEquals(List.of("title", "french", "priceMin", "priceMax"), fields());
+        writer.write("Marque : Yamaha", List.of(), Set.of(Language.DARIJA));
+        assertEquals(List.of("arabicTitle", "darija", "priceMin", "priceMax"), fields());
+    }
+
+    private List<String> fields() {
+        List<String> names = new java.util.ArrayList<>();
+        request.at("/response_format/json_schema/schema/properties").fieldNames().forEachRemaining(names::add);
+        return names;
     }
 
     @Test
