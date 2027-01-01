@@ -3,9 +3,10 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { runInNewContext } from 'node:vm';
 
+// La redirection vit dans un fichier externe (la CSP interdit les scripts en ligne), chargé en tête de index.html.
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-const script = html.match(/<script>([\s\S]*?)<\/script>/)?.[1];
-assert.ok(script, 'The redirect script must exist in index.html');
+assert.match(html, /<head>[\s\S]*<script src="\/host-redirect\.js"><\/script>[\s\S]*<\/head>/, 'index.html must load /host-redirect.js in <head>');
+const script = readFileSync(new URL('../public/host-redirect.js', import.meta.url), 'utf8');
 
 function redirectFor(url) {
   const location = new URL(url);

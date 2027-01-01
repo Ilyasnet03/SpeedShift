@@ -17,7 +17,8 @@ export function BoostOffer({ user, onDismiss }: { user: AuthUser; onDismiss: () 
   const subscription = useQuery({ queryKey: ['subscription', user.email], queryFn: getSubscriptionInfo, staleTime: 0, refetchOnMount: 'always' });
   const pro = useQuery({ queryKey: ['pro-status', user.email], queryFn: getProStatus, staleTime: 0, refetchOnMount: 'always' });
   const failed = subscription.isError || pro.isError;
-  const subscribed = Boolean(subscription.data?.isPremium || pro.data?.pro);
+  // Un admin la voit même abonné, pour vérifier son affichage.
+  const subscribed = user.role !== 'ADMIN' && Boolean(subscription.data?.isPremium || pro.data?.pro);
 
   useEffect(() => {
     // Une offre commerciale qui ne peut pas vérifier l'abonnement ne s'affiche pas : mieux vaut rien qu'une erreur.

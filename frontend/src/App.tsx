@@ -71,9 +71,9 @@ function App() {
   }, [location.pathname]);
   useEffect(() => startHeartbeat(), []);
   useEffect(() => {
-    // L'offre d'abonnement concerne les vendeurs : pas pour les agences de location ni l'administration.
+    // L'offre d'abonnement concerne les vendeurs (pas les agences de location). Les admins la voient aussi, pour la contrôler.
     // Elle s'affiche à l'entrée dans l'appli, si la dernière visite date d'au moins une heure.
-    if (!user || user.role === 'AGENCY' || user.role === 'ADMIN') {
+    if (!user || user.role === 'AGENCY') {
       setBoostCandidate(null);
       return;
     }
