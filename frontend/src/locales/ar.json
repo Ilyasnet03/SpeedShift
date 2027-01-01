@@ -1182,5 +1182,11 @@
  "Si vous utilisez la rédaction par IA (abonnés Pro), les photos et les informations saisies dans le formulaire sont envoyées à Groq (États-Unis), qui peut les conserver jusqu’à 30 jours en cas de panne ou d’abus. N’y mettez pas de données personnelles inutiles.": "إذا استخدمت الكتابة بالذكاء الاصطناعي (مشتركو Pro)، تُرسل الصور والمعلومات المدخلة في الاستمارة إلى Groq (الولايات المتحدة) التي قد تحتفظ بها لمدة تصل إلى 30 يومًا في حالة عطل أو إساءة استخدام. لا تضف بيانات شخصية غير ضرورية.",
  "Prix sur demande": "السعر عند الطلب",
  "Vide : prix sur demande": "اتركه فارغًا: السعر عند الطلب",
- "Vérifiez les champs obligatoires (titre, photo) et réessayez.": "تحقق من الحقول الإلزامية (العنوان، الصورة) ثم أعد المحاولة."
+ "Vérifiez les champs obligatoires (titre, photo) et réessayez.": "تحقق من الحقول الإلزامية (العنوان، الصورة) ثم أعد المحاولة.",
+ "Recommandé": "موصى به",
+ "ou s’abonner à # DH/mois": "أو اشترك مقابل # درهم/شهر",
+ "Vendez plus vite sur SpeedShift": "بع بسرعة أكبر على SpeedShift",
+ "Vos annonces en tête des résultats, un badge qui rassure les acheteurs et des statistiques pour suivre vos contacts.": "إعلاناتك في أعلى النتائج، وشارة تطمئن المشترين، وإحصائيات لمتابعة جهات الاتصال.",
+ "Dès # DH, sans abonnement": "ابتداءً من # درهم، بدون اشتراك",
+ "Plus tard": "لاحقًا"
 }

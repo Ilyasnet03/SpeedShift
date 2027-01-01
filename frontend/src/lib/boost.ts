@@ -21,15 +21,27 @@ export const LISTING_OPTIONS: { id: ListingOption; label: string; price: number;
 export const listingOptionUrl = (user: AuthUser, listing: { id: number; title: string }, option: (typeof LISTING_OPTIONS)[number]) =>
   whatsappUrl(CONTACT_PHONE, `Bonjour SpeedShift, je suis ${user.firstName} ${user.lastName} (${user.email}). Je souhaite l’option « ${option.label} » à ${option.price} DH${option.days ? ` (${option.days} jours)` : ''} pour mon annonce #${listing.id} « ${listing.title} ». Pouvez-vous m’indiquer les étapes de paiement ?`);
 
-export const boostStorageKey = (user: AuthUser) => `speedshift-boost-last-shown:${encodeURIComponent(user.email.toLowerCase())}`;
+const emailKey = (user: AuthUser) => encodeURIComponent(user.email.toLowerCase());
+/** Ancienne clé (heure du dernier affichage), relue une fois pour ne pas réafficher l'offre à tout le monde. */
+const legacyShownKey = (user: AuthUser) => `speedshift-boost-last-shown:${emailKey(user)}`;
+const lastActiveKey = (user: AuthUser) => `speedshift-last-active:${emailKey(user)}`;
 
-export const isBoostDue = (user: AuthUser) => {
-  const saved = localStorage.getItem(boostStorageKey(user));
-  if (saved === null) return true;
-  const lastShown = Number(saved);
-  if (!Number.isFinite(lastShown) || lastShown < 0 || !saved.trim()) throw new Error('Horodatage Boost invalide');
-  return Date.now() - lastShown >= BOOST_INTERVAL_MS;
-};
+/** Note l'heure d'activité dans le navigateur (aucun appel réseau). */
+export function touchActivity(user: AuthUser) {
+  localStorage.setItem(lastActiveKey(user), String(Date.now()));
+}
+
+/**
+ * À appeler quand l'utilisateur entre dans l'appli (ouverture ou retour sur l'onglet).
+ * Vrai si sa dernière visite date d'au moins une heure (ou s'il n'en a pas) : l'offre d'abonnement s'affiche alors.
+ */
+export function enterApp(user: AuthUser) {
+  const saved = localStorage.getItem(lastActiveKey(user)) ?? localStorage.getItem(legacyShownKey(user));
+  touchActivity(user);
+  localStorage.removeItem(legacyShownKey(user));
+  const last = saved === null ? NaN : Number(saved);
+  return !Number.isFinite(last) || Date.now() - last >= BOOST_INTERVAL_MS;
+}
 
 export const boostContactUrl = (user: AuthUser) => planWhatsappUrl(user, planById('premium'), 'MONTHLY');
 

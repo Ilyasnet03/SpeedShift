@@ -1182,5 +1182,11 @@
  "Si vous utilisez la rédaction par IA (abonnés Pro), les photos et les informations saisies dans le formulaire sont envoyées à Groq (États-Unis), qui peut les conserver jusqu’à 30 jours en cas de panne ou d’abus. N’y mettez pas de données personnelles inutiles.": "If you use AI writing (Pro subscribers), the photos and the information entered in the form are sent to Groq (United States), which may keep them for up to 30 days in the event of a failure or abuse. Don’t include unnecessary personal data.",
  "Prix sur demande": "Price on request",
  "Vide : prix sur demande": "Leave empty: price on request",
- "Vérifiez les champs obligatoires (titre, photo) et réessayez.": "Check the required fields (title, photo) and try again."
+ "Vérifiez les champs obligatoires (titre, photo) et réessayez.": "Check the required fields (title, photo) and try again.",
+ "Recommandé": "Recommended",
+ "ou s’abonner à # DH/mois": "or subscribe for # DH/month",
+ "Vendez plus vite sur SpeedShift": "Sell faster on SpeedShift",
+ "Vos annonces en tête des résultats, un badge qui rassure les acheteurs et des statistiques pour suivre vos contacts.": "Your listings at the top of the results, a badge that reassures buyers and statistics to track your contacts.",
+ "Dès # DH, sans abonnement": "From # DH, no subscription",
+ "Plus tard": "Later"
 }

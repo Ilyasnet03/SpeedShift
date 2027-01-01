@@ -14,7 +14,7 @@ import { DealerDashboardPage, DealerStorePage } from './growth';
 import { CompareBar, ComparePage, useDocumentDirection } from './features';
 import { MessagesPage, MessageThreadPage } from './pages/Messages';
 import { MessageNotifier } from './components/MessageNotifier';
-import { isBoostDue } from './lib/boost';
+import { enterApp, touchActivity } from './lib/boost';
 import { Header } from './components/layout/Header';
 import { Footer } from './components/layout/Footer';
 import { BottomNavigation } from './components/layout/BottomNavigation';
@@ -45,8 +45,6 @@ function App() {
   const user = useAuthStore((state) => state.user);
   const t = useT();
   const [boostCandidate, setBoostCandidate] = useState<AuthUser | null>(null);
-  const [boostStorageError, setBoostStorageError] = useState(false);
-  const [boostRetry, setBoostRetry] = useState(0);
   const location = useLocation();
   const navigationType = useNavigationType();
   useDocumentDirection();
@@ -73,30 +71,37 @@ function App() {
   }, [location.pathname]);
   useEffect(() => startHeartbeat(), []);
   useEffect(() => {
-    // L'offre Boost concerne les vendeurs : pas pour les agences de location ni l'administration.
+    // L'offre d'abonnement concerne les vendeurs : pas pour les agences de location ni l'administration.
+    // Elle s'affiche à l'entrée dans l'appli, si la dernière visite date d'au moins une heure.
     if (!user || user.role === 'AGENCY' || user.role === 'ADMIN') {
       setBoostCandidate(null);
-      setBoostStorageError(false);
       return;
     }
-    const checkOffer = () => {
-      if (document.visibilityState === 'hidden') return;
+    const guard = (action: () => void) => {
       try {
-        if (isBoostDue(user)) setBoostCandidate((current) => current?.email === user.email ? current : user);
-        setBoostStorageError(false);
+        action();
       } catch (error) {
-        console.error("Impossible de vérifier l'heure d'affichage de Boost", error);
-        setBoostStorageError(true);
+        console.error("Impossible de lire l'heure de la dernière visite", error);
       }
     };
-    checkOffer();
-    document.addEventListener('visibilitychange', checkOffer);
-    window.addEventListener('pageshow', checkOffer);
+    const entered = () => guard(() => {
+      if (document.visibilityState !== 'hidden' && enterApp(user)) {
+        setBoostCandidate((current) => current?.email === user.email ? current : user);
+      }
+    });
+    const left = () => guard(() => touchActivity(user));
+    const visibilityChanged = () => (document.visibilityState === 'hidden' ? left() : entered());
+    entered();
+    // Pendant la visite, l'heure est rafraîchie localement (aucun appel réseau).
+    const timer = window.setInterval(() => { if (document.visibilityState === 'visible') left(); }, 60_000);
+    document.addEventListener('visibilitychange', visibilityChanged);
+    window.addEventListener('pagehide', left);
     return () => {
-      document.removeEventListener('visibilitychange', checkOffer);
-      window.removeEventListener('pageshow', checkOffer);
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', visibilityChanged);
+      window.removeEventListener('pagehide', left);
     };
-  }, [user, boostRetry]);
+  }, [user]);
   const [theme, setTheme] = useState<'dark' | 'light' | null>(() => {
     const storedTheme = localStorage.getItem('speedshift-theme');
     return storedTheme === 'dark' || storedTheme === 'light' ? storedTheme : null;
@@ -113,7 +118,6 @@ function App() {
       <Header theme={effectiveTheme} onToggleTheme={() => setTheme(effectiveTheme === 'dark' ? 'light' : 'dark')} />
       <MutationIndicator />
       <MessageNotifier />
-      {boostStorageError && <p role="alert" className="mx-auto mt-4 max-w-3xl rounded-xl border border-red-500/40 bg-[#121416] p-4 text-sm text-white">{t("Impossible de vérifier l'affichage de l'offre Boost.")} <button type="button" className="underline" onClick={() => setBoostRetry((value) => value + 1)}>{t('Réessayer')}</button></p>}
       {user && boostCandidate?.email === user.email && <BoostOffer key={user.email} user={boostCandidate} onDismiss={() => setBoostCandidate(null)} />}
       <main className="mx-auto max-w-7xl px-4 pb-16 pt-8 sm:px-6 lg:px-8">
         <motion.div key={location.pathname} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}>
